@@ -1,0 +1,30 @@
+// Collisions : sols et escaliers, murs, meubles, portes, clôtures, arbres et pick-up.
+import { clamp, lerp } from './calcul.js';
+import { PUITS, versMaison, deMaison } from './relief.js';
+
+export const MARCHE = 0.44;
+export class Monde {
+  /** murs, sols, boites : repère de la maison ; obstacles, troncs : cercles et segments du monde. */
+  constructor({ hauteur, murs, sols, boites, obstacles, troncs, camion, boitesCamion }) { Object.assign(this, { hauteur, murs, sols, obstacles, troncs, camion, boitesCamion }); this.volumes = boites.filter(b => !b.q && !b.meuble); this.camionSolide = true; this.surface = 'terre'; }
+  /** Hauteur du sol sous un point, sans grimper plus d'une marche au-dessus de y. */
+  sol(x, z, y, pas = MARCHE) {
+    const [u, v] = versMaison(x, z); let h = -1e3, m = 'terre'; if (Math.abs(u) < 16 && v > -9 && v < 4) for (const s of this.sols) { if (s.off || u < s.x0 || u > s.x1 || v < s.z0 || v > s.z1) continue; const q = s.y2 === s.y ? s.y : s.axe === 'x' ? lerp(s.y, s.y2, (u - s.x0) / (s.x1 - s.x0)) : lerp(s.y, s.y2, (v - s.z0) / (s.z1 - s.z0)); if (q <= y + pas && q > h) { h = q; m = q > -0.1 ? 'bois' : q < -6.7 && q > -11.1 && !(u > -8.7 && v > -3.4) ? 'metal' : q < -11.5 ? 'eau' : 'beton'; } }
+    if (!(u > PUITS.x0 && u < PUITS.x1 && v > PUITS.z0 && v < PUITS.z1)) { const t = this.hauteur(x, z); if (y > t - 1.0 && t > h) { h = t; m = 'terre'; } } this.surface = m; return h;
+  }
+  /** Sort un cercle des obstacles entre les hauteurs y0 et y1. Modifie p, renvoie vrai s'il y a eu contact. */
+  pousser(p, r, y0, y1, camion = this.camionSolide) {
+    let touche = false; for (let it = 0; it < 3; it++) {
+      let bouge = false; const boite = (u, v, b) => { if (b.off || b.y1 <= y0 || b.y0 >= y1 || u < b.x0 - r || u > b.x1 + r || v < b.z0 - r || v > b.z1 + r) return null; const cu = clamp(u, b.x0, b.x1), cv = clamp(v, b.z0, b.z1), du = u - cu, dv = v - cv, d2 = du * du + dv * dv; if (d2 >= r * r) return null; if (d2 > 1e-8) { const d = Math.sqrt(d2), k = (r - d) / d; return [u + du * k, v + dv * k]; } const e = [u - b.x0, b.x1 - u, v - b.z0, b.z1 - v], m = Math.min(...e); return m === e[0] ? [b.x0 - r, v] : m === e[1] ? [b.x1 + r, v] : m === e[2] ? [u, b.z0 - r] : [u, b.z1 + r]; };
+      let [u, v] = versMaison(p.x, p.z); if (Math.abs(u) < 17 && v > -10 && v < 6) { let c = false; for (const b of this.murs) { const q = boite(u, v, b); if (q) { [u, v] = q; c = true; } } if (c) { [p.x, p.z] = deMaison(u, v); bouge = true; } }
+      if (y1 > -1) { for (const o of this.obstacles) { if (o.y1 <= y0 || o.y0 >= y1) continue; let ox = o.x, oz = o.z; if (o.a) { const dx = o.b[0] - o.a[0], dz = o.b[1] - o.a[1], t = clamp(((p.x - o.a[0]) * dx + (p.z - o.a[1]) * dz) / (dx * dx + dz * dz)); ox = o.a[0] + dx * t; oz = o.a[1] + dz * t; } const dx = p.x - ox, dz = p.z - oz, R = r + o.r, d2 = dx * dx + dz * dz; if (d2 < R * R && d2 > 1e-9) { const d = Math.sqrt(d2), k = (R - d) / d; p.x += dx * k; p.z += dz * k; bouge = true; } }
+        for (const o of this.troncs) { const dx = p.x - o.x, dz = p.z - o.z, R = r + o.r; if (dx > R || dx < -R || dz > R || dz < -R) continue; const d2 = dx * dx + dz * dz; if (d2 < R * R && d2 > 1e-9) { const d = Math.sqrt(d2), k = (R - d) / d; p.x += dx * k; p.z += dz * k; bouge = true; } }
+        if (camion) { const c = this.camion, s = Math.sin(c.cap), k = Math.cos(c.cap), dx = p.x - c.x, dz = p.z - c.z; let a = dx * k - dz * s, b = dx * s + dz * k; if (Math.abs(a) < 2 && Math.abs(b) < 4) { let t = false; const y = c.y; for (const q of this.boitesCamion) { if (q.y1 + y <= y0 || q.y0 + y >= y1) continue; const w = boite(a, b, { ...q, y0: -1e3, y1: 1e3 }); if (w) { [a, b] = w; t = true; } } if (t) { p.x = c.x + a * k + b * s; p.z = c.z - a * s + b * k; bouge = true; } } } }
+      if (!bouge) break; touche = true;
+    } return touche;
+  }
+  /** Distance libre depuis o dans la direction d, pour la caméra. */
+  libre(o, d, max, marge = 0.16) {
+    const [u, v] = versMaison(o.x, o.z), [u2, v2] = versMaison(o.x + d.x, o.z + d.z), O = [u, o.y, v], D = [u2 - u, d.y, v2 - v]; let t = max; if (Math.abs(u) < 20 && Math.abs(v) < 14) for (const L of [this.volumes, this.portes]) for (const b of L) { if (b.off) continue; let a = 0, e = t, dedans = true; for (let i = 0; i < 3; i++) { const m = [b.x0, b.y0, b.z0][i] - marge, M = [b.x1, b.y1, b.z1][i] + marge; if (O[i] <= m || O[i] >= M) dedans = false; if (Math.abs(D[i]) < 1e-6) { if (O[i] < m || O[i] > M) { e = -1; break; } continue; } const p = (m - O[i]) / D[i], q = (M - O[i]) / D[i]; a = Math.max(a, Math.min(p, q)); e = Math.min(e, Math.max(p, q)); if (a > e) break; } if (!dedans && a <= e && e > 0 && a < t) t = a; }
+    if (o.y > -0.3) for (let i = 1; i <= 10; i++) { const k = t * i / 10, x = o.x + d.x * k, z = o.z + d.z * k, [a, b] = versMaison(x, z); if (a > PUITS.x0 && a < PUITS.x1 && b > PUITS.z0 && b < PUITS.z1) continue; if (o.y + d.y * k < this.hauteur(x, z) + 0.18) return Math.max(0.05, t * (i - 1) / 10); } return Math.max(0.05, t);
+  }
+}

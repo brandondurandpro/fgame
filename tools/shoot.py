@@ -13,10 +13,12 @@ ap.add_argument('--out', default=os.path.join(os.path.dirname(__file__), '..', '
 ap.add_argument('--port', default='8000')
 ap.add_argument('--size', default='1600x900')
 ap.add_argument('--eval', action='append', default=[])
+ap.add_argument('--save', action='append', default=[], metavar='FILE=JS', help='write the base64 string returned by JS to FILE')
+ap.add_argument('--shot', action='append', default=[], metavar='NAME=JS', help='evaluate JS, then capture the whole page as NAME.jpg')
 ap.add_argument('--pre', help='JS evaluated before the views')
 ap.add_argument('--nohud', action='store_true')
 ap.add_argument('--query', default='')
-ap.add_argument('--path', default='tidewater/', help='tidewater/, crique/ or zombie/')
+ap.add_argument('--path', default='tidewater/', help='tidewater/, crique/, zombie/ or ferme/')
 a = ap.parse_args()
 os.makedirs(a.out, exist_ok=True)
 w, h = map(int, a.size.split('x'))
@@ -119,6 +121,19 @@ try:
         print(name, r, f'fps={fps:.1f}' if isinstance(fps, float) else fps)
     for e in a.eval:
         print('eval:', js(e))
+    for e in a.shot:
+        name, expr = e.split('=', 1); r = js(expr); js('GAME.renderer.getContext().finish()')
+        with open(os.path.join(a.out, name + '.jpg'), 'wb') as f:
+            f.write(base64.b64decode(call('Page.captureScreenshot', {'format': 'jpeg', 'quality': 90}, s)['data']))
+        print(name, r)
+    for e in a.save:
+        path, expr = e.split('=', 1); r = js(expr, 580000)
+        if not isinstance(r, str) or r.startswith('EXCEPTION'):
+            print('save failed:', path, r); continue
+        os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+        with open(path, 'wb') as f:
+            f.write(base64.b64decode(r))
+        print('saved', path, os.path.getsize(path))
     if logs:
         print('--- console errors/warnings ---'); print('\n'.join(dict.fromkeys(logs)))
 finally:

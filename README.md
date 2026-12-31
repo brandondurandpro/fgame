@@ -1,12 +1,13 @@
-# Trois jeux 3D dans le navigateur
+# Quatre jeux 3D dans le navigateur
 
 | Jeu | Dossier | En bref | Ressources à télécharger |
 |---|---|---|---|
+| **La cour** | `ferme/` | Maison délabrée, pick-up à conduire et bunker à trois niveaux, en automne | communes avec Tidewater |
 | **La Crique des Mouettes** | `crique/` | Balade sur une île de pêcheurs, hélicoptère et hydravion | aucune |
 | **Tidewater Rescue** | `tidewater/` | Base de sauvetage en mer à explorer | environ 600 Mo |
 | **Perdition** | `zombie/` | Survie contre les morts au Texas, 1887 : une ville et sa mine, puis une évasion de prison | aucune |
 
-Les trois jeux utilisent Three.js r188 (WebGL2), dont une copie est dans `vendor/three/` (paquet npm `three` 0.188.0 : `build/` et `examples/jsm/`).
+Les quatre jeux utilisent Three.js r188 (WebGL2), dont une copie est dans `vendor/three/` (paquet npm `three` 0.188.0 : `build/` et `examples/jsm/`).
 
 ## Lancer les jeux
 
@@ -15,13 +16,14 @@ Il faut Python 3 et un navigateur récent avec WebGL2, sur un ordinateur avec cl
 ```bash
 git clone git@github.com:brandondurandpro/fgame.git
 cd fgame
-python3 tools/fetch_assets.py   # seulement pour Tidewater Rescue : télécharge ses ressources
+python3 tools/fetch_assets.py   # pour La cour et Tidewater Rescue : télécharge leurs ressources
 python3 serve.py                # laisser ce terminal ouvert ; Ctrl+C pour arrêter
 ```
 
 | Page | Adresse |
 |---|---|
 | Accueil, choix du jeu et de la qualité | http://localhost:8000/ |
+| La cour | http://localhost:8000/ferme/ |
 | La Crique des Mouettes | http://localhost:8000/crique/ |
 | Tidewater Rescue | http://localhost:8000/tidewater/ |
 | Perdition | http://localhost:8000/zombie/ |
@@ -35,7 +37,34 @@ python3 serve.py                # laisser ce terminal ouvert ; Ctrl+C pour arrê
 
 ## Mettre en ligne
 
-`bash tools/build_site.sh` assemble le site dans `dist/`, prêt pour n'importe quel hébergeur statique. Netlify le fait à chaque push sur `main` (`netlify.toml`).
+`bash tools/build_site.sh` assemble le site dans `dist/`, prêt pour n'importe quel hébergeur statique. À chaque push sur `main`, GitHub Actions l'assemble et l'envoie sur le serveur (`.github/workflows/deploy.yml`) ; `netlify.toml` permet la même chose avec Netlify.
+
+## La cour
+
+Une ferme abandonnée un soir d'automne. On incarne un personnage qui explore la maison, conduit le pick-up sur une piste en forêt et descend dans un bunker à trois niveaux pour y rétablir le courant. Bâtiments, pick-up, personnage, arbres et sons sont générés par du code ; les textures, le ciel et une partie du mobilier viennent de Poly Haven.
+
+| Touche | Action |
+|---|---|
+| Souris, ZQSD / WASD / flèches | Regarder, marcher ou conduire |
+| E | Ouvrir, monter, descendre, actionner |
+| F | Lampe torche ; phares au volant |
+| V | Vue extérieure ou subjective ; vue cabine au volant |
+| Maj, Espace | Courir, sauter ; frein à main au volant |
+| H | Klaxon |
+| Échap | Pause |
+
+| Fichier de `ferme/src/` | Rôle |
+|---|---|
+| `main.js`, `jeu.js` | Chargement et boucle ; règles, commandes, caméras, affichage |
+| `perso.js`, `corps.js`, `conduite.js`, `monde.js` | Personnage, conduite, collisions |
+| `camion.js`, `maison.js`, `interieur.js`, `bunker.js`, `decor.js` | Pick-up, maison, mobilier, bunker, cour |
+| `terrain.js`, `relief.js`, `nature.js`, `feuillage.js` | Sol, collines, arbres, herbes |
+| `matieres.js`, `rendu.js`, `lumiere.js` | Matières usées, rendu final, lumière précalculée |
+
+- **Lumière précalculée** : après avoir déplacé une lampe, un mur ou un meuble, relancer `bash tools/cuire_lumiere.sh 900` (environ 2 min 30, serveur allumé). Les résultats sont dans `ferme/lumiere/`.
+- **Mesures** : GTX 1060 6 Go, Chrome sous Windows, 1280×800, qualité haute : 45 à 55 images/s dehors, 60 et plus à l'intérieur. La résolution interne s'ajuste toute seule.
+- Les sons ont été vérifiés pour les erreurs, pas à l'oreille.
+- Des captures sont dans `ferme/apercu/` ; le jeu ne les utilise pas.
 
 ## Perdition
 

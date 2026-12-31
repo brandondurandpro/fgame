@@ -10,6 +10,8 @@ Page de chaque ressource : `https://polyhaven.com/a/<nom>`.
 
 **HDRI** : kloofendal_48d_partly_cloudy_puresky (beau temps), kloofendal_overcast_puresky (couvert et tempête)
 
+**Ajoutés pour La cour** : textures brown_mud_dry, brown_mud_rocks_01, concrete_layers_02, decrepit_wallpaper, dirty_concrete, forest_floor, rough_wood, rust_coarse_01, rusty_metal_04, withered_grass, wood_peeling_paint_weathered ; modèles ArmChair_01, barrel_03, barrel_stove, bench_vice_01, can_rusted, electric_stove, industrial_pastic_container, industrial_storage_cart, industrial_wall_lamp, Lantern_01, metal_office_desk, metal_stool_02, nettle_plant, oil_tin, old_bed_frame, painted_wooden_cabinet, painted_wooden_cabinet_02, painted_wooden_chair_01, painted_wooden_table, pot_enamel_01, power_box_01, Rockingchair_01, russian_food_cans_01, rusted_spade_01, rusted_wheel_rim_01, shrub_03, small_lpg_tank, Television_01, utility_box_02, vintage_day_bed, vintage_oil_lamp, vintage_radio_transceiver, wall_clock, wooden_bookshelf_worn, wooden_crate_02, wooden_military_crate, WoodenTable_01 ; HDRI drackenstein_quarry_puresky
+
 **Feuillage** : textures de pine_tree_01 et tree_small_02 (aiguilles, écorce, feuilles)
 
 ## Autres
@@ -19,6 +21,6 @@ Page de chaque ressource : `https://polyhaven.com/a/<nom>`.
 
 ## Créé pour ce projet
 
-Géométrie des bâtiments, hélicoptère, bateaux, véhicules, phare, château d'eau, arbres ; textures générées (bardage, béton, carrelage, enseignes, drapeau) ; shaders d'océan, de ciel et de pluie.
+La cour : maison, bunker, pick-up, personnage, arbres et sons. Autres jeux : géométrie des bâtiments, hélicoptère, bateaux, véhicules, phare, château d'eau, arbres ; textures générées (bardage, béton, carrelage, enseignes, drapeau) ; shaders d'océan, de ciel et de pluie.
 
 Projet de fiction, sans lien avec l'US Coast Guard ni avec le film qui l'a inspiré.

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Local static server for the three games:  python3 serve.py  then open http://localhost:8000"""
+"""Local static server for the four games:  python3 serve.py  then open http://localhost:8000"""
 import http.server, os, sys, functools
 
 class Handler(http.server.SimpleHTTPRequestHandler):

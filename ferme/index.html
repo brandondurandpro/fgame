@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>La cour</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2314100b'/%3E%3Cpath d='M5 20h22v-5l-7-1-3-5H9v6H5z' fill='%23e3d3ae'/%3E%3Ccircle cx='10' cy='21' r='3.4' fill='%23b4642c'/%3E%3Ccircle cx='23' cy='21' r='3.4' fill='%23b4642c'/%3E%3C/svg%3E">
+<style>
+  :root { --os: #efe6d2; --ambre: #f0b429; --ombre: 0 1px 2px rgb(0 0 0 / .9), 0 0 10px rgb(0 0 0 / .45); }
+  * { box-sizing: border-box; } [hidden] { display: none !important; }
+  html, body { font-stretch: condensed; margin: 0; height: 100%; overflow: hidden; background: #14100b; color: var(--os); font: 16px/1.35 "Roboto Condensed", Bahnschrift, "Arial Narrow", "Liberation Sans Narrow", system-ui, sans-serif; }
+  canvas { display: block; position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; }
+  #hud { position: fixed; inset: 0; pointer-events: none; background: linear-gradient(rgb(15 11 7 / .42), transparent 150px), radial-gradient(420px 260px at 100% 0, rgb(15 11 7 / .38), transparent), linear-gradient(0deg, rgb(15 11 7 / .38), transparent 110px); text-shadow: var(--ombre); }
+  #boussole { position: absolute; top: 20px; left: 50%; width: 420px; max-width: 60vw; height: 26px; transform: translateX(-50%); overflow: hidden; mask-image: linear-gradient(90deg, transparent, #000 22%, #000 78%, transparent); }
+  #ruban { position: absolute; left: 50%; top: 0; } #ruban i { position: absolute; top: 9px; width: 1px; height: 7px; background: rgb(239 230 210 / .55); } #ruban i.n { width: 0; top: 0; height: 18px; background: none; font-style: normal; font-weight: 700; font-size: 15px; line-height: 18px; display: flex; justify-content: center; }
+  #boussole::after { content: ""; position: absolute; left: 50%; bottom: 0; width: 7px; height: 5px; margin-left: -3px; background: var(--ambre); clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+  #ou { position: absolute; top: 22px; left: 28px; } #lieu { font-size: 25px; font-weight: 700; line-height: 1.1; } #heure { opacity: .82; }
+  #but { position: absolute; top: 24px; right: 28px; width: 250px; } #but b { display: block; color: var(--ambre); font-size: 14px; } #taches { margin: 5px 0 0; padding: 0; list-style: none; } #taches li { padding: 2px 0 2px 19px; position: relative; } #taches li::before { content: ""; position: absolute; left: 1px; top: 8px; width: 8px; height: 8px; border: 1.5px solid currentColor; } #taches li.ok { opacity: .55; text-decoration: line-through; } #taches li.ok::before { background: var(--ambre); border-color: var(--ambre); }
+  #invite { position: absolute; left: 50%; bottom: 25%; transform: translateX(-50%); display: flex; align-items: center; gap: 11px; font-size: 20px; white-space: nowrap; }
+  kbd { display: inline-grid; place-items: center; min-width: 27px; height: 27px; padding: 0 7px; background: rgb(18 14 10 / .74); border: 1px solid rgb(239 230 210 / .55); border-radius: 3px; font: inherit; font-weight: 700; font-size: 15px; text-shadow: none; }
+  #aide { position: absolute; left: 28px; bottom: 24px; display: flex; flex-wrap: wrap; gap: 8px 22px; } #aide span { display: flex; align-items: center; gap: 8px; }
+  #compteur { position: absolute; right: 30px; bottom: 20px; text-align: right; } #compteur div:first-child { font-size: 54px; font-weight: 700; line-height: .95; font-variant-numeric: tabular-nums; } #rapport { color: var(--ambre); font-weight: 700; margin-left: 10px; }
+  #menu { position: fixed; inset: 0; display: grid; align-content: end; padding: 0 clamp(24px, 6vw, 90px) clamp(28px, 8vh, 80px); background: linear-gradient(90deg, rgb(15 11 7 / .80), rgb(15 11 7 / .28) 46%, transparent 72%); text-shadow: var(--ombre); } #menu.pause { background: rgb(15 11 7 / .62); }
+  #menu h1 { margin: 0; font-size: clamp(54px, 9vw, 116px); line-height: .92; font-weight: 700; } #menu p { max-width: 43ch; margin: 14px 0 22px; font-size: 18px; }
+  #menu dl { display: grid; grid-template-columns: max-content max-content; gap: 6px 14px; margin: 26px 0 0; align-items: center; } #menu dt { display: flex; gap: 5px; } #menu dd { margin: 0; opacity: .9; }
+  #jouer { justify-self: start; padding: 12px 34px; border: 0; background: var(--ambre); color: #1b1309; font: inherit; font-size: 20px; font-weight: 700; cursor: pointer; } #jouer:hover { background: #ffcb52; } #jouer:focus-visible { outline: 3px solid var(--os); outline-offset: 3px; }
+  #attente { position: fixed; inset: 0; display: grid; place-content: center; gap: 14px; background: #14100b; transition: opacity .8s; text-align: center; } #attente.fini { opacity: 0; pointer-events: none; }
+  #etape { max-width: 46ch; } #barre { justify-self: center; width: 260px; height: 3px; background: #3a3024; } #barre i { display: block; height: 100%; background: var(--ambre); transform: scaleX(0); transform-origin: left; transition: transform .3s; }
+  @media (max-width: 760px) { #but { display: none; } #menu dl { font-size: 14px; } #boussole { left: auto; right: 16px; transform: none; max-width: 42vw; } }
+</style>
+<script type="importmap">{ "imports": { "three": "../vendor/three/build/three.module.js", "three/addons/": "../vendor/three/jsm/" } }</script>
+</head>
+<body>
+<div id="hud" hidden>
+  <div id="ou"><div id="lieu">La cour</div><div id="heure"></div></div>
+  <div id="boussole"><div id="ruban"></div></div>
+  <div id="but"><b>À faire</b><ul id="taches"></ul></div>
+  <div id="invite" hidden><kbd>E</kbd><span id="invite-texte"></span></div>
+  <div id="aide"></div>
+  <div id="compteur" hidden><div id="vitesse">0</div><div>km/h<span id="rapport">N</span></div></div>
+</div>
+<div id="menu" hidden>
+  <h1>La cour</h1>
+  <p>Une maison délabrée, un vieux pick-up couvert de boue, et sous le débarras une trappe que personne n’a ouverte depuis longtemps.</p>
+  <button id="jouer">Jouer</button>
+  <dl>
+    <dt><kbd>Z</kbd><kbd>Q</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>Marcher, conduire (ou les flèches)</dd>
+    <dt><kbd>E</kbd></dt><dd>Ouvrir, monter, descendre, actionner</dd>
+    <dt><kbd>F</kbd></dt><dd>Lampe torche, phares</dd>
+    <dt><kbd>V</kbd></dt><dd>Changer de vue</dd>
+    <dt><kbd>Maj</kbd></dt><dd>Courir</dd>
+    <dt><kbd>Échap</kbd></dt><dd>Pause</dd>
+  </dl>
+</div>
+<div id="attente"><div id="etape">Chargement</div><div id="barre"><i></i></div></div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

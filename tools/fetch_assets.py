@@ -25,6 +25,16 @@ HDRIS = {'clear': 'kloofendal_48d_partly_cloudy_puresky', 'overcast': 'kloofenda
 FOLIAGE = {'pine_tree_01': ['twig_diff', 'twig_alpha', 'bark_diff', 'bark_nor_gl'],
            'tree_small_02': ['leaves_diff', 'leaves_alpha']}
 
+# scène ferme/ : textures 2K dans hd/, modèles en 1K
+FERME_TEX = ('brown_mud_dry brown_mud_rocks_01 forest_floor withered_grass rusty_metal_04 rust_coarse_01 '
+             'wood_peeling_paint_weathered rough_wood decrepit_wallpaper concrete_layers_02 dirty_concrete').split()
+FERME_MODELS = ('barrel_03 rusted_wheel_rim_01 Rockingchair_01 industrial_wall_lamp small_lpg_tank '
+                'nettle_plant shrub_03 barrel_stove wooden_crate_02 rusted_spade_01 vintage_day_bed old_bed_frame Television_01 painted_wooden_table '
+                'painted_wooden_chair_01 painted_wooden_cabinet painted_wooden_cabinet_02 wooden_bookshelf_worn electric_stove WoodenTable_01 ArmChair_01 '
+                'vintage_radio_transceiver metal_office_desk power_box_01 utility_box_02 russian_food_cans_01 can_rusted wooden_military_crate '
+                'vintage_oil_lamp Lantern_01 wall_clock pot_enamel_01 metal_stool_02 bench_vice_01 industrial_pastic_container industrial_storage_cart oil_tin').split()
+FERME_HDRI = 'drackenstein_quarry_puresky'
+
 def get(url):
     return urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=120).read()
 
@@ -37,8 +47,12 @@ def save(url, path):
         f.write(data)
     os.replace(path + '.part', path)
 
+# fiches de toutes les ressources, demandées en parallèle
+NAMES = list(dict.fromkeys(TEXTURES + MODELS + list(HDRIS.values()) + list(FOLIAGE) + FERME_TEX + FERME_MODELS + [FERME_HDRI]))
+with ThreadPoolExecutor(8) as ex:
+    INFO = dict(zip(NAMES, ex.map(lambda a: json.loads(get('https://api.polyhaven.com/files/' + a)), NAMES)))
 def files(a):
-    return json.loads(get('https://api.polyhaven.com/files/' + a))
+    return INFO[a]
 
 jobs = []
 for t in TEXTURES:
@@ -74,6 +88,19 @@ for t in TEXTURES:
             jobs.append((d[key]['4k']['jpg']['url'], f'{ROOT}/uhd/textures/{t}/{short}.jpg'))
 for name, h in HDRIS.items() if UHD else ():
     jobs.append((files(h)['hdri']['4k']['hdr']['url'], f'{ROOT}/uhd/hdri/{name}.hdr'))
+
+for t in FERME_TEX:
+    d = files(t)
+    for key, short in (('Diffuse', 'diff'), ('nor_gl', 'nor'), ('arm', 'arm')):
+        jobs.append((d[key]['2k']['jpg']['url'], f'{ROOT}/hd/textures/{t}/{short}.jpg'))
+for m in FERME_MODELS:
+    g = files(m)['gltf']['1k']['gltf']
+    jobs.append((g['url'], f'{ROOT}/models/{m}/{m}.gltf'))
+    for rel, inc in g['include'].items():
+        if '..' in rel or rel.startswith('/'):
+            sys.exit('unsafe path ' + rel)
+        jobs.append((inc['url'], f'{ROOT}/models/{m}/{rel}'))
+jobs.append((files(FERME_HDRI)['hdri']['2k']['hdr']['url'], f'{ROOT}/hdri/soir.hdr'))
 
 with ThreadPoolExecutor(8) as ex:
     list(ex.map(lambda j: save(*j), jobs))
