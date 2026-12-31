@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Download the CC0 assets (Poly Haven) and Soldier.glb (three.js examples). Re-runnable."""
+"""Download the CC0 assets (Poly Haven) and Soldier.glb (three.js examples). Re-runnable.
+--sans-4k skips uhd/ (only used by ?q=ultra), for the online version."""
 import json, os, sys, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
@@ -63,14 +64,15 @@ jobs.append(('https://raw.githubusercontent.com/mrdoob/three.js/r188/examples/mo
              f'{ROOT}/character/Soldier.glb'))
 
 # hd/ (2K) is used by ?q=high; uhd/ (4K ground and sky) only by ?q=ultra
-GROUND_4K = 'leafy_grass coast_sand_01 asphalt_02 forest_ground_04 brown_mud_03'.split()
+UHD = '--sans-4k' not in sys.argv
+GROUND_4K = 'leafy_grass coast_sand_01 asphalt_02 forest_ground_04 brown_mud_03'.split() if UHD else []
 for t in TEXTURES:
     d = files(t)
     for key, short in (('Diffuse', 'diff'), ('nor_gl', 'nor'), ('arm', 'arm')):
         jobs.append((d[key]['2k']['jpg']['url'], f'{ROOT}/hd/textures/{t}/{short}.jpg'))
         if t in GROUND_4K:
             jobs.append((d[key]['4k']['jpg']['url'], f'{ROOT}/uhd/textures/{t}/{short}.jpg'))
-for name, h in HDRIS.items():
+for name, h in HDRIS.items() if UHD else ():
     jobs.append((files(h)['hdri']['4k']['hdr']['url'], f'{ROOT}/uhd/hdri/{name}.hdr'))
 
 with ThreadPoolExecutor(8) as ex:

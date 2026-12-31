@@ -1,11 +1,8 @@
-# Mise en ligne de La Crique des Mouettes : à chaque push sur main, Netlify assemble dist/ et le publie.
+# À chaque push sur main, Netlify assemble dist/ (accueil et deux jeux) et le publie.
 [build]
   publish = "dist"
-  command = """
-    set -e
-    rm -rf dist && mkdir -p dist/crique dist/src dist/vendor/three
-    cp -r crique/src dist/crique/
-    cp src/util.js src/builder.js src/geom.js dist/src/
-    cp -r vendor/three/build vendor/three/jsm vendor/three/LICENSE dist/vendor/three/
-    sed -e 's#"\\.\\./vendor/#"./vendor/#g' -e 's#"\\./src/main\\.js"#"./crique/src/main.js"#' crique/index.html > dist/index.html
-  """
+  command = "bash tools/build_site.sh"
+
+# garde les ressources téléchargées d'un déploiement à l'autre
+[[plugins]]
+  package = "/tools/netlify-cache"

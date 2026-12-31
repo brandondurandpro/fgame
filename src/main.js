@@ -37,7 +37,8 @@ async function start() {
   // ultra always renders at 4K (supersampling smaller screens)
   const ratio = { low: 0.75, med: 1, high: Math.min(devicePixelRatio, 1.5), ultra: Math.min(2.5, Math.max(devicePixelRatio, 3840 / innerWidth)) }[quality];
   HD.on = (quality === 'high' || quality === 'ultra') && params.get('hd') !== '0';
-  HD.ultra = HD.on && quality === 'ultra';
+  // the 4K set is not published online: fall back to the 2K one
+  HD.ultra = HD.on && quality === 'ultra' && await fetch('assets/uhd/hdri/clear.hdr', { method: 'HEAD' }).then(r => r.ok, () => false);
   renderer.setPixelRatio(ratio);
   renderer.setSize(innerWidth, innerHeight);
   renderer.shadowMap.enabled = true;

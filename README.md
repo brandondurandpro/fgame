@@ -1,4 +1,7 @@
-# Tidewater Rescue
+# Tidewater Rescue et La Crique des Mouettes
+
+La page d'accueil (`index.html`) permet de choisir entre les deux jeux : `tidewater/` (décrit ci-dessous) et `crique/`.
+`bash tools/build_site.sh` assemble la version en ligne dans `dist/` ; Netlify le fait à chaque push (`netlify.toml`).
 
 Environnement côtier 3D explorable (Three.js r188, WebGL2) pour une simulation de sauvetage en mer :
 base aéronavale de l'US Coast Guard, centre d'entraînement avec piscine, quartier résidentiel, marina,
@@ -10,7 +13,7 @@ Il faut Python 3 et un navigateur récent avec WebGL2 (testé avec Chrome unique
 
 ```bash
 python3 tools/fetch_assets.py   # à faire après un clone : télécharge les ressources (environ 600 Mo)
-python3 serve.py                # puis ouvrir http://localhost:8000
+python3 serve.py                # puis ouvrir http://localhost:8000 (accueil : choix du jeu)
 ```
 
 `vendor/three/` contient Three.js (copie du paquet npm `three` 0.188.0 : `build/` et `examples/jsm/`).

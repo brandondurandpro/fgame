@@ -1,38 +1,97 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="fr">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Tidewater Rescue — Coast Guard environment</title>
-<link rel="icon" href="data:,">
+<title>Choisis ton rivage</title>
+<meta name="description" content="Deux jeux 3D au bord de la mer, jouables dans le navigateur : La Crique des Mouettes et Tidewater Rescue.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path fill='%23f2b866' d='M0 0h16v32H0z'/><path fill='%232b3a44' d='M16 0h16v32H16z'/><path fill='%23fff' d='M0 16h32v2H0z'/></svg>">
 <style>
-  html, body { margin: 0; height: 100%; overflow: hidden; background: #07121a; color: #eef4f6; font: 14px/1.45 system-ui, sans-serif; }
-  canvas { display: block; }
-  [hidden] { display: none !important; }
-  #loading { position: fixed; inset: 0; display: grid; place-content: center; gap: 12px; text-align: center; }
-  #loading h1 { margin: 0; font-size: 28px; letter-spacing: .14em; text-transform: uppercase; }
-  #track { width: 340px; height: 3px; background: #1d3140; }
-  #load-bar { height: 100%; width: 0; background: #e8641e; }
-  .panel { position: fixed; background: rgba(6, 16, 24, .55); backdrop-filter: blur(6px); border-radius: 6px; padding: 8px 12px; }
-  #top { left: 14px; top: 14px; } #place { font-weight: 600; font-size: 15px; } #status { opacity: .75; font-size: 12px; }
-  #wx { right: 14px; top: 14px; display: flex; gap: 6px; }
-  button { font: inherit; color: inherit; background: transparent; border: 1px solid #ffffff44; border-radius: 4px; padding: 3px 10px; cursor: pointer; }
-  button.on { background: #e8641e; border-color: #e8641e; }
-  #help { left: 14px; bottom: 14px; font-size: 12px; opacity: .85; }
-  #prompt { left: 50%; bottom: 18%; transform: translateX(-50%); font-weight: 600; }
+  :root { --encre: #0d171d; --papier: #f6f1e7; --soir: #f6bf6a; --bouee: #ff6a2b; --horizon: 51%; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--encre); color: var(--papier); font: 16px/1.5 system-ui, "Segoe UI", sans-serif; }
+  main { display: flex; height: 100vh; height: 100svh; min-height: 560px; overflow: hidden; }
+  .jeu { position: relative; flex: 1 1 0; min-width: 0; overflow: hidden; display: flex; align-items: flex-end; color: inherit; text-decoration: none; transition: flex-grow .7s cubic-bezier(.2, .7, .2, 1); }
+  .jeu:hover, .jeu:focus-visible { flex-grow: 1.35; }
+  /* les deux images sont calées pour que leur horizon tombe à la même hauteur */
+  .jeu img { position: absolute; left: 0; width: 100%; object-fit: cover; transition: opacity .8s; }
+  .crique img { top: 0; height: 100%; object-position: 46% 50%; }
+  .tidewater img { top: -7.9%; height: 108%; object-position: 64% 50%; }
+  .jeu .autre { opacity: 0; }
+  .crique .autre { object-position: 50% 50%; } .tidewater .autre { top: 0; height: 100%; object-position: 50% 50%; }
+  .jeu:hover .autre, .jeu:focus-visible .autre { opacity: 1; }
+  .jeu::after { content: ""; position: absolute; inset: 40% 0 0; background: linear-gradient(transparent, rgb(8 14 18 / .62) 45%, rgb(8 14 18 / .9)); }
+  .texte { position: relative; z-index: 1; width: min(33rem, 100%); padding: 0 clamp(20px, 3.4vw, 56px) 112px; }
+  h2 { text-shadow: 0 2px 18px rgb(8 14 18 / .55); margin: 0 0 .35em; font-size: clamp(2rem, 3.7vw, 3.7rem); line-height: 1.02; text-wrap: balance; }
+  .crique h2 { font: italic 700 clamp(2.2rem, 4.1vw, 4.1rem)/1 Georgia, "Times New Roman", serif; letter-spacing: -.02em; }
+  .tidewater h2 { font-weight: 800; letter-spacing: .05em; text-transform: uppercase; }
+  p { margin: 0 0 1.1rem; max-width: 30rem; text-shadow: 0 1px 6px rgb(0 0 0 / .5); }
+  .poids { margin: 0; font-size: .875rem; color: rgb(246 241 231 / .8); }
+  .jouer { display: inline-block; margin-bottom: .9rem; padding: .7rem 1.5rem; border-radius: 4px; font-weight: 700; color: var(--encre); background: var(--soir); transition: transform .2s; }
+  .tidewater .jouer { background: var(--bouee); }
+  .jeu:hover .jouer { transform: translateX(4px); }
+  .jeu:focus-visible { outline: none; } .jeu:focus-visible .jouer { outline: 3px solid var(--papier); outline-offset: 3px; }
+  form { position: fixed; z-index: 2; left: 0; right: 0; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 18px; padding: 12px 16px; background: rgb(8 14 18 / .88); font-size: .9375rem; }
+  fieldset { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 0; padding: 0; border: 0; }
+  legend { float: left; padding: 0; margin-right: 10px; font-weight: 600; }
+  label { position: relative; cursor: pointer; } label input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+  label span { display: block; padding: 5px 13px; border-radius: 4px; border: 1px solid transparent; }
+  label:hover span { border-color: rgb(246 241 231 / .4); }
+  label input:checked + span { background: var(--papier); color: var(--encre); font-weight: 600; }
+  label input:focus-visible + span { outline: 3px solid var(--soir); outline-offset: 2px; }
+  #conseil { margin: 0; max-width: none; text-shadow: none; color: rgb(246 241 231 / .8); }
+  @media (max-width: 760px), (max-aspect-ratio: 1) {
+    main { flex-direction: column; height: auto; min-height: 0; overflow: visible; padding-bottom: 132px; }
+    .jeu { flex: none; min-height: 74vh; min-height: 74svh; } .texte { padding-bottom: 28px; }
+    .jeu .autre { display: none; }
+  }
+  @media (max-height: 760px) { .jeu::after { inset: 15% 0 0; } .texte { padding-bottom: 84px; } }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
-<script type="importmap">{ "imports": { "three": "./vendor/three/build/three.module.js", "three/addons/": "./vendor/three/jsm/" } }</script>
 </head>
 <body>
-<div id="loading"><h1>Tidewater Rescue</h1><div id="track"><div id="load-bar"></div></div><div id="load-label">Loading…</div></div>
-<div id="hud" hidden>
-  <div id="top" class="panel"><div id="place"></div><div id="status"></div></div>
-  <div id="wx" class="panel">
-    <button data-weather="clear">1 · Clear</button><button data-weather="overcast">2 · Overcast</button><button data-weather="storm">3 · Storm</button>
-  </div>
-  <div id="help" class="panel">Click to look around · <b>WASD / ZQSD</b> move · <b>Shift</b> run · <b>Space</b> jump / climb out · <b>E</b> interact · <b>F</b> free camera (Space / C: up / down) · <b>H</b> hide HUD · wheel: zoom</div>
-  <div id="prompt" class="panel" hidden></div>
-</div>
-<script type="module" src="./src/main.js"></script>
+<h1 style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)">Choisis ton jeu</h1>
+<main>
+  <a class="jeu crique" href="crique/">
+    <img src="accueil/crique-soir.jpg" alt=""><img class="autre" src="accueil/crique-avion.jpg" alt="" loading="lazy">
+    <div class="texte">
+      <h2>La Crique des Mouettes</h2>
+      <p>Un village de pêcheurs sur son île. Balade-toi sur le port, puis décolle en hélicoptère ou en hydravion.</p>
+      <span class="jouer">Jouer à La Crique</span>
+      <p class="poids">Téléchargement léger, environ 3 Mo</p>
+    </div>
+  </a>
+  <a class="jeu tidewater" href="tidewater/">
+    <img src="accueil/tidewater-tempete.jpg" alt=""><img class="autre" src="accueil/tidewater-base.jpg" alt="" loading="lazy">
+    <div class="texte">
+      <h2>Tidewater Rescue</h2>
+      <p>Une base de sauvetage en mer à explorer à pied et à la nage : hangars, phare, marina, plages et tempête.</p>
+      <span class="jouer">Jouer à Tidewater</span>
+      <p class="poids">Gros téléchargement, environ 230 Mo</p>
+    </div>
+  </a>
+</main>
+<form>
+  <fieldset>
+    <legend>Qualité</legend>
+    <label><input type="radio" name="q" value="" checked><span>Automatique</span></label>
+    <label><input type="radio" name="q" value="low"><span>Légère</span></label>
+    <label><input type="radio" name="q" value="med"><span>Moyenne</span></label>
+    <label><input type="radio" name="q" value="high"><span>Haute</span></label>
+    <label><input type="radio" name="q" value="ultra"><span>Ultra</span></label>
+  </fieldset>
+  <p id="conseil"></p>
+</form>
+<script>
+  const CONSEILS = { '': 'Le chargement peut prendre une minute.', low: 'Pour un petit PC portable.', med: 'Pour une carte graphique modeste.', high: 'Pour un bon PC de jeu.', ultra: 'Pour une carte graphique très puissante.' };
+  const tactile = matchMedia('(pointer: coarse) and (hover: none)').matches;
+  function choisir() {
+    const q = document.querySelector('[name=q]:checked').value;
+    for (const a of document.querySelectorAll('.jeu')) a.href = a.getAttribute('href').split('?')[0] + (q ? '?q=' + q : '');
+    document.getElementById('conseil').textContent = tactile ? 'Il faut un ordinateur, un clavier et une souris pour jouer.' : CONSEILS[q];
+  }
+  document.querySelector('form').addEventListener('change', choisir);
+  addEventListener('pageshow', choisir);
+</script>
 </body>
 </html>

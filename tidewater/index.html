@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<base href="../">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tidewater Rescue — Coast Guard environment</title>
+<link rel="icon" href="data:,">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #07121a; color: #eef4f6; font: 14px/1.45 system-ui, sans-serif; }
+  canvas { display: block; }
+  [hidden] { display: none !important; }
+  #loading { position: fixed; inset: 0; display: grid; place-content: center; gap: 12px; text-align: center; }
+  #loading h1 { margin: 0; font-size: 28px; letter-spacing: .14em; text-transform: uppercase; }
+  #track { width: 340px; height: 3px; background: #1d3140; }
+  #load-bar { height: 100%; width: 0; background: #e8641e; }
+  .panel { position: fixed; background: rgba(6, 16, 24, .55); backdrop-filter: blur(6px); border-radius: 6px; padding: 8px 12px; }
+  #top { left: 14px; top: 14px; } #place { font-weight: 600; font-size: 15px; } #status { opacity: .75; font-size: 12px; }
+  #wx { right: 14px; top: 14px; display: flex; gap: 6px; }
+  button { font: inherit; color: inherit; background: transparent; border: 1px solid #ffffff44; border-radius: 4px; padding: 3px 10px; cursor: pointer; }
+  button.on { background: #e8641e; border-color: #e8641e; }
+  #top a { color: inherit; font-size: 12px; opacity: .75; } #top a:hover { opacity: 1; }
+  #help { left: 14px; bottom: 14px; font-size: 12px; opacity: .85; }
+  #prompt { left: 50%; bottom: 18%; transform: translateX(-50%); font-weight: 600; }
+</style>
+<script type="importmap">{ "imports": { "three": "./vendor/three/build/three.module.js", "three/addons/": "./vendor/three/jsm/" } }</script>
+</head>
+<body>
+<div id="loading"><h1>Tidewater Rescue</h1><div id="track"><div id="load-bar"></div></div><div id="load-label">Loading…</div></div>
+<div id="hud" hidden>
+  <div id="top" class="panel"><div id="place"></div><div id="status"></div><a href="./">← Tous les jeux</a></div>
+  <div id="wx" class="panel">
+    <button data-weather="clear">1 · Clear</button><button data-weather="overcast">2 · Overcast</button><button data-weather="storm">3 · Storm</button>
+  </div>
+  <div id="help" class="panel">Click to look around · <b>WASD / ZQSD</b> move · <b>Shift</b> run · <b>Space</b> jump / climb out · <b>E</b> interact · <b>F</b> free camera (Space / C: up / down) · <b>H</b> hide HUD · wheel: zoom</div>
+  <div id="prompt" class="panel" hidden></div>
+</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
