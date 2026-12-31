@@ -1,4 +1,4 @@
-# Floren : trois jeux 3D dans le navigateur
+# Trois jeux 3D dans le navigateur
 
 | Jeu | Dossier | En bref | Ressources à télécharger |
 |---|---|---|---|
