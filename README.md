@@ -1,24 +1,96 @@
-# Tidewater Rescue et La Crique des Mouettes
+# Floren : trois jeux 3D dans le navigateur
 
-La page d'accueil (`index.html`) permet de choisir entre les deux jeux : `tidewater/` (décrit ci-dessous) et `crique/`.
-`bash tools/build_site.sh` assemble la version en ligne dans `dist/` ; Netlify le fait à chaque push (`netlify.toml`).
+| Jeu | Dossier | En bref | Ressources à télécharger |
+|---|---|---|---|
+| **La Crique des Mouettes** | `crique/` | Balade sur une île de pêcheurs, hélicoptère et hydravion | aucune |
+| **Tidewater Rescue** | `tidewater/` | Base de sauvetage en mer à explorer | environ 600 Mo |
+| **Perdition** | `zombie/` | Survie contre les morts, ville du Texas et mine, 1887 | aucune |
+
+Les trois jeux utilisent Three.js r188 (WebGL2), dont une copie est dans `vendor/three/` (paquet npm `three` 0.188.0 : `build/` et `examples/jsm/`).
+
+## Lancer les jeux
+
+Il faut Python 3 et un navigateur récent avec WebGL2, sur un ordinateur avec clavier et souris. Ni Node ni compilation. Testé avec Chrome uniquement.
+
+```bash
+git clone git@github.com:brandondurandpro/fgame.git
+cd fgame
+python3 tools/fetch_assets.py   # seulement pour Tidewater Rescue : télécharge ses ressources
+python3 serve.py                # laisser ce terminal ouvert ; Ctrl+C pour arrêter
+```
+
+| Page | Adresse |
+|---|---|
+| Accueil, choix du jeu et de la qualité | http://localhost:8000/ |
+| La Crique des Mouettes | http://localhost:8000/crique/ |
+| Tidewater Rescue | http://localhost:8000/tidewater/ |
+| Perdition | http://localhost:8000/zombie/ |
+
+- **Autre port** : `python3 serve.py 8080`.
+- **Windows** : les mêmes commandes marchent dans WSL, ou avec `py serve.py` si Python est installé sous Windows. L'adresse s'ouvre dans le navigateur Windows.
+- **Ouvrir `index.html` par un double-clic ne marche pas** : les navigateurs refusent de charger des modules JavaScript sans serveur.
+- **Qualité** : à choisir sur la page d'accueil, ou avec `?q=low`, `?q=med`, `?q=high` ou `?q=ultra` à la fin de l'adresse.
+- **Page blanche ou erreur** : vérifier que l'accélération matérielle est activée dans le navigateur (dans Chrome : `chrome://gpu`).
+
+## Mettre en ligne
+
+`bash tools/build_site.sh` assemble le site dans `dist/`, prêt pour n'importe quel hébergeur statique. Netlify le fait à chaque push sur `main` (`netlify.toml`).
+
+## Perdition
+
+Jeu de tir à la première personne. Ville fantôme et mine sont entièrement générées par du code : aucune image, aucun modèle 3D ni aucun son enregistré n'est chargé. **Contenu violent.**
+
+- **Histoire** : s'armer chez le shérif, sonner la cloche et tenir le siège, rassembler les explosifs, descendre dans la mine, détruire le nid, sortir avant l'effondrement. La partie est sauvegardée à chaque objectif dans le navigateur.
+- **Survie** : des vagues de plus en plus dures.
+
+Le premier chargement prend environ 30 secondes, le temps de fabriquer les textures et les modèles.
+
+### Commandes
+
+| Touche | Action |
+|---|---|
+| Souris | Regarder |
+| ZQSD / WASD / flèches | Se déplacer |
+| Maj, C, Espace | Courir, s'accroupir, sauter |
+| Clic gauche | Tirer ; maintenir puis relâcher pour lancer la dynamite |
+| Clic droit | Viser |
+| R, V | Recharger, coup de couteau |
+| 1 à 4, molette | Changer d'arme |
+| E | Ramasser, agir |
+| F, H | Lanterne, se soigner |
+| Échap ou P | Pause |
+
+### Organisation du code
+
+| Fichier de `zombie/src/` | Rôle |
+|---|---|
+| `main.js` | Chargement, boucle d'affichage, entrées, menus |
+| `game.js`, `hud.js` | Mission, vagues, objets, sauvegarde ; affichage |
+| `layout.js` | Plan du monde : ville, galeries, relief |
+| `town.js`, `props.js`, `terrain.js`, `mine.js` | Décor |
+| `textures.js`, `materials.js` | Textures peintes par la carte graphique, matières |
+| `sdf.js`, `forge.js`, `worker.js`, `models/` | Corps, mains et rochers sculptés par le calcul, en tâche de fond |
+| `rig.js`, `horde.js`, `nav.js` | Animation des morts, comportement, recherche de chemin |
+| `weapons.js`, `fx.js`, `player.js`, `audio.js` | Armes, effets, joueur, sons synthétisés |
+| `sky.js`, `lights.js`, `post.js` | Ciel, éclairage, rendu final |
+
+### Performances et limites
+
+- GTX 1060 6 Go sous WSL, sortie 1920×1080, qualité haute, résolution interne fixée à 70 % : 37 images/s dans la rue vide, 28 avec 12 morts au contact. En jeu, la résolution interne s'ajuste toute seule. Jamais mesuré ailleurs.
+- Les sons ont été vérifiés pour les erreurs, pas à l'oreille.
+- Des captures sont dans `zombie/apercu/` ; le jeu ne les utilise pas.
+
+## La Crique des Mouettes
+
+Village de pêcheurs sur son île, à parcourir à pied, à la nage, en hélicoptère ou en hydravion. Les commandes sont affichées dans le jeu. Des captures sont dans `crique/apercu/`.
+
+## Tidewater Rescue
 
 Environnement côtier 3D explorable (Three.js r188, WebGL2) pour une simulation de sauvetage en mer :
 base aéronavale de l'US Coast Guard, centre d'entraînement avec piscine, quartier résidentiel, marina,
 chantier naval, phare, plages, dunes, marais et mer navigable à la nage.
 
-## Lancer
-
-Il faut Python 3 et un navigateur récent avec WebGL2 (testé avec Chrome uniquement). Ni Node ni compilation.
-
-```bash
-python3 tools/fetch_assets.py   # à faire après un clone : télécharge les ressources (environ 600 Mo)
-python3 serve.py                # puis ouvrir http://localhost:8000 (accueil : choix du jeu)
-```
-
-`vendor/three/` contient Three.js (copie du paquet npm `three` 0.188.0 : `build/` et `examples/jsm/`).
-
-## Commandes
+### Commandes
 
 | Touche | Action |
 |---|---|
@@ -32,7 +104,7 @@ python3 serve.py                # puis ouvrir http://localhost:8000 (accueil : c
 | H | Masquer l'interface |
 | Molette | Distance de la caméra |
 
-## Qualité
+### Qualité
 
 Détectée selon la carte graphique, forçable avec `?q=low`, `?q=med`, `?q=high` ou `?q=ultra`.
 
@@ -42,19 +114,7 @@ Détectée selon la carte graphique, forçable avec `?q=low`, `?q=med`, `?q=high
 
 Autres paramètres : `?weather=storm`, `?view=hangar` (noms dans `src/views.js`).
 
-## Tests et captures
-
-```bash
-python3 serve.py &
-python3 tools/shoot.py aerial street hangar storm              # captures dans shots/
-python3 tools/shoot.py --eval "$(cat tools/test_gameplay.js)"  # 15 tests de jouabilité
-```
-
-`tools/shoot.py` pilote `google-chrome` en mode headless (Linux, GPU Vulkan).
-
-Captures 4K : `bash tools/capture_4k.sh` (serveur lancé), résultat dans `captures/`.
-
-## Architecture
+### Architecture
 
 | Fichier | Rôle |
 |---|---|
@@ -68,7 +128,7 @@ Captures 4K : `bash tools/capture_4k.sh` (serveur lancé), résultat dans `captu
 | `src/player.js`, `world.js` | Personnage, caméras, collisions |
 | `src/post.js` | MSAA, occlusion ambiante, bloom, tone mapping |
 
-## Limites connues
+### Limites connues
 
 - Bâtiments, véhicules, bateaux et hélicoptère sont modélisés par code : crédibles à distance, moins détaillés de près que des modèles d'artiste.
 - L'intérieur des maisons n'est pas modélisé. L'hélicoptère ne vole pas et les bateaux ne se pilotent pas.
@@ -77,6 +137,20 @@ Captures 4K : `bash tools/capture_4k.sh` (serveur lancé), résultat dans `captu
 - Pas de son.
 - Jamais mesuré sur une RTX 5080 (voir ci-dessous).
 
-## Performances mesurées
+### Performances mesurées
 
 Radeon 660M/680M intégrée, 1600×900, selon la vue : environ 20 à 65 images/s en `low` (choisi automatiquement), 10 à 35 en `med`, 17 à 23 en `high` (3 vues mesurées).
+
+## Tests et captures
+
+```bash
+python3 serve.py &
+python3 tools/shoot.py aerial street hangar storm              # captures dans shots/
+python3 tools/shoot.py --eval "$(cat tools/test_gameplay.js)"  # 15 tests de jouabilité
+```
+
+`tools/shoot.py` pilote `google-chrome` en mode headless (Linux, GPU Vulkan).
+
+Captures 4K : `bash tools/capture_4k.sh` (serveur lancé), résultat dans `captures/`.
+
+Pour les autres jeux : `--path crique/` ou `--path zombie/` (vues de Perdition dans `zombie/src/views.js`). Sous WSL, l'outil passe par OpenGL.

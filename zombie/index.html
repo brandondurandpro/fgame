@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Perdition, Texas 1887</title>
+<meta name="description" content="Jeu de survie à la première personne : une ville morte du Texas, une mine, et ce qui en remonte.">
+<link rel="icon" href="data:,">
+<style>
+  :root { --os: #e9dcc0; --cuir: #a98a5f; --sang: #b3261a; --nuit: #0b0706; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--nuit); color: var(--os); font: 16px/1.45 "Rockwell", "Roboto Slab", "Georgia", serif; user-select: none; }
+  canvas { display: block; position: fixed; inset: 0; width: 100%; height: 100%; }
+  [hidden] { display: none !important; }
+  button, select, input { font: inherit; color: inherit; }
+  .titre { font-size: clamp(56px, 11vw, 168px); line-height: 0.9; letter-spacing: 0.02em; text-transform: uppercase; font-weight: 700; margin: 0; text-shadow: 0 4px 40px #000a; }
+  /* chargement */
+  #loading { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; justify-content: flex-end; padding: 7vh 6vw; background: radial-gradient(120% 90% at 70% 110%, #4a1c0c 0%, #1a0b07 45%, var(--nuit) 80%); transition: opacity 0.9s; }
+  #loading.fini { opacity: 0; pointer-events: none; }
+  #barre { height: 2px; background: #ffffff1c; margin-top: 22px; } #barre i { display: block; height: 100%; width: 100%; background: var(--os); transform-origin: left; transform: scaleX(0); transition: transform 0.3s; }
+  #label { margin-top: 12px; color: var(--cuir); min-height: 1.5em; }
+  /* menus */
+  .ecran { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; justify-content: flex-end; padding: 7vh 6vw; background: linear-gradient(90deg, #0b0706e0 0%, #0b070690 38%, #0b070600 75%); }
+  .ecran nav { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; margin-top: 4vh; }
+  .ecran nav button, .ecran nav a { text-decoration: none; background: none; border: 0; padding: 8px 0; font-size: 23px; cursor: pointer; color: var(--os); border-bottom: 2px solid transparent; }
+  .ecran nav button:hover, .ecran nav button:focus-visible, .ecran nav a:hover, .ecran nav a:focus-visible { border-bottom-color: var(--sang); outline: none; }
+  .ecran p { max-width: 56ch; margin: 14px 0 0; color: #d9c7a4; }
+  .ecran h2 { font-size: clamp(34px, 5vw, 64px); line-height: 1; margin: 0; }
+  .grille { display: grid; grid-template-columns: max-content minmax(180px, 320px); gap: 14px 28px; margin-top: 26px; align-items: center; }
+  .grille select { background: #1a100c; border: 1px solid #a98a5f66; padding: 8px 10px; border-radius: 2px; } .grille input[type=range] { accent-color: var(--sang); width: 100%; }
+  .touches { display: grid; grid-template-columns: max-content 1fr; gap: 8px 26px; margin: 26px 0 0; } .touches dt { color: var(--cuir); } .touches dd { margin: 0; }
+  /* jeu */
+  #hud { position: fixed; inset: 0; z-index: 5; pointer-events: none; text-shadow: 0 1px 6px #000c, 0 0 2px #000; }
+  #objective { position: absolute; left: 34px; top: 28px; max-width: 34ch; font-size: 18px; } #objSub { color: var(--cuir); font-variant-numeric: tabular-nums; } #objective.neuf { animation: neuf 1.6s ease-out; } @keyframes neuf { 0% { opacity: 0; transform: translateX(-14px); } 25% { opacity: 1; transform: none; } }
+  #ammo { position: absolute; right: 36px; bottom: 28px; text-align: right; line-height: 1; } #mag { font-size: 58px; font-variant-numeric: tabular-nums; } #mag.vide { color: #e0573f; } #reserve { font-size: 23px; color: #cdb88f; margin-left: 8px; font-variant-numeric: tabular-nums; } #weapon { display: block; margin-top: 8px; color: #cdb88f; }
+  #life { position: absolute; left: 34px; bottom: 34px; width: 230px; } #life div { height: 6px; background: #00000070; } #life #lifebar { height: 100%; background: var(--os); transform-origin: left; transition: transform 0.2s; } #life.bas #lifebar { background: #d23a28; } #life #breath { height: 2px; margin-top: 5px; background: #cdb88f; transform-origin: left; transition: opacity 0.4s; opacity: 0; } #kitbox { margin-bottom: 10px; color: #cdb88f; }
+  #cross { position: absolute; left: 50%; top: 50%; --e: 10px; transition: opacity 0.12s; } #cross i { position: absolute; width: 2px; height: 7px; margin: -3.5px -1px; background: #fff3dcd0; box-shadow: 0 0 2px #000; } #cross i:nth-child(1) { transform: translateY(calc(-1 * var(--e) - 4px)); } #cross i:nth-child(2) { transform: translateY(calc(var(--e) + 4px)); } #cross i:nth-child(3) { transform: translateX(calc(-1 * var(--e) - 4px)) rotate(90deg); } #cross i:nth-child(4) { transform: translateX(calc(var(--e) + 4px)) rotate(90deg); }
+  #hit { position: absolute; left: 50%; top: 50%; width: 26px; height: 26px; margin: -13px; opacity: 0; background: linear-gradient(45deg, transparent 46%, currentColor 46% 54%, transparent 54%), linear-gradient(-45deg, transparent 46%, currentColor 46% 54%, transparent 54%); -webkit-mask: radial-gradient(circle, transparent 5px, #000 6px); mask: radial-gradient(circle, transparent 5px, #000 6px); } #hit.touche { color: #fff; animation: hit 0.22s; } #hit.tete { color: #ffcf6b; animation: hit 0.3s; } #hit.mort { color: #e0392a; animation: hit 0.42s; } @keyframes hit { 0% { opacity: 1; transform: scale(1.35); } 100% { opacity: 0; transform: scale(1); } }
+  #dirs { position: absolute; left: 50%; top: 50%; } #dirs i { position: absolute; width: 0; height: 0; animation: arc 1.1s forwards; } #dirs i::after { content: ""; position: absolute; left: -70px; top: -190px; width: 140px; height: 34px; background: radial-gradient(60% 100% at 50% 0, #c4200fe0, transparent 75%); } @keyframes arc { to { opacity: 0; } }
+  #prompt { position: absolute; left: 50%; top: 62%; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; font-size: 18px; } #promptKey { --p: 0%; width: 34px; height: 34px; display: grid; place-content: center; border: 2px solid var(--os); background: linear-gradient(0deg, #b3261acc var(--p), #0b0706b0 var(--p)); }
+  #subtitle { position: absolute; left: 50%; bottom: 13%; transform: translateX(-50%); width: min(74ch, 80vw); text-align: center; font-size: 20px; opacity: 0; transition: opacity 0.6s; } #subtitle.on { opacity: 1; } #subtitle span { display: block; }
+  #notes { position: absolute; right: 36px; bottom: 138px; text-align: right; } #notes div { transition: opacity 0.6s; margin-top: 4px; } #notes .fini { opacity: 0; }
+  #boss { position: absolute; left: 50%; top: 34px; transform: translateX(-50%); width: min(560px, 60vw); text-align: center; } #boss div { height: 5px; background: #00000080; margin-top: 8px; } #bossbar { display: block; height: 100%; background: var(--sang); transform-origin: left; }
+  #timer { position: absolute; left: 50%; top: 80px; transform: translateX(-50%); font-size: 46px; font-variant-numeric: tabular-nums; color: #ffb38a; }
+  #marker { position: absolute; left: 0; top: 0; } #marker b { position: absolute; width: 11px; height: 11px; margin: -5.5px; background: var(--os); transform: rotate(45deg); box-shadow: 0 0 6px #000; opacity: 0.85; } #markdist { position: absolute; top: 10px; left: 0; transform: translateX(-50%); font-size: 13px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  #ips { position: absolute; right: 12px; top: 8px; font: 12px monospace; opacity: 0.7; }
+  @media (prefers-reduced-motion: reduce) { #objective.neuf { animation: none; } }
+</style>
+<script type="importmap">{"imports":{"three":"../vendor/three/build/three.module.js","three/addons/":"../vendor/three/jsm/"}}</script>
+</head>
+<body>
+<div id="loading"><h1 class="titre">Perdition</h1><div id="barre"><i></i></div><div id="label" role="status">Chargement</div></div>
+
+<section class="ecran" id="menu" hidden>
+  <h1 class="titre">Perdition</h1>
+  <nav><button id="bResume" hidden>Reprendre la partie</button><button id="bStory">Nouvelle histoire</button><button id="bSurvive">Survie<span id="record"></span></button><button data-go="options">Réglages</button><button data-go="aide">Commandes</button><a href="../">Tous les jeux</a></nav>
+</section>
+<section class="ecran" id="pause" hidden><h2>Pause</h2><nav><button id="bBack">Continuer</button><button data-go="options">Réglages</button><button data-go="aide">Commandes</button><button class="bMenu">Quitter vers le menu</button></nav></section>
+<section class="ecran" id="dead" hidden><h2>Tu es resté à Perdition</h2><p id="deadText"></p><nav><button id="bRetry">Reprendre au dernier point</button><button class="bMenu">Menu</button></nav></section>
+<section class="ecran" id="end" hidden><h2>La veine n° 9 est scellée</h2><p id="endText"></p><nav><button class="bMenu">Menu</button></nav></section>
+<section class="ecran" id="options" hidden><h2>Réglages</h2>
+  <div class="grille">
+    <label for="oDiff">Difficulté</label><select id="oDiff"><option value="facile">Facile</option><option value="normal">Normale</option><option value="cauchemar">Cauchemar</option></select>
+    <label for="oQual">Qualité (recharge le jeu)</label><select id="oQual"><option value="low">Basse</option><option value="med">Moyenne</option><option value="high">Haute</option><option value="ultra">Ultra</option></select>
+    <label for="oSens">Sensibilité</label><input id="oSens" type="range" min="0.2" max="3" step="0.05">
+    <label for="oFov">Champ de vision</label><input id="oFov" type="range" min="55" max="95" step="1">
+    <label for="oVol">Volume</label><input id="oVol" type="range" min="0" max="1" step="0.01">
+    <label for="oMus">Musique</label><input id="oMus" type="range" min="0" max="1" step="0.01">
+    <label for="oIps">Images par seconde</label><input id="oIps" type="checkbox" style="justify-self:start">
+  </div><nav><button class="bRet">Retour</button></nav></section>
+<section class="ecran" id="aide" hidden><h2>Commandes</h2>
+  <dl class="touches"><dt>Z Q S D</dt><dd>Se déplacer</dd><dt>Maj</dt><dd>Courir</dd><dt>C</dt><dd>S’accroupir</dd><dt>Espace</dt><dd>Sauter</dd><dt>Clic gauche</dt><dd>Tirer ; maintenir puis relâcher pour lancer la dynamite</dd><dt>Clic droit</dt><dd>Viser</dd><dt>R</dt><dd>Recharger</dd><dt>V</dt><dd>Coup de couteau</dd><dt>1 à 4, molette</dt><dd>Changer d’arme</dd><dt>E</dt><dd>Ramasser, agir</dd><dt>F</dt><dd>Lanterne</dd><dt>H</dt><dd>Se soigner</dd><dt>Échap</dt><dd>Pause</dd></dl>
+  <nav><button class="bRet">Retour</button></nav></section>
+
+<div id="hud" hidden>
+  <div id="objective"><div id="objText"></div><div id="objSub"></div></div>
+  <div id="marker" hidden><b></b><span id="markdist"></span></div>
+  <div id="cross"><i></i><i></i><i></i><i></i></div><div id="hit"></div><div id="dirs"></div>
+  <div id="prompt" hidden><span id="promptKey">E</span><span id="promptText"></span></div>
+  <div id="subtitle" aria-live="polite"></div><div id="notes"></div>
+  <div id="boss" hidden><span id="bossname"></span><div><i id="bossbar"></i></div></div><div id="timer" hidden></div>
+  <div id="life"><div id="kitbox" style="background:none;height:auto" hidden>Trousses : <span id="kits"></span></div><div><div id="lifebar"></div></div><div id="breath"></div></div>
+  <div id="ammo"><span id="mag"></span><span id="reserve"></span><span id="weapon"></span></div>
+  <div id="ips" hidden></div>
+</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
