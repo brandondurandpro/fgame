@@ -1,0 +1,49 @@
+name: deploy
+
+on:
+  push:
+    branches: [main, ci/deploy-ssh]   # ci/deploy-ssh : essai, à retirer avant la fusion
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Installer cloudflared
+        run: |
+          curl -fsSL -o /tmp/cloudflared.deb https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64.deb
+          sudo dpkg -i /tmp/cloudflared.deb
+
+      - name: Préparer SSH
+        env:
+          KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          (umask 077; printf '%s\n' "$KEY" > ~/.ssh/id_ed25519)
+          printf '%s\n' "$HOSTS" > ~/.ssh/known_hosts
+          printf 'Host runner-vm\n  HostName ssh.vern-lang.org\n  HostKeyAlias ssh.vern-lang.org\n  User deploy\n  ProxyCommand cloudflared access ssh --hostname %%h\n' > ~/.ssh/config
+
+      - name: Tester la connexion
+        env:
+          TUNNEL_SERVICE_TOKEN_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          TUNNEL_SERVICE_TOKEN_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
+        run: ssh runner-vm 'whoami && hostname'
+
+      - name: Assembler le site
+        run: bash tools/build_site.sh
+
+      - name: Envoyer le site
+        env:
+          TUNNEL_SERVICE_TOKEN_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          TUNNEL_SERVICE_TOKEN_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
+        run: rsync -rlz --checksum --delete-after dist/ runner-vm:/srv/fgame/
