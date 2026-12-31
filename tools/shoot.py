@@ -16,6 +16,7 @@ ap.add_argument('--eval', action='append', default=[])
 ap.add_argument('--pre', help='JS evaluated before the views')
 ap.add_argument('--nohud', action='store_true')
 ap.add_argument('--query', default='')
+ap.add_argument('--path', default='')
 a = ap.parse_args()
 os.makedirs(a.out, exist_ok=True)
 w, h = map(int, a.size.split('x'))
@@ -28,10 +29,19 @@ def wire():
     r, wr = os.dup(to_r), os.dup(from_w)
     os.dup2(r, 3); os.dup2(wr, 4)
 
-proc = subprocess.Popen(['google-chrome', '--headless=new', '--remote-debugging-pipe', f'--user-data-dir={profile}',
-                         '--use-angle=vulkan', '--enable-features=Vulkan', '--ignore-gpu-blocklist', '--enable-gpu',
+# WSL has no Vulkan driver for the GPU: go through Mesa's OpenGL-on-D3D12 instead
+env = dict(os.environ)
+gpu = ['--use-angle=vulkan', '--enable-features=Vulkan']
+if os.path.exists('/dev/dxg'):
+    gpu = ['--use-angle=gl']
+    env.setdefault('GALLIUM_DRIVER', 'd3d12')
+    if os.path.exists('/usr/lib/wsl/lib/nvidia-smi'):
+        env.setdefault('MESA_D3D12_DEFAULT_ADAPTER_NAME', 'NVIDIA')
+
+proc = subprocess.Popen([shutil.which('google-chrome') or os.path.expanduser('~/.local/bin/google-chrome'), '--headless=new', '--remote-debugging-pipe', f'--user-data-dir={profile}',
+                         *gpu, '--ignore-gpu-blocklist', '--enable-gpu',
                          '--no-first-run', '--hide-scrollbars', f'--window-size={w},{h}', 'about:blank'],
-                        preexec_fn=wire, pass_fds=(3, 4), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                        env=env, preexec_fn=wire, pass_fds=(3, 4), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 os.close(to_r); os.close(from_w)
 
 buf = b''
@@ -76,7 +86,7 @@ try:
     for d in ('Runtime', 'Log', 'Page'):
         call(d + '.enable', session=s)
     call('Emulation.setDeviceMetricsOverride', {'width': w, 'height': h, 'deviceScaleFactor': 1, 'mobile': False}, s)
-    call('Page.navigate', {'url': f'http://localhost:{a.port}/?q={a.q}{a.query}'}, s)
+    call('Page.navigate', {'url': f'http://localhost:{a.port}/{a.path}?q={a.q}{a.query}'}, s)
 
     def js(expr, timeout=240000):
         r = call('Runtime.evaluate', {'expression': expr, 'returnByValue': True, 'awaitPromise': True, 'timeout': timeout}, s)
