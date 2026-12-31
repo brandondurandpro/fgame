@@ -67,3 +67,5 @@ export function groundH(x, z) {
 }
 /** Le relief laisse un trou là où la falaise sculptée et les galeries prennent le relais. */
 export const holeAt = (x, z) => x > 62.5 && x < 71.5 && Math.abs(z - PORTAL.z) < 3.4;
+/** Ce que le moteur doit savoir du lieu : étendue, limites, relief, cases où l'on peut marcher. */
+export const PLAN = { WORLD, BOUNDS, ground: groundH, mine: true, layers: 1, walkable: (x, z) => z >= -40 && z <= 56 && x >= BOUNDS.x0 && !(x < 58 && (z < BOUNDS.z0 || z > BOUNDS.z1)) && !(x > 62 && mineD(x, z) > 0) };

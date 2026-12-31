@@ -6,10 +6,11 @@ const V3 = () => new THREE.Vector3();
 export const G = {
   gTop: { value: null }, gTopR: { value: new THREE.Vector4(-90, -60, 300, 150) },   // hauteur du dessus : x0, z0, largeur, profondeur
   gNoise: { value: null }, gTime: { value: 0 }, gFrame: { value: 0 }, gSunDir: { value: V3() }, gFill: { value: new THREE.Color(0.012, 0.010, 0.009) }, gFlash: { value: 0 }, gPulse: { value: 0 }, gCave: { value: 0 },
+  gBounce: { value: new THREE.Color(0.62, 0.36, 0.22) }, gDirt: { value: new THREE.Color(0.36, 0.23, 0.14) }, gWet: { value: 0 },   // rebond du ciel sur le sol, couleur de la saleté, pluie
 };
 
 export const SHARED = /* glsl */`
-  uniform sampler2D gTop, gNoise; uniform vec4 gTopR; uniform float gTime, gFrame, gFlash, gPulse, gCave; uniform vec3 gSunDir, gFill; uniform int gZ;   // gZ = 0 : interdit au pilote de dérouler les boucles
+  uniform sampler2D gTop, gNoise; uniform vec4 gTopR; uniform float gTime, gFrame, gFlash, gPulse, gCave; uniform vec3 gSunDir, gFill, gBounce, gDirt; uniform float gWet; uniform int gZ;   // gZ = 0 : interdit au pilote de dérouler les boucles
   float topAt(vec2 xz){ return textureLod(gTop, (xz - gTopR.xy) / gTopR.zw, 0.0).r; }
   /** Part de ciel visible : combien de points autour, au-dessus, sont dégagés. Sert d'éclairage ambiant sous les porches, dans les maisons et la mine. */
   float skyVis(vec3 w, vec3 n){
@@ -17,6 +18,10 @@ export const SHARED = /* glsl */`
     for (int i = 0; i < 8 + gZ; i++) { float f = (float(i) + 0.5) / 8.0, t = float(i) * 2.399963 + 0.5; vec2 o = vec2(cos(t), sin(t)) * f * 3.4; s += 1.0 - smoothstep(0.15, 1.6, topAt(p.xz + o) - p.y); }
     return s / 8.0;
   }
+  /** Vrai là où la pluie tombe : rien au-dessus. */
+  float open(vec3 w){ return 1.0 - smoothstep(0.25, 0.9, topAt(w.xz) - w.y); }
+  /** Ronds dans l'eau : une goutte par case, décalée dans le temps. */
+  vec2 rings(vec2 p, float t){ vec2 g = vec2(0.0); for (int k = 0; k < 2 + gZ; k++) { vec2 q = p * (k == 0 ? 3.1 : 5.3) + float(k) * 7.7, i = floor(q), h = fract(sin(vec2(dot(i, vec2(127.1, 311.7)), dot(i, vec2(269.5, 183.3)))) * 43758.5453); float u = fract(t * (0.9 + h.x * 0.6) + h.y * 9.0); vec2 d = fract(q) - 0.3 - h * 0.4; float l = length(d), r = u * 0.42; g += d / max(l, 0.01) * sin((l - r) * 46.0) * smoothstep(0.08, 0.0, abs(l - r)) * (1.0 - u) * (1.0 - u); } return g; }
   /** Nuages de cendre qui voilent lentement le soleil. */
   float veil(vec3 w){ vec2 p = (w.xz - gSunDir.xz / gSunDir.y * w.y) * 0.0045 + gTime * vec2(0.0022, 0.0011); return mix(0.5, 1.0, smoothstep(0.34, 0.6, textureLod(gNoise, p, 0.0).r)); }
 `;
@@ -70,7 +75,7 @@ K.lights_fragment_maps += `
 #endif
 #if defined( RE_IndirectDiffuse )
   { vec3 wV = ( ( vec4( geometryPosition, 1.0 ) - viewMatrix[ 3 ] ) * viewMatrix ).xyz, nV = inverseTransformDirection( geometryNormal, viewMatrix );
-    float vis = gCave > 0.999 ? 0.0 : skyVis( wV, nV ); irradiance = irradiance * vis * FILL + vec3( 0.62, 0.36, 0.22 ) * vis * ( 0.62 - 0.38 * nV.y ) * FILL + gFill * ( 1.0 - vis ) * ( 1.0 + 4.6 * gCave ) + vec3( 0.6, 0.65, 1.0 ) * gFlash * vis;
+    float vis = gCave > 0.999 ? 0.0 : skyVis( wV, nV ); irradiance = irradiance * vis * FILL + gBounce * vis * ( 0.62 - 0.38 * nV.y ) * FILL + gFill * ( 1.0 - vis ) * ( 1.0 + 4.6 * gCave ) + vec3( 0.6, 0.65, 1.0 ) * gFlash * vis;
     #if defined( RE_IndirectSpecular )
       radiance = radiance * vis * vis + gFill * 0.35;
       #ifdef USE_CLEARCOAT
@@ -122,14 +127,15 @@ const DUST = /* glsl */`
   if (uDusty > 0.0) { vec3 wn0 = normalize(vWn) * (gl_FrontFacing ? 1.0 : -1.0); vec4 nz = texture2D(gNoise, vWp.xz * 0.11 + vWp.y * 0.07), nz2 = texture2D(gNoise, vWp.xz * 0.9 + vWp.yy * 0.6);
     float macro = texture2D(gNoise, vec2(vWp.x + vWp.z, vWp.y) * 0.045).g; diffuseColor.rgb *= 0.78 + macro * 0.44;
     float town = smoothstep(63.0, 60.0, vWp.x), dust = smoothstep(0.35, 0.95, wn0.y) * smoothstep(0.25, 0.7, nz.r * 0.6 + nz2.g * 0.5) * uDusty, foot = smoothstep(0.75, 0.0, vWp.y + (nz2.r - 0.5) * 0.7) * town * uDusty * 0.75 * (1.0 - abs(wn0.y));
-    dust = max(dust, foot); vec3 dc = mix(vec3(0.16, 0.13, 0.11), vec3(0.36, 0.23, 0.14), town); diffuseColor.rgb = mix(diffuseColor.rgb, dc * (0.75 + nz2.r * 0.5), dust * 0.72); gDust = dust; }`;
+    dust = max(dust, foot); vec3 dc = mix(vec3(0.16, 0.13, 0.11), gDirt, town); diffuseColor.rgb = mix(diffuseColor.rgb, dc * (0.75 + nz2.r * 0.5), dust * 0.72); gDust = dust; }
+  if (gWet > 0.0 && uDusty > 0.0) { vec3 wn1 = normalize(vWn) * (gl_FrontFacing ? 1.0 : -1.0); float st = texture2D(gNoise, vec2((vWp.x + vWp.z) * 0.9, vWp.y * 0.09)).r; gWetK = gWet * open(vWp + wn1 * 0.35) * mix(smoothstep(0.42, 0.62, st) * 0.7 + 0.15, 1.0, smoothstep(0.25, 0.8, wn1.y)); diffuseColor.rgb *= 1.0 - 0.48 * gWetK; gDust *= 1.0 - gWetK; }`;
 
 /** Matière courante : textures du générateur + poussière + salissures au pied des murs. */
 function solid(name, T, o = {}, { paint = false, metal = false, dusty = 0.8, tag, thin } = {}) {
   const m = new THREE.MeshStandardMaterial({ map: T.map, normalMap: T.nra, vertexColors: true, roughness: 1, metalness: metal ? 1 : 0, ...o }); m.name = name; m.userData.metres = T.metres;
   const defs = { TEXAO: 1, TAG: 'uTag' }; if (paint) defs.PAINT = 1; if (metal) defs.METAL = 1; if (thin) defs.TRANSLUCIDE = thin;
   return patch(m, `solid${paint}${metal}${thin}`, defs, {
-    uniforms: { uDusty: { value: dusty }, uTag: { value: +(tag ?? 1) } }, pars: 'uniform float uDusty, uTag; float gDust = 0.0; vec4 tN;',
+    uniforms: { uDusty: { value: dusty }, uTag: { value: +(tag ?? 1) } }, pars: 'uniform float uDusty, uTag; float gDust = 0.0, gWetK = 0.0; vec4 tN;',
     blocks: {
       map_fragment: 'vec4 tM = texture2D(map, vMapUv); gX = tM.a;',
       color_fragment: `#ifdef PAINT
@@ -137,7 +143,7 @@ function solid(name, T, o = {}, { paint = false, metal = false, dusty = 0.8, tag
         #else
           diffuseColor.rgb *= tM.rgb * vColor.rgb;
         #endif\n` + DUST,
-      roughnessmap_fragment: 'tN = texture2D(normalMap, vNormalMapUv); texAO = tN.a; float roughnessFactor = clamp(roughness * tN.b, 0.04, 1.0);\n#ifdef PAINT\n roughnessFactor = mix(roughnessFactor, 0.62, gX);\n#endif\n roughnessFactor = mix(roughnessFactor, 0.96, gDust);',
+      roughnessmap_fragment: 'tN = texture2D(normalMap, vNormalMapUv); texAO = tN.a; float roughnessFactor = clamp(roughness * tN.b, 0.04, 1.0);\n#ifdef PAINT\n roughnessFactor = mix(roughnessFactor, 0.62, gX);\n#endif\n roughnessFactor = mix(roughnessFactor, 0.96, gDust) * (1.0 - 0.62 * gWetK);',
       metalnessmap_fragment: 'float metalnessFactor = metalness;\n#ifdef METAL\n metalnessFactor *= gX * (1.0 - gDust);\n#endif\n',
       normal_fragment_maps: 'vec3 mapN = vec3((tN.xy * 2.0 - 1.0) * normalScale * (1.0 - gDust * 0.6), 0.0); mapN.z = sqrt(max(0.05, 1.0 - dot(mapN.xy, mapN.xy))); normal = normalize(tbn * mapN);',
     },
@@ -177,7 +183,7 @@ function ground(T, high) {
   return patch(m, 'ground' + high, { TEXAO: 1, ...(high ? { POM: 1 } : {}) }, {
     vert: 'attribute vec3 aMix; varying vec3 vMix;\n', vertBody: 'vMix = aMix;',
     uniforms: { tDM: { value: T.dirt.map }, tDN: { value: T.dirt.nra }, tEM: { value: T.desert.map }, tEN: { value: T.desert.nra }, tSM: { value: T.strata.map }, tSN: { value: T.strata.nra } },
-    pars: `varying vec3 vMix; uniform sampler2D tDM, tDN, tEM, tEN, tSM, tSN; vec3 rN; vec2 rRA;
+    pars: `varying vec3 vMix; uniform sampler2D tDM, tDN, tEM, tEN, tSM, tSN; vec3 rN; vec2 rRA; float gPud = 0.0;
       void notile(sampler2D a, sampler2D b, vec2 p, vec2 dx, vec2 dy, float idx, out vec4 ca, out vec4 cb){
         float l = idx * 7.0, i = floor(l), f = l - i; vec2 o1 = sin(vec2(3.0, 7.0) * i), o2 = sin(vec2(3.0, 7.0) * (i + 1.0));
         vec4 a1 = textureGrad(a, p + o1, dx, dy), a2 = textureGrad(a, p + o2, dx, dy); float k = smoothstep(0.25, 0.75, f - 0.35 * (a1.a - a2.a)); ca = mix(a1, a2, k); cb = mix(textureGrad(b, p + o1, dx, dy), textureGrad(b, p + o2, dx, dy), k); }`,
@@ -193,7 +199,10 @@ function ground(T, high) {
         vec4 c1, n1, c2, n2; notile(tDM, tDN, q / 4.0, dxq / 4.0, dyq / 4.0, idx, c1, n1); notile(tEM, tEN, q / 6.0, dxq / 6.0, dyq / 6.0, idx, c2, n2);
         float k = smoothstep(0.35, 0.65, street + (c1.a - c2.a) * 0.6); vec4 c = mix(c2, c1, k), nn = mix(n2, n1, k); vec2 g = nn.xy * 2.0 - 1.0; rN = normalize(vec3(g.x + n0.x, n0.y, g.y + n0.z)); rRA = nn.ba;
         float cliff = smoothstep(0.82, 0.62, n0.y); if (cliff > 0.01) { vec3 bw = triW(n0); vec2 ra; float fk = smoothstep(120.0, 260.0, dist), ks = dist > 190.0 ? 0.013 : 0.09; vec4 cs = tri(tSM, vWp * ks, bw); vec3 ns = triN(tSN, vWp * ks, n0, bw, 1.0, ra); if (fk > 0.0) { float bd = texture2D(gNoise, vec2(vWp.y * 0.016, 0.3)).r, b2 = texture2D(gNoise, vec2(vWp.y * 0.055, 0.7) + vWp.xz * 0.0006).g; cs.rgb = mix(cs.rgb, mix(vec3(0.19, 0.075, 0.045), vec3(0.42, 0.24, 0.155), smoothstep(0.35, 0.65, bd * 0.6 + b2 * 0.4)) * (0.6 + 0.8 * texture2D(gNoise, vec2(vWp.x + vWp.z, vWp.y * 0.12) * 0.006).b), fk * 0.72); } c = mix(c, cs, cliff); rN = normalize(mix(rN, ns, cliff)); rRA = mix(rRA, ra, cliff); }
-        { float ff = smoothstep(90.0, 260.0, dist) * (1.0 - cliff); c.rgb = mix(c.rgb, vec3(0.40, 0.235, 0.145) * (0.75 + 0.5 * texture2D(gNoise, q * 0.0031).g), ff * 0.8); } diffuseColor.rgb = c.rgb * (0.68 + nz.r * 0.5 + nz2.g * 0.18); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.05, 0.043, 0.04), vMix.y * smoothstep(0.25, 0.6, nz2.r + vMix.y * 0.35)); diffuseColor.rgb *= 1.0 - vMix.z * 0.35; texAO = rRA.y;`,
+        { float ff = smoothstep(90.0, 260.0, dist) * (1.0 - cliff); c.rgb = mix(c.rgb, vec3(0.40, 0.235, 0.145) * (0.75 + 0.5 * texture2D(gNoise, q * 0.0031).g), ff * 0.8); } diffuseColor.rgb = c.rgb * (0.68 + nz.r * 0.5 + nz2.g * 0.18); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.05, 0.043, 0.04), vMix.y * smoothstep(0.25, 0.6, nz2.r + vMix.y * 0.35)); diffuseColor.rgb *= 1.0 - vMix.z * 0.35; texAO = rRA.y;
+        if (gWet > 0.0) { float op = gWet * open(vWp + vec3(0.0, 0.2, 0.0)), flat_ = smoothstep(0.90, 0.985, n0.y), lvl = nz.r * 0.55 + nz2.r * 0.30 + (1.0 - c.a) * 0.22 + vMix.z * 0.20, pud = smoothstep(0.545, 0.60, lvl) * op * flat_;
+          diffuseColor.rgb *= mix(1.0, 0.50, op); rRA.x *= mix(1.0, 0.66, op); rN = normalize(mix(rN, n0, 0.45 * op * flat_)); if (pud > 0.0) { vec2 rp = dist < 24.0 ? rings(vWp.xz, gTime) * 0.30 * smoothstep(24.0, 8.0, dist) : vec2(0.0); rN = normalize(mix(rN, vec3(rp.x, 1.0, rp.y), pud)); rRA.x = mix(rRA.x, 0.045, pud); diffuseColor.rgb *= mix(1.0, 0.38, pud); texAO = mix(texAO, 1.0, pud); } gPud = max(pud, op * 0.85); diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1))), diffuseColor.rgb, 0.36); }`,
+      lights_physical_fragment: '@\n material.specularF90 = mix(1.0, 0.22, gPud);',
       roughnessmap_fragment: 'float roughnessFactor = clamp(rRA.x, 0.05, 1.0);',
       normal_fragment_maps: 'normal = toView(rN);',
     },
@@ -203,17 +212,17 @@ function ground(T, high) {
 /** Couleur de sommet seule, avec grain procédural : petits objets. */
 function plain(name, o = {}, { dusty = 0.5, tag } = {}) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, ...o }); m.name = name; const defs = { TAG: 'uTag' };
-  return patch(m, `plain`, defs, { uniforms: { uDusty: { value: dusty }, uTag: { value: +(tag ?? 1) } }, pars: 'uniform float uDusty, uTag; float gDust = 0.0;', blocks: { color_fragment: '@\n diffuseColor.rgb *= 0.8 + 0.4 * texture2D(gNoise, vWp.xz * 1.7 + vWp.y * 1.3).g;' + DUST, roughnessmap_fragment: 'float roughnessFactor = mix(roughness, 0.96, gDust);' } });
+  return patch(m, `plain`, defs, { uniforms: { uDusty: { value: dusty }, uTag: { value: +(tag ?? 1) } }, pars: 'uniform float uDusty, uTag; float gDust = 0.0, gWetK = 0.0;', blocks: { color_fragment: '@\n diffuseColor.rgb *= 0.8 + 0.4 * texture2D(gNoise, vWp.xz * 1.7 + vWp.y * 1.3).g;' + DUST, roughnessmap_fragment: 'float roughnessFactor = max(0.04, mix(roughness, 0.96, gDust) * (1.0 - 0.6 * gWetK));' } });
 }
 
 /** Chair et vêtements des morts : textures projetées dans la pose de repos, donc elles suivent le corps sans glisser. */
 export function undeadMaterial(T) {
   const m = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 1, clearcoat: 0.0001, specularIntensity: 0.9 }); m.name = 'mort';
-  const u = m.userData.u = { tKM: { value: T.skin.map }, tKN: { value: T.skin.nra }, tCM: { value: T.cloth.map }, tCN: { value: T.cloth.nra }, tLM: { value: T.leather.map }, tLN: { value: T.leather.nra }, uCloth: { value: [new THREE.Color(1, 1, 1), new THREE.Color(1, 1, 1), new THREE.Color(1, 1, 1)] }, uGore: { value: 0 }, uSeed: { value: 0 }, uGlow: { value: 0.10 } };
+  const u = m.userData.u = { tKM: { value: T.skin.map }, tKN: { value: T.skin.nra }, tCM: { value: T.cloth.map }, tCN: { value: T.cloth.nra }, tLM: { value: T.leather.map }, tLN: { value: T.leather.nra }, uCloth: { value: [new THREE.Color(1, 1, 1), new THREE.Color(1, 1, 1), new THREE.Color(1, 1, 1)] }, uGore: { value: 0 }, uSeed: { value: 0 }, uGlow: { value: 0.10 }, uStripe: { value: 0 } };
   return patch(m, 'mort', { TEXAO: 1, TAG: '0.5', FILL: '1.55' }, {
     vert: 'attribute vec4 aSurf; varying vec4 vSurf; varying vec3 vRef, vRn; varying float vFac; attribute float aFac;\n', vertBody: 'vSurf = aSurf; vRef = position; vRn = normal; vFac = aFac;',
     uniforms: u,
-    pars: 'varying vec4 vSurf; varying vec3 vRef, vRn; varying float vFac; uniform sampler2D tKM, tKN, tCM, tCN, tLM, tLN; uniform float uGore, uSeed, uGlow; uniform vec3 uCloth[3]; vec3 rN; vec2 rRA; float gWet = 0.0, gEye = 0.0;',
+    pars: 'varying vec4 vSurf; varying vec3 vRef, vRn; varying float vFac; uniform sampler2D tKM, tKN, tCM, tCN, tLM, tLN; uniform float uGore, uSeed, uGlow, uStripe; uniform vec3 uCloth[3]; vec3 rN; vec2 rRA; float gSang = 0.0, gEye = 0.0;',
     blocks: {
       // vSurf : x = nature (0 peau, 1 tissu, 2 cuir), y = sang, z = occlusion, w = saleté ; vFac = pièce de vêtement
       color_fragment: `
@@ -222,20 +231,20 @@ export function undeadMaterial(T) {
         if (sk > 0.01) { vec4 a = tri(tKM, p * 4.2, bw); N += triN(tKN, p * 4.2, rn, bw, 1.0, ra) * sk; vec3 base = vColor.rgb * a.rgb * 1.55; crust = a.a;
           base = mix(base, base * vec3(0.62, 0.55, 0.78), smoothstep(0.5, 0.75, big.r) * 0.7); base = mix(base, base * vec3(0.78, 0.95, 0.6), smoothstep(0.5, 0.75, big.g) * 0.6);
           float vein = smoothstep(0.035, 0.0, abs(texture2D(gNoise, p.xy * 2.6 + p.z * 1.9).r - 0.5)) * smoothstep(0.35, 0.6, big.b); base *= mix(vec3(1.0), vec3(0.62, 0.58, 0.72), vein * 0.75); c += base * sk; rRA += ra * sk; }
-        if (cl > 0.01) { vec4 a = tri(tCM, p * 8.5, bw); N += triN(tCN, p * 8.5, rn, bw, 1.0, ra) * cl; vec3 t = vColor.rgb * uCloth[int(clamp(vFac + 0.5, 0.0, 2.0))]; c += t * a.rgb * 1.25 * cl; rRA += ra * cl; }
+        if (cl > 0.01) { vec4 a = tri(tCM, p * 8.5, bw); N += triN(tCN, p * 8.5, rn, bw, 1.0, ra) * cl; vec3 t = vColor.rgb * uCloth[int(clamp(vFac + 0.5, 0.0, 2.0))]; if (uStripe > 0.5 && vFac > 0.5) { float am = step(0.205, abs(vRef.x)) * step(0.70, vRef.y), q = abs(fract(mix(vRef.y, abs(vRef.x) * 0.66 - vRef.y * 0.7513, am) / 0.092 + (mid.r - 0.5) * 0.10) - 0.5) * 2.0, aa = fwidth(q) + 0.05; t *= mix(vec3(0.115, 0.115, 0.135), vec3(1.0), smoothstep(0.5 - aa, 0.5 + aa, q)); } c += t * a.rgb * 1.25 * cl; rRA += ra * cl; }
         if (le > 0.01) { vec4 a = tri(tLM, p * 3.4, bw); N += triN(tLN, p * 3.4, rn, bw, 1.0, ra) * le; c += vColor.rgb * a.rgb * 1.3 * le; rRA += ra * le; }
         // terre séchée, puis sang : sec et brun sur les bords, encore humide au centre
         float eye = step(vSurf.x, -0.5); if (eye > 0.5) { c = vColor.rgb * (0.8 + 0.3 * mid.r); N = rn; rRA = vec2(vSurf.w, 1.0); }
         float dirt = (1.0 - eye) * clamp(vSurf.w + (big.g - 0.5) * 0.8 + (mid.r - 0.5) * 0.5, 0.0, 1.0); c = mix(c, vec3(0.20, 0.135, 0.09) * (0.6 + mid.g * 0.8), dirt * 0.62);
         float bl = vSurf.y + (big.b - 0.5) * 0.55 * (1.0 - eye) + (mid.g - 0.5) * 0.55 * (1.0 - eye) + uGore * 0.35 * (1.0 - eye), b1 = smoothstep(0.42, 0.62, bl), b2 = smoothstep(0.72, 0.95, bl);
-        c = mix(c, mix(vec3(0.085, 0.018, 0.012), vec3(0.15, 0.012, 0.010), b2) * (0.7 + mid.r * 0.6), b1 * 0.93); gWet = b2; rRA.x = mix(mix(rRA.x, 0.6, b1), 0.16, b2);
+        c = mix(c, mix(vec3(0.085, 0.018, 0.012), vec3(0.15, 0.012, 0.010), b2) * (0.7 + mid.r * 0.6), b1 * 0.93); gSang = b2; rRA.x = mix(mix(rRA.x, 0.6, b1), 0.16, b2); if (gWet > 0.0 && eye < 0.5) { c *= 0.74; rRA.x *= 0.62; gSang = max(gSang, 0.30 * smoothstep(-0.2, 0.8, N.y + mid.g)); }
         diffuseColor.rgb = c * mix(0.55, 1.0, vSurf.z); gEye = eye * smoothstep(0.30, 0.55, vColor.b); rN = normalize(N); texAO = min(rRA.y, 1.0) * vSurf.z;`,
-      emissivemap_fragment: 'totalEmissiveRadiance += vColor.rgb * gEye * uGlow;',
+      emissivemap_fragment: 'totalEmissiveRadiance += vColor.rgb * gEye * uGlow + diffuseColor.rgb * vec3(0.030, 0.036, 0.046) * gWet * open(vWp + vec3(0.0, 0.4, 0.0));',
       roughnessmap_fragment: 'float roughnessFactor = clamp(rRA.x, 0.05, 1.0);',
       // passage du repère de repos au repère animé : on applique l'écart de relief à la normale interpolée
       normal_fragment_maps: `{ vec3 dp1 = dFdx(-vViewPosition), dp2 = dFdy(-vViewPosition), r1 = dFdx(vRef), r2 = dFdy(vRef); vec3 e = rN - rn; e -= rn * dot(e, rn);
         float a = dot(r1, r1), b = dot(r1, r2), d = dot(r2, r2), D = a * d - b * b; if (abs(D) > 1e-14) { float u = dot(e, r1), v = dot(e, r2); normal = normalize(normal + clamp(dp1 * ((d * u - b * v) / D) + dp2 * ((a * v - b * u) / D), -1.5, 1.5)); } }`,
-      lights_physical_fragment: '@\n#ifdef USE_CLEARCOAT\n material.clearcoat = gWet;\n#endif',
+      lights_physical_fragment: '@\n#ifdef USE_CLEARCOAT\n material.clearcoat = gSang;\n#endif',
     },
   });
 }
@@ -244,6 +253,7 @@ export function makeMaterials(T, quality, nest) {
   const M = {}, S = (n, t, o, x) => M[n] = solid(n, T[t], o, x);
   S('wood', 'wood'); S('painted', 'wood', {}, { paint: true }); S('timber', 'timber'); S('shingle', 'shingle', {}, { dusty: 0.6 }); S('adobe', 'adobe'); S('brick', 'brick');
   S('iron', 'iron', {}, { metal: true, dusty: 0.5 }); S('tin', 'tin', {}, { metal: true, dusty: 0.6 }); S('cloth', 'cloth', { side: THREE.DoubleSide }, { dusty: 0.6, thin: '0.7' }); S('leather', 'leather'); S('straw', 'straw', {}, { dusty: 0.3 }); S('dirtm', 'dirt', {}, { dusty: 0 }); S('rubble', 'rubble', {}, { dusty: 0 }); S('stone', 'rock');
+  if (T.ashlar) { S('ashlar', 'ashlar'); S('plaster', 'plaster', {}, { dusty: 0.35 }); S('flags', 'flags', {}, { dusty: 0.15 }); }
   M.rock = rock('roche', T, nest); M.ground = ground(T, quality !== 'low');
   M.plain = plain('uni'); M.bone = plain('os', { roughness: 0.65 }, { dusty: 0.4 }); M.brass = plain('laiton', { metalness: 0.9, roughness: 0.34 }, { dusty: 0.35 }); M.plant = plain('plante', { roughness: 0.75, side: THREE.DoubleSide, defines: { TRANSLUCIDE: '0.5' } }, { dusty: 0.35 });
   M.glass = plain('verre', { metalness: 0.1, roughness: 0.12, color: 0x8a8f8a }, { dusty: 0.7 }); M.bottle = plain('bouteille', { metalness: 0.0, roughness: 0.08 }, { dusty: 0.3 });

@@ -129,6 +129,30 @@ export const MOTIFS = {
     c = mix(C(70., 50., 26.), mix(C(176., 136., 74.), C(216., 184., 116.), t), s); h = s; r = 0.9; m = 0.0;`],
 };
 
+/** Matières de la prison, peintes seulement quand on y joue. */
+export const MOTIFS_PRISON = {
+  // pierre de taille à face éclatée, lits de 50 cm, coulures noires ; m = hauteur
+  ashlar: [4.0, 0.045, 1, `
+    float row = floor(uv.y * 8.0), sh = mod(row, 2.0) * 0.5 + (rnd(vec2(row, 1.0), 3.0) - 0.5) * 0.24, x = uv.x * 4.0 + sh, fx = fract(x), fy = fract(uv.y * 8.0), id = rnd(vec2(mod(floor(x), 4.0), row), 4.0), n = fb(uv, 6.0, 6, 0.0), g = fb(uv, 110.0, 4, 10.0), w = (fb(uv, 40.0, 3, 15.0) - 0.5) * 0.05;
+    float ex = min(fx, 1.0 - fx) + w * 0.5, ey = min(fy, 1.0 - fy) * 0.5 + w * 0.5, e = min(ex, ey), br = smoothstep(0.010, 0.022, e), mar = smoothstep(0.02, 0.075, e); vec2 q = uv + (vec2(fb(uv, 9.0, 3, 20.0), fb(uv, 9.0, 3, 21.0)) - 0.5) * 0.05; float f1 = facet(q, vec2(14.0), 5.0), f2 = facet(uv, vec2(44.0), 6.0), pit = smoothstep(0.3, 0.05, cells(uv, vec2(70.0), 7.0).x) * step(0.6, fb(uv, 12.0, 3, 8.0));
+    float run = smoothstep(0.50, 0.74, fb(uv, vec2(30.0, 2.0), 5, 40.0)), moss = smoothstep(0.58, 0.72, fb(uv, 7.0, 5, 60.0)) * smoothstep(0.3, 0.7, g + (1.0 - br) * 0.4);
+    vec3 st = mix(C(112., 104., 92.), C(164., 152., 132.), id * 0.6 + n * 0.4) * (0.68 + f1 * 0.26 + f2 * 0.16 + g * 0.22); c = mix(C(96., 90., 80.) * (0.55 + g * 0.6), st, br); c = mix(c, C(44., 42., 40.) * (0.7 + g * 0.6), run * 0.55); c = mix(c, C(62., 66., 44.) * (0.6 + g * 0.7), moss * 0.4); c *= 1.0 - pit * 0.35;
+    h = br * (0.35 + mar * (0.22 + f1 * 0.26 + f2 * 0.07)) + g * 0.04 + n * 0.05 - pit * 0.08; r = 0.9 - run * 0.12; m = h;`],
+  // lait de chaux sur enduit gris, cloqué et tombé par plaques, auréoles d'humidité, briques à nu
+  plaster: [3.0, 0.012, 1, `
+    float n = fb(uv, 5.0, 6, 0.0), g = fb(uv, 120.0, 4, 10.0), b = fb(uv, 4.0, 7, 80.0), b2 = fb(uv, 9.0, 6, 85.0), k = b * 0.7 + b2 * 0.3, off = smoothstep(0.565, 0.575, k), deep = smoothstep(0.655, 0.67, k), lip = off * smoothstep(0.60, 0.568, k);
+    float row = floor(uv.y * 39.0), x = uv.x * 13.0 + mod(row, 2.0) * 0.5, fx = fract(x), fy = fract(uv.y * 39.0), id = rnd(vec2(mod(floor(x), 13.0), row), 4.0), br = smoothstep(0.02, 0.08, fx) * smoothstep(0.98, 0.92, fx) * smoothstep(0.07, 0.2, fy) * smoothstep(0.93, 0.8, fy);
+    vec2 q = uv + (n - 0.5) * 0.06; float ck = smoothstep(0.022, 0.0, cells(q, vec2(6.0), 3.0).y) * smoothstep(0.48, 0.6, fb(uv, 3.0, 4, 60.0)), run = smoothstep(0.52, 0.74, fb(uv, vec2(18.0, 2.0), 5, 40.0)), halo = fb(uv, 3.0, 5, 45.0), ring = smoothstep(0.03, 0.0, abs(halo - 0.60)) + smoothstep(0.60, 0.7, halo) * 0.5, scr = smoothstep(0.965, 0.995, ridge(uv, vec2(9.0, 14.0), 2, 30.0)) * smoothstep(0.5, 0.65, fb(uv, 5.0, 3, 31.0));
+    vec3 lime = mix(C(172., 168., 152.), C(206., 202., 186.), n) * (0.86 + g * 0.2), ren = mix(C(112., 104., 92.), C(140., 130., 114.), n) * (0.75 + g * 0.45), bk = mix(C(104., 52., 38.), C(146., 78., 56.), id) * (0.6 + g * 0.55); bk = mix(C(120., 110., 96.) * (0.6 + g * 0.5), bk, br);
+    c = mix(mix(lime, ren, off), bk, deep); c = mix(c, C(118., 92., 54.), sat(ring) * 0.42 * (1.0 - deep)); c = mix(c, C(62., 58., 46.), run * 0.45); c *= 1.0 - ck * 0.55 - lip * 0.25 - scr * 0.35; h = mix(mix(0.82 + n * 0.05 + g * 0.03, 0.55 + g * 0.08, off), 0.12 + br * 0.28 + g * 0.08, deep) - ck * 0.2 - scr * 0.12; r = 0.86 - run * 0.2; m = 0.0;`],
+  // dalles usées par les pas, joints noirs de crasse
+  flags: [3.2, 0.016, 1, `
+    float row = floor(uv.y * 6.0), x = uv.x * 4.0 + rnd(vec2(row, 0.0), 1.0) * 4.0, fx = fract(x), fy = fract(uv.y * 6.0), id = rnd(vec2(mod(floor(x), 4.0), row), 2.0), n = fb(uv, 7.0, 6, 0.0), g = fb(uv, 110.0, 4, 10.0), w = (fb(uv, 30.0, 3, 15.0) - 0.5) * 0.035, e = min(min(fx, 1.0 - fx) * 0.8, min(fy, 1.0 - fy) * 0.533) + w * 0.4, sl = smoothstep(0.006, 0.026, e);
+    float ck = smoothstep(0.03, 0.0, cells(uv + (n - 0.5) * 0.08, vec2(5.0), 3.0).y) * step(0.62, id), wear = fb(uv, 4.0, 5, 30.0), spill = smoothstep(0.60, 0.70, fb(uv, 5.0, 6, 50.0)); vec2 p = pebbles(uv, vec2(60.0), 6.0, 0.08);
+    c = mix(C(84., 80., 74.), C(134., 126., 114.), id * 0.55 + n * 0.45) * (0.75 + g * 0.35); c = mix(C(30., 27., 24.) * (0.7 + g * 0.6), c, sl); c = mix(c, C(40., 34., 28.), spill * 0.6); c *= 1.0 - ck * 0.6; c = mix(c, C(110., 98., 84.) * (0.8 + g * 0.3), smoothstep(0.03, 0.15, p.x) * 0.7);
+    h = sl * (0.5 + (id - 0.5) * 0.14 + (fx - 0.5) * (id - 0.5) * 0.12) + n * 0.07 + g * 0.05 - ck * 0.18 + p.x * 0.4; r = mix(0.88, 0.52 + g * 0.22, sl * smoothstep(0.35, 0.65, wear)) - spill * 0.2; m = h;`],
+};
+
 const VS = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
 
 /** Petit atelier de dessin GPU : `paint(code, taille)` renvoie une cible de rendu remplie par un shader. */
@@ -143,8 +167,8 @@ export function createPainter(renderer, aniso) {
     async warm(mats) { const s = new THREE.Scene(); for (const m of mats) { const q = new THREE.Mesh(quad.geometry, m); q.frustumCulled = false; s.add(q); } const rt = target(4, 4); renderer.setRenderTarget(rt); await renderer.compileAsync(s, cam); renderer.setRenderTarget(null); rt.dispose(); } };
 }
 
-export async function makeTextures(painter, S) {
-  const out = {}, jobs = Object.entries(MOTIFS).map(([name, [metres, relief, frac, code]]) => ({ name, metres, relief, size: Math.max(512, S * frac), mat: painter.material(`layout(location = 1) out highp vec4 oHigh; void main(){ vec2 uv = vUv; vec3 c = vec3(0.5); float h = 0.5, r = 0.9, m = 0.0; ${code}
+export async function makeTextures(painter, S, more = {}) {
+  const out = {}, jobs = Object.entries({ ...MOTIFS, ...more }).map(([name, [metres, relief, frac, code]]) => ({ name, metres, relief, size: Math.max(512, S * frac), mat: painter.material(`layout(location = 1) out highp vec4 oHigh; void main(){ vec2 uv = vUv; vec3 c = vec3(0.5); float h = 0.5, r = 0.9, m = 0.0; ${code}
     gl_FragColor = vec4(pow(clamp(c, 0.0, 1.0), vec3(2.2)), clamp(m, 0.0, 1.0)); oHigh = vec4(h, clamp(r, 0.04, 1.0), 0.0, 1.0); }`) }));
   const both = size => { const rt = painter.target(size, size, { count: 2 }), [a, b] = rt.textures; a.colorSpace = THREE.SRGBColorSpace; b.type = THREE.HalfFloatType; b.generateMipmaps = false; b.minFilter = THREE.LinearFilter; b.anisotropy = 1; return rt; };
   // normale + rugosité + occlusion tirées de la carte de hauteur

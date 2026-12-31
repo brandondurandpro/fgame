@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { HALOS } from './post.js';
 import { G } from './materials.js';
+import { MOOD } from './sky.js';
 
 export function createLights(scene, world, post, quality) {
   const N = { low: 4, med: 6, high: 7, ultra: 9 }[quality], slots = Array.from({ length: N }, () => { const l = new THREE.PointLight(0xffffff, 0, 10, 2); scene.add(l); return { l, lamp: null, k: 0 }; }), flash = new THREE.PointLight(0xffc27a, 0, 26, 2); scene.add(flash);
@@ -28,7 +29,7 @@ export function createLights(scene, world, post, quality) {
       }
       fl = Math.max(0, fl - dt); const fk = fl > 0 ? (fl / flMax) : 0; flash.intensity = fk * fk * 38 * (flash.userData.k || 1);
       S.halos.forEach((h, i) => { const s = i < N ? slots[i].l : i === N ? flash : null; if (!s || s.intensity <= 0) { h.c.set(0, 0, 0); return; } h.p.set(s.position.x, s.position.y, s.position.z, 1); h.c.set(s.color.r, s.color.g, s.color.b).multiplyScalar(s.intensity); });
-      spot.intensity = this.on ? 84 : 0; S.beam.on = this.on ? 34 : 0; spot.castShadow = true; spot.shadow.autoUpdate = this.on;
+      spot.intensity = this.on ? 84 * MOOD.lamp : 0; S.beam.on = this.on ? 34 * MOOD.lamp : 0; spot.castShadow = true; spot.shadow.autoUpdate = this.on;
       void HALOS;
     },
     aim(pos, dir) { spot.position.copy(pos); spot.target.position.copy(pos).addScaledVector(dir, 5); spot.updateMatrixWorld(); spot.target.updateMatrixWorld(); S.beam.pos.copy(pos); S.beam.dir.copy(dir); },

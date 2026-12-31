@@ -4,7 +4,7 @@
 |---|---|---|---|
 | **La Crique des Mouettes** | `crique/` | Balade sur une île de pêcheurs, hélicoptère et hydravion | aucune |
 | **Tidewater Rescue** | `tidewater/` | Base de sauvetage en mer à explorer | environ 600 Mo |
-| **Perdition** | `zombie/` | Survie contre les morts, ville du Texas et mine, 1887 | aucune |
+| **Perdition** | `zombie/` | Survie contre les morts au Texas, 1887 : une ville et sa mine, puis une évasion de prison | aucune |
 
 Les trois jeux utilisent Three.js r188 (WebGL2), dont une copie est dans `vendor/three/` (paquet npm `three` 0.188.0 : `build/` et `examples/jsm/`).
 
@@ -25,6 +25,7 @@ python3 serve.py                # laisser ce terminal ouvert ; Ctrl+C pour arrê
 | La Crique des Mouettes | http://localhost:8000/crique/ |
 | Tidewater Rescue | http://localhost:8000/tidewater/ |
 | Perdition | http://localhost:8000/zombie/ |
+| Perdition, directement au chapitre 2 | http://localhost:8000/zombie/?niveau=prison |
 
 - **Autre port** : `python3 serve.py 8080`.
 - **Windows** : les mêmes commandes marchent dans WSL, ou avec `py serve.py` si Python est installé sous Windows. L'adresse s'ouvre dans le navigateur Windows.
@@ -38,12 +39,13 @@ python3 serve.py                # laisser ce terminal ouvert ; Ctrl+C pour arrê
 
 ## Perdition
 
-Jeu de tir à la première personne. Ville fantôme et mine sont entièrement générées par du code : aucune image, aucun modèle 3D ni aucun son enregistré n'est chargé. **Contenu violent.**
+Jeu de tir à la première personne, en deux chapitres. Les décors, les morts et les sons sont entièrement générés par du code : aucune image, aucun modèle 3D ni aucun son enregistré n'est chargé. **Contenu violent.**
 
-- **Histoire** : s'armer chez le shérif, sonner la cloche et tenir le siège, rassembler les explosifs, descendre dans la mine, détruire le nid, sortir avant l'effondrement. La partie est sauvegardée à chaque objectif dans le navigateur.
-- **Survie** : des vagues de plus en plus dures.
+- **I. La veine n° 9** : s'armer chez le shérif, sonner la cloche et tenir le siège, rassembler les explosifs, descendre dans la mine, détruire le nid, sortir avant l'effondrement.
+- **II. L'évasion** : prendre les clés du gardien, traverser le bloc sans bruit, ouvrir toutes les cellules, tenir, sortir dans la cour, envoyer la vapeur au portail par trois vannes, abattre le bourreau, lever la herse et attraper le train. Accroupi, un coup de surin dans le dos tue un mort qui n'a rien entendu.
+- **Survie** : des vagues de plus en plus dures, en ville.
 
-Le premier chargement prend environ 30 secondes, le temps de fabriquer les textures et les modèles.
+Les deux chapitres sont accessibles dès le départ. Chacun garde sa propre sauvegarde dans le navigateur, à chaque objectif sauf la fuite finale. Passer de l'un à l'autre recharge la page. Le chargement prend environ 30 secondes, le temps de fabriquer les textures et les modèles.
 
 ### Commandes
 
@@ -55,7 +57,7 @@ Le premier chargement prend environ 30 secondes, le temps de fabriquer les textu
 | Clic gauche | Tirer ; maintenir puis relâcher pour lancer la dynamite |
 | Clic droit | Viser |
 | R, V | Recharger, coup de couteau |
-| 1 à 4, molette | Changer d'arme |
+| 1 à 5, molette | Changer d'arme (5 : surin, chapitre 2) |
 | E | Ramasser, agir |
 | F, H | Lanterne, se soigner |
 | Échap ou P | Pause |
@@ -65,9 +67,13 @@ Le premier chargement prend environ 30 secondes, le temps de fabriquer les textu
 | Fichier de `zombie/src/` | Rôle |
 |---|---|
 | `main.js` | Chargement, boucle d'affichage, entrées, menus |
-| `game.js`, `hud.js` | Mission, vagues, objets, sauvegarde ; affichage |
-| `layout.js` | Plan du monde : ville, galeries, relief |
-| `town.js`, `props.js`, `terrain.js`, `mine.js` | Décor |
+| `game.js`, `hud.js` | Règles communes, mission du chapitre 1, vagues, objets, sauvegarde ; affichage |
+| `ville.js` | Chapitre 1 : assemble la ville et la mine |
+| `layout.js`, `town.js`, `terrain.js`, `mine.js` | Plan et décor du chapitre 1 |
+| `prison/lieu.js` | Chapitre 2 : assemble le pénitencier |
+| `prison/plan.js`, `bloc.js`, `cour.js`, `train.js`, `pluie.js`, `macon.js` | Plan et décor du chapitre 2 (dans `prison/`) |
+| `prison/evasion.js` | Mission du chapitre 2 |
+| `props.js`, `builder.js`, `world.js` | Objets communs, assemblage des géométries, collisions |
 | `textures.js`, `materials.js` | Textures peintes par la carte graphique, matières |
 | `sdf.js`, `forge.js`, `worker.js`, `models/` | Corps, mains et rochers sculptés par le calcul, en tâche de fond |
 | `rig.js`, `horde.js`, `nav.js` | Animation des morts, comportement, recherche de chemin |
@@ -76,7 +82,7 @@ Le premier chargement prend environ 30 secondes, le temps de fabriquer les textu
 
 ### Performances et limites
 
-- GTX 1060 6 Go sous WSL, sortie 1920×1080, qualité haute, résolution interne fixée à 70 % : 37 images/s dans la rue vide, 28 avec 12 morts au contact. En jeu, la résolution interne s'ajuste toute seule. Jamais mesuré ailleurs.
+- GTX 1060 6 Go sous WSL, sortie 1920×1080, qualité haute, résolution interne fixée à 70 % : 37 images/s dans la rue vide, 28 avec 12 morts au contact. En jeu, la résolution interne s'ajuste toute seule. Chapitre 2, même machine, résolution interne automatique (descendue à 45 %) : 41 dans la nef et 44 dans la cour avec 12 morts, 57 sur le quai. Jamais mesuré ailleurs.
 - Les sons ont été vérifiés pour les erreurs, pas à l'oreille.
 - Des captures sont dans `zombie/apercu/` ; le jeu ne les utilise pas.
 
@@ -153,4 +159,4 @@ python3 tools/shoot.py --eval "$(cat tools/test_gameplay.js)"  # 15 tests de jou
 
 Captures 4K : `bash tools/capture_4k.sh` (serveur lancé), résultat dans `captures/`.
 
-Pour les autres jeux : `--path crique/` ou `--path zombie/` (vues de Perdition dans `zombie/src/views.js`). Sous WSL, l'outil passe par OpenGL.
+Pour les autres jeux : `--path crique/` ou `--path zombie/` (vues de Perdition dans `zombie/src/views.js`, et dans `zombie/src/prison/lieu.js` pour le chapitre 2). Sous WSL, l'outil passe par OpenGL.

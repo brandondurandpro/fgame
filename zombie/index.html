@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Perdition, Texas 1887</title>
-<meta name="description" content="Jeu de survie à la première personne : une ville morte du Texas, une mine, et ce qui en remonte.">
+<meta name="description" content="Jeu de survie à la première personne : une ville morte du Texas, une mine, un pénitencier, et ce qui en remonte.">
 <link rel="icon" href="data:,">
 <style>
   :root { --os: #e9dcc0; --cuir: #a98a5f; --sang: #b3261a; --nuit: #0b0706; }
@@ -16,6 +16,7 @@
   .titre { font-size: clamp(56px, 11vw, 168px); line-height: 0.9; letter-spacing: 0.02em; text-transform: uppercase; font-weight: 700; margin: 0; text-shadow: 0 4px 40px #000a; }
   /* chargement */
   #loading { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; justify-content: flex-end; padding: 7vh 6vw; background: radial-gradient(120% 90% at 70% 110%, #4a1c0c 0%, #1a0b07 45%, var(--nuit) 80%); transition: opacity 0.9s; }
+  [data-lieu=prison] #loading { background: radial-gradient(120% 90% at 70% 110%, #22303f 0%, #0d1218 45%, #06080b 80%); }
   #loading.fini { opacity: 0; pointer-events: none; }
   #barre { height: 2px; background: #ffffff1c; margin-top: 22px; } #barre i { display: block; height: 100%; width: 100%; background: var(--os); transform-origin: left; transform: scaleX(0); transition: transform 0.3s; }
   #label { margin-top: 12px; color: var(--cuir); min-height: 1.5em; }
@@ -44,6 +45,7 @@
   #timer { position: absolute; left: 50%; top: 80px; transform: translateX(-50%); font-size: 46px; font-variant-numeric: tabular-nums; color: #ffb38a; }
   #marker { position: absolute; left: 0; top: 0; } #marker b { position: absolute; width: 11px; height: 11px; margin: -5.5px; background: var(--os); transform: rotate(45deg); box-shadow: 0 0 6px #000; opacity: 0.85; } #markdist { position: absolute; top: 10px; left: 0; transform: translateX(-50%); font-size: 13px; white-space: nowrap; font-variant-numeric: tabular-nums; }
   #ips { position: absolute; right: 12px; top: 8px; font: 12px monospace; opacity: 0.7; }
+  .generique #hud > :not(#subtitle) { opacity: 0; transition: opacity 0.8s; }
   @media (prefers-reduced-motion: reduce) { #objective.neuf { animation: none; } }
 </style>
 <script type="importmap">{"imports":{"three":"../vendor/three/build/three.module.js","three/addons/":"../vendor/three/jsm/"}}</script>
@@ -53,11 +55,12 @@
 
 <section class="ecran" id="menu" hidden>
   <h1 class="titre">Perdition</h1>
-  <nav><button id="bResume" hidden>Reprendre la partie</button><button id="bStory">Nouvelle histoire</button><button id="bSurvive">Survie<span id="record"></span></button><button data-go="options">Réglages</button><button data-go="aide">Commandes</button><a href="../">Tous les jeux</a></nav>
+  <nav><button class="bResume" hidden>Reprendre la partie</button><button data-lieu="ville" data-mode="histoire">I. La veine n° 9</button><button data-lieu="prison" data-mode="histoire">II. L’évasion</button><button data-lieu="ville" data-mode="survie">Survie<span id="record"></span></button><button data-go="options">Réglages</button><button data-go="aide">Commandes</button><a href="../">Tous les jeux</a></nav>
 </section>
+<section class="ecran" id="pret" hidden><h2 id="pretTitre"></h2><p id="pretTexte"></p><nav><button id="bGo">Commencer</button><button class="bResume" hidden>Reprendre la partie</button><button data-go="options">Réglages</button><button data-go="aide">Commandes</button><button class="bMenu">Menu</button></nav></section>
 <section class="ecran" id="pause" hidden><h2>Pause</h2><nav><button id="bBack">Continuer</button><button data-go="options">Réglages</button><button data-go="aide">Commandes</button><button class="bMenu">Quitter vers le menu</button></nav></section>
-<section class="ecran" id="dead" hidden><h2>Tu es resté à Perdition</h2><p id="deadText"></p><nav><button id="bRetry">Reprendre au dernier point</button><button class="bMenu">Menu</button></nav></section>
-<section class="ecran" id="end" hidden><h2>La veine n° 9 est scellée</h2><p id="endText"></p><nav><button class="bMenu">Menu</button></nav></section>
+<section class="ecran" id="dead" hidden><h2 id="deadTitre"></h2><p id="deadText"></p><nav><button id="bRetry">Reprendre au dernier point</button><button class="bMenu">Menu</button></nav></section>
+<section class="ecran" id="end" hidden><h2 id="endTitre"></h2><p id="endText"></p><nav><button id="bSuite" data-lieu="prison" data-mode="histoire">II. L’évasion</button><button class="bMenu">Menu</button></nav></section>
 <section class="ecran" id="options" hidden><h2>Réglages</h2>
   <div class="grille">
     <label for="oDiff">Difficulté</label><select id="oDiff"><option value="facile">Facile</option><option value="normal">Normale</option><option value="cauchemar">Cauchemar</option></select>
@@ -69,7 +72,7 @@
     <label for="oIps">Images par seconde</label><input id="oIps" type="checkbox" style="justify-self:start">
   </div><nav><button class="bRet">Retour</button></nav></section>
 <section class="ecran" id="aide" hidden><h2>Commandes</h2>
-  <dl class="touches"><dt>Z Q S D</dt><dd>Se déplacer</dd><dt>Maj</dt><dd>Courir</dd><dt>C</dt><dd>S’accroupir</dd><dt>Espace</dt><dd>Sauter</dd><dt>Clic gauche</dt><dd>Tirer ; maintenir puis relâcher pour lancer la dynamite</dd><dt>Clic droit</dt><dd>Viser</dd><dt>R</dt><dd>Recharger</dd><dt>V</dt><dd>Coup de couteau</dd><dt>1 à 4, molette</dt><dd>Changer d’arme</dd><dt>E</dt><dd>Ramasser, agir</dd><dt>F</dt><dd>Lanterne</dd><dt>H</dt><dd>Se soigner</dd><dt>Échap</dt><dd>Pause</dd></dl>
+  <dl class="touches"><dt>Z Q S D</dt><dd>Se déplacer</dd><dt>Maj</dt><dd>Courir</dd><dt>C</dt><dd>S’accroupir</dd><dt>Espace</dt><dd>Sauter</dd><dt>Clic gauche</dt><dd>Tirer ; maintenir puis relâcher pour lancer la dynamite</dd><dt>Clic droit</dt><dd>Viser</dd><dt>R</dt><dd>Recharger</dd><dt>V</dt><dd>Coup de couteau</dd><dt>1 à 5, molette</dt><dd>Changer d’arme</dd><dt>E</dt><dd>Ramasser, agir</dd><dt>F</dt><dd>Lanterne</dd><dt>H</dt><dd>Se soigner</dd><dt>Échap</dt><dd>Pause</dd></dl>
   <nav><button class="bRet">Retour</button></nav></section>
 
 <div id="hud" hidden>

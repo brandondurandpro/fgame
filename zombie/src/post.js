@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { G, SHARED } from './materials.js';
-import { SUN, SUN_COLOR } from './sky.js';
+import { SUN, SUN_COLOR, MOOD } from './sky.js';
 
 const VS = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
 const NOISE = 'uniform float uFrame; float ign(){ return fract(52.9829189 * fract(dot(gl_FragCoord.xy + mod(uFrame, 64.0) * 5.588238, vec2(0.06711056, 0.00583715)))); }';
@@ -35,7 +35,7 @@ export function createPipeline(renderer, scene, camera, sky, quality) {
     }`);
 
   // brume de poussière : soleil à travers les ombres, halos des lampes, faisceau de la lanterne
-  const vol = pass({ ...G, uFrame, tDepth, uInv, uCam, tNear: T(), tFar: T(), tSpot: T(), uNearM: M4(), uFarM: M4(), uSpotM: M4(), tSky: { value: sky.eq.texture }, uFog: { value: 0.006 }, uMist: { value: 0.013 }, uSunCol: { value: SUN_COLOR.clone().multiplyScalar(7.2) },
+  const vol = pass({ ...G, uFrame, tDepth, uInv, uCam, tNear: T(), tFar: T(), tSpot: T(), uNearM: M4(), uFarM: M4(), uSpotM: M4(), tSky: { value: sky.eq.texture }, uFog: { value: 0.006 }, uMist: { value: 0.013 }, uSunCol: { value: SUN_COLOR.clone().multiplyScalar(MOOD.power) },
     uHaloP: { value: S.halos.map(h => h.p) }, uHaloC: { value: S.halos.map(h => h.c) }, uBeam: { value: 0 }, uBeamP: { value: S.beam.pos }, uBeamD: { value: S.beam.dir } }, `${NOISE} ${SHARED}
     uniform sampler2D tDepth, tSky; uniform sampler2DShadow tNear, tFar, tSpot; uniform mat4 uInv, uNearM, uFarM, uSpotM; uniform vec3 uCam, uSunCol, uBeamP, uBeamD; uniform float uFog, uMist, uBeam; uniform vec4 uHaloP[${HALOS}]; uniform vec3 uHaloC[${HALOS}]; varying vec2 vUv;
     float sunAt(vec3 w){
@@ -113,8 +113,8 @@ export function createPipeline(renderer, scene, camera, sky, quality) {
     void main(){ vec3 s = vec3(0.0); for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) s += textureLod(tIn, vUv + vec2(i, j) * uTexel, 0.0).rgb * float((2 - abs(i)) * (2 - abs(j))); gl_FragColor = vec4(s / 16.0, 1.0); }`);
   Object.assign(up.material, { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendEquation: THREE.AddEquation, transparent: true });
 
-  const fin = pass({ tIn: T(), tBloom: { value: R.bloom[0].texture }, gNoise: G.gNoise, uTexel: V2(), uExp: { value: 1 }, uBloom: { value: 0.05 }, uFrame, uAsp: { value: 1 }, uHurt: { value: 0 }, uLife: { value: 1 }, uFade: { value: 0 }, uCave: { value: 0 }, uBlur: { value: 0 }, uGrey: { value: 0 }, uTime: G.gTime }, `${NOISE}
-    uniform sampler2D tIn, tBloom, gNoise; uniform vec2 uTexel; uniform float uExp, uBloom, uAsp, uHurt, uLife, uFade, uCave, uBlur, uGrey, uTime; varying vec2 vUv; ${DEC}
+  const fin = pass({ tIn: T(), tBloom: { value: R.bloom[0].texture }, gNoise: G.gNoise, uTexel: V2(), uExp: { value: 1 }, uBloom: { value: 0.05 }, uFrame, uAsp: { value: 1 }, uHurt: { value: 0 }, uLife: { value: 1 }, uFade: { value: 0 }, uCave: { value: 0 }, uBlur: { value: 0 }, uGrey: { value: 0 }, uCool: { value: MOOD.night ? 1 : 0 }, uTime: G.gTime }, `${NOISE}
+    uniform sampler2D tIn, tBloom, gNoise; uniform vec2 uTexel; uniform float uExp, uCool, uBloom, uAsp, uHurt, uLife, uFade, uCave, uBlur, uGrey, uTime; varying vec2 vUv; ${DEC}
     vec3 aces(vec3 v){ v = mat3(0.59719, 0.07600, 0.02840, 0.35458, 0.90834, 0.13383, 0.04823, 0.01566, 0.83777) * v; v = (v * (v + 0.0245786) - 0.000090537) / (v * (0.983729 * v + 0.4329510) + 0.238081); return clamp(mat3(1.60475, -0.10208, -0.00327, -0.53108, 1.10813, -0.07276, -0.07367, -0.00605, 1.07602) * v, 0.0, 1.0); }
     void main(){
       vec2 q = vUv - 0.5; float r2 = dot(q, q); vec2 ca = q * r2 * (0.006 + uHurt * 0.03);
@@ -125,7 +125,7 @@ export function createPipeline(renderer, scene, camera, sky, quality) {
       c = dec(c); c = mix(c, textureLod(tBloom, vUv, 0.0).rgb, uBloom); c *= uExp;
       c = aces(c * 1.5); float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
       // étalonnage : ombres froides et sales, hautes lumières cuivrées, couleurs retenues
-      c = mix(vec3(l), c, mix(0.86, 0.80, uCave) * (1.0 - 0.75 * uGrey) * mix(0.35, 1.0, smoothstep(0.0, 0.45, uLife))); c = mix(c, c * c * (3.0 - 2.0 * c), 0.30); c *= mix(vec3(0.93, 1.0, 1.05), vec3(1.05, 1.0, 0.92), smoothstep(0.05, 0.6, l)); c += vec3(0.004, 0.005, 0.008) * (1.0 - l);
+      c = mix(vec3(l), c, mix(0.86, 0.80, uCave) * (1.0 - 0.75 * uGrey) * mix(0.35, 1.0, smoothstep(0.0, 0.45, uLife))); c = mix(c, c * c * (3.0 - 2.0 * c), 0.30); c *= mix(vec3(0.93, 1.0, 1.05), mix(vec3(1.05, 1.0, 0.92), vec3(1.01, 1.0, 0.985), uCool), smoothstep(0.05, 0.6, l)); c += vec3(0.004, 0.005, 0.008) * (1.0 - l);
       c *= 1.0 - r2 * mix(0.75, 1.05, uCave);
       // voile de sang : veines depuis les bords, battement de cœur quand la vie est basse
       float lowL = 1.0 - smoothstep(0.0, 0.5, uLife), beat = pow(0.5 + 0.5 * sin(uTime * 6.6), 6.0), nz = textureLod(gNoise, vUv * vec2(uAsp, 1.0) * 0.55, 0.0).r, vn = 1.0 - abs(textureLod(gNoise, vUv * vec2(uAsp, 1.0) * 1.3, 0.0).g * 2.0 - 1.0), edge = smoothstep(0.10, 0.42, r2 + (nz - 0.5) * 0.22 + smoothstep(0.86, 1.0, vn) * 0.05);
