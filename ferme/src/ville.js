@@ -4,6 +4,8 @@ import * as THREE from 'three';
 import { MeshoptSimplifier } from 'three/addons/libs/meshopt_simplifier.module.js';
 import { equiper } from './matieres.js';
 import { V, Lot, hasard, bruit, fbm, clamp, lerp, doux, suite, teinte, arrondi, regulier } from './outils.js';
+import { creerCommerces } from './commerces.js';
+import { creerRues } from './rues.js';
 import { VILLE, ILOTS, TROTTOIR, bordIlot } from './relief.js';
 import { IMMEUBLES } from './plan.js';
 import { creerBourg } from './bourg.js';
@@ -115,9 +117,9 @@ export async function creerVille(M, T, A, sol, qualite, camion) {
   /** Coque creuse d'un immeuble visitable (voir plan.js). */
   const visitable = b => ({ x: b.x - VILLE.x, z: b.z - VILLE.z, w: b.L, d: b.P, n: 4, fh: 4.2, bay: 3.3, fw: 1.7, fhh: 2.2, faces: 'ne', rdc: 4.7, creux: 1, ...b.facade });
   const L = [
-    { x: -62, z: -31, w: 17, d: 20, n: 5, couche: BRIQUE, c: ROUGE, bay: 2.8 }, { x: -44.5, z: -31, w: 20, d: 20, n: 7, couche: BRIQUE, c: BRUN, bay: 2.9, casse: 0.5 }, { x: -24, z: -31, w: 21, d: 20, n: 6, couche: BRIQUE, c: [0.95, 0.78, 0.68], bay: 3.0, casse: 0.5, esc: 1 },
+    { retire: 1, x: -62, z: -31, w: 17, d: 20, n: 5, couche: BRIQUE, c: ROUGE, bay: 2.8 }, { retire: 1, x: -44.5, z: -31, w: 20, d: 20, n: 7, couche: BRIQUE, c: BRUN, bay: 2.9, casse: 0.5 }, { retire: 1, x: -24, z: -31, w: 21, d: 20, n: 6, couche: BRIQUE, c: [0.95, 0.78, 0.68], bay: 3.0, casse: 0.5, esc: 1 },
     { retire: 1, x: -2.6, z: -31, w: 19, d: 20, n: 8, c: SOMBRE, eca: 0.35, pil: 1 }, { retire: 1, x: 17, z: -31, w: 17, d: 20, n: 5, couche: BRIQUE, c: ROUGE, bay: 2.8, esc: 1 }, { retire: 1, x: 34.6, z: -31, w: 22, d: 20, n: 11, c: BEIGE, fh: 3.4, bay: 2.7 }, { retire: 1, x: 57.4, z: -31, w: 24, d: 20, n: 15, c: [0.92, 0.90, 0.86], fh: 3.4, bay: 2.6, det: 0 }, { retire: 1, x: 82, z: -31, w: 26, d: 20, n: 9, couche: BRIQUE, c: BRUN, det: 0 },
-    visitable(IMMEUBLES[2]), visitable(IMMEUBLES[3]), { x: 9, z: 86, w: 24, d: 30, n: 4, couche: BRIQUE, c: ROUGE, faces: 'no' },
+    visitable(IMMEUBLES[2]), visitable(IMMEUBLES[3]), { retire: 1, x: 9, z: 86, w: 24, d: 30, n: 4, couche: BRIQUE, c: ROUGE, faces: 'no' },
     { x: -34, z: 11, w: 20, d: 24, n: 4, fh: 4.2, c: [1.0, 0.92, 0.80], eca: 0.85, bay: 3.3, fw: 1.7, fhh: 2.2, faces: 'ne', rdc: 4.7, creux: 1 /* voir immeuble.js */ }, { retire: 1, x: -34, z: 37, w: 20, d: 26, n: 7, couche: BRIQUE, c: BRUN, faces: 'e' }, { retire: 1, x: -34, z: 65, w: 20, d: 40, n: 10, c: BEIGE, faces: 'e', det: 0 }, visitable(IMMEUBLES[1]),
     { retire: 1, x: 68, z: 13, w: 22, d: 22, n: 9, c: SOMBRE, faces: 'no', eca: 0.5 }, { retire: 1, x: 62, z: 60, w: 26, d: 30, n: 12, c: [0.9, 0.88, 0.84], det: 0 },
   ];
@@ -209,12 +211,13 @@ export async function creerVille(M, T, A, sol, qualite, camion) {
   // gravats : morceaux de béton et de brique sous la tour et le long des murs
   { const ge = new THREE.IcosahedronGeometry(1, 1), a = ge.attributes.position, v = V(); for (let i = 0; i < a.count; i++) { v.fromBufferAttribute(a, i).normalize(); const m = Math.max(Math.abs(v.x), Math.abs(v.y) * 1.3, Math.abs(v.z)) , k = 0.72 / m * (0.85 + 0.35 * bruit(v.x * 2 + 5, v.y * 2, v.z * 2)); a.setXYZ(i, v.x * k * 1.2, v.y * k * 0.7, v.z * k); } ge.computeVertexNormals(); const N = 900, im = new THREE.InstancedMesh(ge, equiper(new THREE.MeshStandardMaterial({ roughness: 0.95 }), { nom: 'gravat', lampes: false, surface: '{ vec3 q = vPw * 2.6; vec4 a = texture2D(gBruit, q.xz + q.y * 0.4), b = texture2D(gBruit, q.xy * 3.1 + q.z); diffuseColor.rgb *= (0.55 + 0.7 * b.r) * (0.7 + 0.5 * a.g); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.12, 0.085, 0.055), smoothstep(0.4, 0.7, a.r) * 0.6); normal = relief(-vViewPosition, normal, b.r * 0.012, faceDirection); }' }), N), mt = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), c = new THREE.Color(); let k = 0; const zones = [[40, 9.4, 12, 1.6, 0.34], [38.6, 20, 1.4, 9, 0.30], [-6, -9.8, 40, 1.0, 0.13], [-12.4, 24, 1.2, 18, 0.14], [0, 0, 60, 6, 0.05], [-2, 40, 6, 40, 0.05], [22, 11.6, 12, 1.6, 0.16]]; while (k < N) { const [u, w, a2, b2, s] = r.choix(zones), x = u + r.pm(a2), z = w + r.pm(b2), t2 = s * (0.12 + r() ** 4 * 1.5); q.setFromEuler(e.set(r.pm(0.5), r() * 6, r.pm(0.5))); im.setMatrixAt(k, mt.compose(V(x, H(x, z) + t2 * 0.15, z), q, V(t2, t2, t2))); im.setColorAt(k++, c.set(r() < 0.3 ? '#7a4634' : r() < 0.5 ? '#8d8474' : '#6d655a')); } im.castShadow = im.receiveShadow = true; im.name = 'gravats'; im.computeBoundingSphere(); g.add(im); }
   // le bourg : les constructions basses, les rez-de-chaussée visitables et le butin
-  const bourg = creerBourg({ M, Murs, F, g, t, b, n, et, solide, pose, plaque });
+  const outils = { M, A, T, Murs, F, g, t, b, n, et, solide, pose, plaque, H, camion, qualite };
+  const bourg = creerBourg(outils), commerces = creerCommerces(outils), rues = creerRues(outils), emprises = [...bourg.emprises, ...commerces.emprises];
   // touffes : bordures, pieds de murs, terrain vague
   const debout = L.filter(o => !o.retire);
-  for (let i = 0; i < 26000 && herbes.length < 2600; i++) { const u = r.entre(-60, 90), v = r.entre(-12, 110), d = bordIlot(u, v), dans = debout.some(o => u > o.x && u < o.x + o.w && v > o.z && v < o.z + o.d) || bourg.emprises.some(([x0, x1, z0, z1]) => u > x0 && u < x1 && v > z0 && v < z1) || (u > 40 && u < 63 && v > 11 && v < 35) || (u > 11 && u < 34 && v > 14 && v < 38); if (dans) continue; let k = 0; if (Math.abs(d) < 0.35) k = 0.75; else if (d < 0) { const m = Math.min(...debout.map(o => Math.hypot(Math.max(o.x - u, 0, u - o.x - o.w), Math.max(o.z - v, 0, v - o.z - o.d)))); k = m < 0.5 ? 0.6 : u > 34 && v > 14 ? 0.35 : 0.05; if (Math.abs(u - 11) < 1 || Math.abs(v - 14) < 1) k = 0.8; } else k = 0.012; if (r() > k * doux(0.42, 0.62, fbm(u * 0.22, v * 0.22, 88, 3))) continue; herbes.push({ x: u + VILLE.x, y: H(u, v) - 0.02, z: v + VILLE.z, s: r.entre(0.5, 1.1), h: r.entre(0.5, 1.2), ry: r() * 6.28, haut: r() < 0.3 }); }
+  for (let i = 0; i < 26000 && herbes.length < 2600; i++) { const u = r.entre(-60, 90), v = r.entre(-12, 110), d = bordIlot(u, v), dans = debout.some(o => u > o.x && u < o.x + o.w && v > o.z && v < o.z + o.d) || emprises.some(([x0, x1, z0, z1]) => u > x0 && u < x1 && v > z0 && v < z1) || (u > 40 && u < 63 && v > 11 && v < 35) || (u > 11 && u < 34 && v > 14 && v < 38); if (dans) continue; let k = 0; if (Math.abs(d) < 0.35) k = 0.75; else if (d < 0) { const m = Math.min(...debout.map(o => Math.hypot(Math.max(o.x - u, 0, u - o.x - o.w), Math.max(o.z - v, 0, v - o.z - o.d)))); k = m < 0.5 ? 0.6 : u > 34 && v > 14 ? 0.35 : 0.05; if (Math.abs(u - 11) < 1 || Math.abs(v - 14) < 1) k = 0.8; } else k = 0.012; if (r() > k * doux(0.42, 0.62, fbm(u * 0.22, v * 0.22, 88, 3))) continue; herbes.push({ x: u + VILLE.x, y: H(u, v) - 0.02, z: v + VILLE.z, s: r.entre(0.5, 1.1), h: r.entre(0.5, 1.2), ry: r() * 6.28, haut: r() < 0.3 }); }
 
   for (const [l, m, nom] of [[t, M.tole, 'toles'], [et, M.tole, 'acier'], [b, M.bois, 'bois'], [n, M.tissu, 'toiles']]) if (l.nb) g.add(l.maillage(m, nom));
-  return { groupe: g, blocs, herbes, facade: F, butin: bourg.butin };
+  return { groupe: g, blocs, herbes, facade: F, butin: [...bourg.butin, ...commerces.butin, ...rues.butin], entrees: [...(bourg.entrees || []), ...commerces.entrees] };
 }
 void lerp;

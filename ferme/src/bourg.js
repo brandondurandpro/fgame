@@ -268,7 +268,7 @@ export function creerBourg({ M, Murs, F, g, t, b, n, et, solide, pose, plaque })
   }
 
   // ------------------------------------------------------------ à l'est de la tour et au sud des grands musées
-  maison(69, 78, 13, 21, 3.4, [1.04, 0.92, 0.8], 'n'); maison(82, 91, 13, 22, 6.3, [0.9, 0.78, 0.7], 'o', { couche: BRIQUE }); maison(69, 79, 27, 36, 6.3, [0.84, 0.9, 1.0], 'o');
+  // (u 68 à 90, v 12 à 36 : réservé à l’immeuble d’habitation, voir plan.js)
   maison(65, 74, 60, 69, 6.3, [1.1, 0.94, 0.68], 'o'); maison(65, 74, 74, 82, 3.4, [0.78, 0.9, 0.86], 'o'); maison(81, 91, 61, 70, 3.4, [1.06, 0.82, 0.74], 'o');
 
   // ------------------------------------------------------------ garage Bertin, dans le hangar de tôle (les tôles sont posées par ville.js)
