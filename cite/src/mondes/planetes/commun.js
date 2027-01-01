@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { clamp, rng, fbm, smoothstep } from '../../../../src/util.js';
 import { creerAnneau } from '../anneau.js';
+import { PROFILS } from '../../qualite.js';
 import { creerPhysique } from '../physique.js';
 import { liberer, pastille, bruit, normales, toile, texture } from '../textures.js';
 
@@ -32,10 +33,11 @@ export function voute(corps, uniforms = {}) {
 }
 
 /** Relief de détail répété sur le terrain. */
+let finesseSol = 1;                     // 2 en ultra, fixé par l'assemblage
 export function grain(aniso, { freq = 8, oct = 6, force = 5, graine = 5, forme = (v) => v } = {}) {
-  const N = 512, h = bruit(N, freq, oct, graine);
+  const N = 512 * finesseSol, h = bruit(N, freq, oct, graine);
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) h[j * N + i] = forme(h[j * N + i], i / N, j / N);
-  return texture(normales(N, h, force), { aniso });
+  return texture(normales(N, h, force * finesseSol), { aniso });
 }
 
 /**
@@ -124,7 +126,9 @@ export const degage = (x, z, marge = 0) => Math.hypot(x, z) < 8 + marge || (Math
 export { fbm, rng, clamp, smoothstep };
 
 // ------------------------------------------------------------------ assemblage d'une planète
-export function assembler(fiche, decor, destinations, { renderer, q = 'high', aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy()) }) {
+export function assembler(fiche, decor, destinations, { renderer, q = 'high', aniso }) {
+  const profil = PROFILS[q];
+  aniso ??= Math.min(profil.aniso, renderer.capabilities.getMaxAnisotropy()); finesseSol = profil.finesse;
   const scene = new THREE.Scene();
   const d = decor({ scene, q, aniso });
   scene.add(d.ciel, d.terrain.mesh);
@@ -135,11 +139,12 @@ export function assembler(fiche, decor, destinations, { renderer, q = 'high', an
   const cible = pmrem.fromScene(env, 0, 1, 1000); pmrem.dispose();
   scene.environment = cible.texture; scene.environmentIntensity = d.environnement ?? 1;
 
-  const ombres = q !== 'low';
+  const ombres = profil.ombres;
   const soleil = new THREE.DirectionalLight(d.soleil.couleur, d.soleil.intensite), dir = d.soleil.direction.clone().normalize();
   soleil.castShadow = ombres;
   Object.assign(soleil.shadow.camera, { left: -34, right: 34, top: 34, bottom: -34, near: 1, far: 220 });
-  soleil.shadow.mapSize.setScalar(q === 'high' ? 2048 : 1024); soleil.shadow.bias = -0.0004; soleil.shadow.normalBias = 0.05;
+  soleil.shadow.mapSize.setScalar(profil.ombrePlanete); soleil.shadow.bias = -0.0004; soleil.shadow.normalBias = 0.05;
+  if (q === 'ultra') soleil.shadow.radius = 2.5;
   scene.add(soleil, soleil.target);
 
   const anneau = creerAnneau({ scene, position: new THREE.Vector3(0, d.terrain.sol(0, 0), 0), cap: 0, destinations, aniso, ombres });

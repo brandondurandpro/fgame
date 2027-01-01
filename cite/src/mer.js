@@ -3,16 +3,17 @@ import * as THREE from 'three';
 import { Water } from 'three/addons/objects/Water.js';
 import { houle } from './textures.js';
 import { SOLEIL } from './ciel.js';
+import { PROFILS } from './qualite.js';
 
 export function creerMer(scene, q) {
-  const normales = houle(q === 'low' ? 256 : 512), geo = new THREE.PlaneGeometry(90000, 90000);
+  const normales = houle(PROFILS[q].houle), geo = new THREE.PlaneGeometry(90000, 90000);
   if (q === 'low') {
     normales.repeat.set(300, 300);
     const mer = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0x0a2c47, roughness: 0.25, metalness: 0.1, normalMap: normales, normalScale: new THREE.Vector2(0.5, 0.5) }));
     mer.rotation.x = -Math.PI / 2; scene.add(mer);
     return t => normales.offset.set(t * 0.012, t * 0.007);
   }
-  const taille = q === 'high' ? 1024 : 768;
+  const taille = PROFILS[q].miroirMer;
   const eau = new Water(geo, { textureWidth: taille, textureHeight: taille, waterNormals: normales, sunDirection: SOLEIL.clone(), sunColor: 0x5a554c, waterColor: 0x0d3a5e, distortionScale: 9, fog: true });
   eau.rotation.x = -Math.PI / 2;
   eau.material.uniforms.size.value = 3.1;

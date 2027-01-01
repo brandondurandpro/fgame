@@ -6,6 +6,7 @@ import { creerMonde, DEMI, BASE, NB_TOURS, rampe } from './monde.js';
 import { creerBronzes } from './bronze.js';
 import { THEMES, creerMatieres, creerReflets } from './themes.js';
 import { SOLEIL } from './ciel.js';
+import { PROFILS } from './qualite.js';
 import * as portail from './niveaux/portail.js';
 import { decorerHall, gardeCorps } from './hall.js';
 import * as machines from './niveaux/machines.js';
@@ -152,7 +153,7 @@ function plafonnier(genre, lot, M, y, h, groupe) {
     [[-19.5, 30], [1.5, 38], [8.5, 40], [15.5, 38], [22, 24]].forEach(([z, L], i) => {
       const g = new THREE.PlaneGeometry(L, 3.6, 48, 1).rotateX(-Math.PI / 2), p = g.attributes.position;
       for (let k = 0; k < p.count; k++) { const u = (p.getX(k) / L + 0.5) * 3; p.setY(k, -0.9 * Math.sin((u % 1) * Math.PI)); }
-      g.computeVertexNormals(); groupe.add(new THREE.Mesh(g.translate(0, y + 8.2, z), toiles[i % 4]));
+      g.computeVertexNormals(); const voile = new THREE.Mesh(g.translate(0, y + 8.2, z), toiles[i % 4]); voile.userData.sansOmbre = true; groupe.add(voile);
       for (let k = 0; k <= 3; k++) { const x = -L / 2 + k * L / 3; poutre(M.bois, 0.14, 0.14, 4.2, x, y + 8.22, z); poutre(M.noir, 0.03, h - y - 8.2, 0.03, x, (h + y + 8.2) / 2, z); }
     });
     for (const [x, z] of [[-9, 5], [9, 5], [0, 12], [-9, 18.5], [9, 18.5]]) { poutre(M.noir, 0.03, h - y - 6.2, 0.03, x, (h + y + 6.2) / 2, z); lot.add(M.ambre, new THREE.SphereGeometry(0.5, 20, 14).scale(1, 0.75, 1).translate(x, y + 6, z)); }
@@ -160,16 +161,23 @@ function plafonnier(genre, lot, M, y, h, groupe) {
 }
 
 export function creerInterieur(renderer, vitraux, q) {
-  const scene = new THREE.Scene(), monde = creerMonde(), M = creerBronzes(Math.min(8, renderer.capabilities.getMaxAnisotropy()));
+  const profil = PROFILS[q], aniso = Math.min(profil.aniso, renderer.capabilities.getMaxAnisotropy());
+  const scene = new THREE.Scene(), monde = creerMonde(), M = creerBronzes(aniso);
   const FOND = new THREE.Color(0x0b0704);
   scene.background = FOND; scene.fog = new THREE.FogExp2(0x150d07, 0.0065);
   // des reflets par ambiance : sans eux le métal resterait noir
   const reflets = creerReflets(renderer); scene.environment = reflets.chaud; scene.environmentIntensity = 0.85;
-  const jeux = creerMatieres(M, Math.min(8, renderer.capabilities.getMaxAnisotropy()));
+  const jeux = creerMatieres(M, aniso);
 
   // très peu de vraies lampes, en nombre fixe : on les déplace et on les reteinte d'un niveau à l'autre
   const ambiante = new THREE.HemisphereLight(0xffc98a, 0x24160c, 0.75); scene.add(ambiante);
   const lampes = Array.from({ length: 4 }, () => { const l = new THREE.PointLight(0xffd9ae, 0, 46, 1.6); scene.add(l); return l; });
+  // en haute et ultra, une ou deux d'entre elles portent des ombres douces (nombre fixe : pas de recompilation)
+  for (const i of profil.salles?.lampes ?? []) {
+    const l = lampes[i]; l.castShadow = true;
+    l.shadow.mapSize.setScalar(profil.salles.taille); l.shadow.camera.near = 0.4;
+    Object.assign(l.shadow, { radius: 5, bias: -0.002, normalBias: 0.04, intensity: 0.75 });
+  }
   // le jour qui entre (jardin, balcons) : même direction que le soleil de la ville, sans ombres
   const soleil = new THREE.DirectionalLight(0xfff0d8, 0); soleil.position.copy(SOLEIL).multiplyScalar(50); scene.add(soleil);
 
@@ -370,5 +378,20 @@ export function creerInterieur(renderer, vitraux, q) {
     tache.visible = tache.position.y > pos.y - 1.5;
   }
 
-  return { scene, monde, actualiser, tache, FOND, /** Le groupe d'un niveau : ce qu'on y ajoute n'est affiché que là. */ salle: id => salles[indice(id)] };
+  /** Qui porte et reçoit les ombres des salles : meubles, colonnes, garde-corps, marches ; ni les murs, ni les sols, ni les plafonds. */
+  function ombrer() {
+    const enveloppe = new Set([dedans, gaine]);
+    for (const jeu of Object.values(jeux)) for (const nom of ['mur', 'plafond', 'dalles']) enveloppe.add(jeu[nom]);
+    scene.traverse(o => {
+      if (!o.isMesh || o.isSkinnedMesh || !o.material.isMeshStandardMaterial || o.material.transparent) return;
+      o.receiveShadow = true;
+      if (!o.userData.sansOmbre && (o.isInstancedMesh || !enveloppe.has(o.material))) o.castShadow = true;
+    });
+    tache.material.opacity = 0.55;
+  }
+  // les dallages qui peuvent luire (voir reflets-sol.js)
+  const POLIS = ['hall', 'anneau', 'bibliotheque', 'nef', 'controle', 'belvedere'];      // le belvédère a le dallage du hall
+  const solsPolis = new Set(POLIS.map(id => jeux[id].dalles));
+
+  return { scene, monde, actualiser, tache, FOND, ombrer, solsPolis, estPoli: id => POLIS.includes(id), /** Le groupe d'un niveau : ce qu'on y ajoute n'est affiché que là. */ salle: id => salles[indice(id)] };
 }

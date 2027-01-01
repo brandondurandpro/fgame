@@ -12,7 +12,11 @@ import { ANNEAU } from './niveaux/portail.js';
 import { creerRelais } from './mondes/physique.js';
 import { creerAnneau } from './mondes/anneau.js';
 import { creerVoyage } from './mondes/voyage.js';
-import { destinationsDepuis } from './mondes/planetes/index.js';
+import { destinationsDepuis, chargerPlanete } from './mondes/planetes/index.js';
+import { PROFILS, choisirQualite, changerQualite, menuQualite } from './qualite.js';
+import { creerRendu, OCCLUSION } from './rendu.js';
+import { creerRefletSol } from './reflets-sol.js';
+import { finesse } from './matieres.js';
 
 const params = new URLSearchParams(location.search), $ = id => document.getElementById(id);
 const VIEWS = {
@@ -29,18 +33,19 @@ const PHOTOS = {
 };
 const DEPART = { x: 0, y: NIVEAUX[0].y, z: 20, yaw: 0, pitch: -0.06, vue: 'ext' };
 const AIDE = {
-  vol: 'Clic : regarder (Échap pour sortir) · <b>ZQSD / WASD / flèches</b> voler · <b>Espace</b> monter · <b>C</b> descendre · <b>Maj</b> vite · molette : vitesse · <b>1</b> vue d\'ensemble <b>2</b> au ras de l\'eau <b>3</b> le centre <b>4</b> jardins et ponts · <b>F</b> retour dans la tour · <b>H</b> masquer',
-  pied: 'Clic : regarder (Échap pour sortir) · <b>ZQSD / WASD / flèches</b> marcher · <b>Maj</b> courir · <b>Espace</b> sauter · <b>V</b> vue subjective / extérieure · <b>E</b> ascenseur, pupitre de l\'anneau · <b>F</b> survoler la cité · <b>H</b> masquer',
-  planete: 'Clic : regarder (Échap pour sortir) · <b>ZQSD / WASD / flèches</b> marcher · <b>Maj</b> courir · <b>Espace</b> sauter · <b>V</b> vue subjective / extérieure · <b>E</b> pupitre de l\'anneau (retour vers Néréide) · <b>H</b> masquer',
+  vol: 'Clic : regarder (Échap pour sortir) · <b>ZQSD / WASD / flèches</b> voler · <b>Espace</b> monter · <b>C</b> descendre · <b>Maj</b> vite · molette : vitesse · <b>1</b> vue d\'ensemble <b>2</b> au ras de l\'eau <b>3</b> le centre <b>4</b> jardins et ponts · <b>F</b> retour dans la tour · <b>G</b> qualité · <b>H</b> masquer',
+  pied: 'Clic : regarder (Échap pour sortir) · <b>ZQSD / WASD / flèches</b> marcher · <b>Maj</b> courir · <b>Espace</b> sauter · <b>V</b> vue subjective / extérieure · <b>E</b> ascenseur, pupitre de l\'anneau · <b>F</b> survoler la cité · <b>G</b> qualité · <b>H</b> masquer',
+  planete: 'Clic : regarder (Échap pour sortir) · <b>ZQSD / WASD / flèches</b> marcher · <b>Maj</b> courir · <b>Espace</b> sauter · <b>V</b> vue subjective / extérieure · <b>E</b> pupitre de l\'anneau (retour vers Néréide) · <b>G</b> qualité · <b>H</b> masquer',
 };
 
 async function start() {
-  const q = ['low', 'med', 'high'].includes(params.get('q')) ? params.get('q') : 'high';
-  const renderer = new THREE.WebGLRenderer({ antialias: q !== 'low', powerPreference: 'high-performance' });
-  const ratio = () => ({ low: 0.75, med: 1, high: Math.min(devicePixelRatio, 2) })[q];
+  const q = choisirQualite(params), profil = PROFILS[q];
+  finesse(profil.finesse);                                        // avant toute texture calculée
+  const renderer = new THREE.WebGLRenderer({ antialias: profil.antialias, powerPreference: 'high-performance' });
+  const ratio = () => profil.pixels(devicePixelRatio);
   renderer.setPixelRatio(ratio()); renderer.setSize(innerWidth, innerHeight);
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
-  renderer.shadowMap.enabled = q !== 'low'; renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.shadowMap.enabled = profil.ombres; renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.shadowMap.autoUpdate = false; renderer.info.autoReset = false;
   document.body.appendChild(renderer.domElement);
 
@@ -52,7 +57,7 @@ async function start() {
 
   await step0('Ciel…');
   // deux voûtes : la mer ne reflète que la première (calque 0), sans nuages, pour rester d'un bleu uni
-  const ciel = creerCiel(0), nuages = creerCiel(1); nuages.layers.set(1); nuages.renderOrder = -0.5; camera.layers.enable(1); scene.add(ciel, nuages);
+  const ciel = creerCiel(0, profil.octaves), nuages = creerCiel(1, profil.octaves); nuages.layers.set(1); nuages.renderOrder = -0.5; camera.layers.enable(1); scene.add(ciel, nuages);
   // environnement : le ciel lui-même, pour que le métal le reflète
   const pmrem = new THREE.PMREMGenerator(renderer), env = new THREE.Scene(); env.add(creerCiel(1));
   scene.environment = pmrem.fromScene(env, 0, 1, 60000).texture; scene.environmentIntensity = 0.6; pmrem.dispose();
@@ -60,23 +65,37 @@ async function start() {
   const soleil = new THREE.DirectionalLight(0xffe7c8, 6.2);
   soleil.position.copy(SOLEIL).multiplyScalar(2200); soleil.castShadow = true;
   Object.assign(soleil.shadow.camera, { left: -960, right: 960, top: 960, bottom: -960, near: 800, far: 3800 });
-  soleil.shadow.mapSize.setScalar(q === 'high' ? 4096 : 2048); soleil.shadow.bias = -0.0002; soleil.shadow.normalBias = 0.5;
+  soleil.shadow.mapSize.setScalar(Math.min(profil.ombreVille, renderer.capabilities.maxTextureSize)); soleil.shadow.bias = -0.0002; soleil.shadow.normalBias = 0.5;
+  if (q === 'ultra') { soleil.shadow.radius = 2; soleil.shadow.normalBias = 0.35; }
   scene.add(soleil, new THREE.HemisphereLight(0xb4d2f0, 0x3a4c60, 0.75));
 
   const vitraux = texturesVitraux();
   await step0('Océan…'); const mer = creerMer(scene, q);
-  const aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  const aniso = Math.min(profil.aniso, renderer.capabilities.getMaxAnisotropy());
   await step0('Cité…'); const cite = batirCite(scene, q, aniso, vitraux);
   await step0('La tour…'); const interieur = creerInterieur(renderer, vitraux, q), monde = interieur.monde;
   await step0('L’anneau…');
   const anneau = creerAnneau({ scene: interieur.salle('anneau'), position: new THREE.Vector3(ANNEAU.x, ANNEAU.y, ANNEAU.z), cap: ANNEAU.cap, rayon: ANNEAU.rayon, destinations: destinationsDepuis('nereide'), aniso });
   monde.brancher('anneau', anneau);
+  if (profil.salles) interieur.ombrer();                          // avant le personnage, qui règle lui-même ses ombres
   // le relais : le personnage reste le même quand le monde sous ses pieds change
   await step0('Personnage…'); const relais = creerRelais(monde), joueur = creerJoueur(interieur.scene, relais);
 
   // --- état : à pied, en survol, ou cadrage intérieur fixe ---
   const etat = { mode: 'pied', vol: { pos: new THREE.Vector3(), yaw: 0, pitch: 0, vitesse: 140 }, yaw: 0, pitch: 0 }, keys = new Set();
   VIEWS.pres = cite.pres;
+  const rendu = creerRendu(renderer, profil.effets), reflet = profil.refletSol ? creerRefletSol(renderer, interieur.solsPolis) : null;
+  /** Avant de recharger pour changer de qualité : où l'on est, pour s'y retrouver. */
+  const REPRISE = 'nereide.reprise';
+  const menu = menuQualite({ element: $('qualite'), courant: q, choisir: neuf => {
+    const { vol } = etat;
+    try {
+      sessionStorage.setItem(REPRISE, JSON.stringify({ mode: etat.mode, lieu: voyage.lieu, p: joueur.pos.toArray(), cap: joueur.etat.cap, vue: joueur.etat.vue, yaw: etat.yaw, pitch: etat.pitch,
+        vol: { pos: vol.pos.toArray(), yaw: vol.yaw, pitch: vol.pitch, vitesse: vol.vitesse }, vu: etat.vu, retour: etat.retour, cabine: [monde.cab.y, monde.cab.niveau] }));
+    } catch { /* stockage refusé : on repartira du hall */ }
+    renderer.setAnimationLoop(null); rendu.dispose(); reflet?.dispose(); $('label').textContent = 'Changement de qualité…'; $('loading').hidden = false;
+    changerQualite(neuf);
+  } });
   const aide = () => { $('help').innerHTML = AIDE[etat.mode === 'vol' ? 'vol' : voyage.planete ? 'planete' : 'pied']; };
   const voyage = creerVoyage({
     renderer, q, joueur, relais, oeil, origine: { scene: interieur.scene, monde, anneau, exposition: 0.8 },
@@ -102,6 +121,18 @@ async function start() {
     const v = typeof name === 'object' ? name : VIEWS[name]; if (!v) throw new Error('vue inconnue ' + name);
     mode('vol'); etat.vol.pos.set(...v.cam); [etat.vol.yaw, etat.vol.pitch] = regard(v.cam, v.vers);
   }
+  async function reprendre() {
+    let r = null;
+    try { r = JSON.parse(sessionStorage.getItem(REPRISE)); sessionStorage.removeItem(REPRISE); } catch { /* rien à reprendre */ }
+    if (!r) return;
+    if (r.lieu !== 'nereide') { await chargerPlanete(r.lieu); voyage.allerImmediat(r.lieu); }
+    else [monde.cab.y, monde.cab.niveau] = r.cabine;
+    joueur.etat.vue = r.vue; joueur.placer(...r.p, r.cap);
+    etat.yaw = r.yaw; etat.pitch = r.pitch; etat.vu = r.vu; etat.retour = r.retour;
+    etat.vol.pos.set(...r.vol.pos); Object.assign(etat.vol, { yaw: r.vol.yaw, pitch: r.vol.pitch, vitesse: r.vol.vitesse });
+    joueur.cadrer(oeil, etat.yaw, etat.pitch); ouverture(r.vue === 'subj' ? 72 : 62);
+    mode(r.mode === 'vol' ? 'vol' : 'pied');
+  }
   /** Replace le personnage à pied (départ du hall par défaut). */
   function pied(o = {}) {
     const p = { ...DEPART, ...o };
@@ -120,6 +151,7 @@ async function start() {
   addEventListener('keydown', e => {
     if (e.ctrlKey || e.metaKey) return;
     keys.add(e.code); if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
+    if (!e.repeat && menu.touche(e.code)) { keys.delete(e.code); return; }
     // l'anneau d'abord : E au pupitre puis un chiffre (il ne consomme rien ailleurs ; pendant la traversée, il retient E)
     if (etat.mode === 'pied' && !e.repeat && voyage.touche(e.code)) return;
     const ici = !voyage.planete;   // ascenseur et survol n'existent qu'à Néréide
@@ -159,7 +191,13 @@ async function start() {
 
   function dehors(cam) { renderer.toneMappingExposure = 1; ciel.position.copy(cam.position); nuages.position.copy(cam.position); mer(t); renderer.render(scene, cam); }
   // dedans, on garde une pénombre chaude
-  function dedans() { renderer.toneMappingExposure = 0.8; renderer.render(interieur.scene, oeil); }
+  function dedans() {
+    renderer.toneMappingExposure = 0.8;
+    if (profil.salles) renderer.shadowMap.needsUpdate = true;     // celles des salles suivent le personnage
+    const etage = NIVEAUX[niveauCourant(oeil.position.y)];
+    reflet?.rendre(interieur.scene, oeil, interieur.estPoli(etage.id) ? etage.y : null);
+    renderer.render(interieur.scene, oeil);
+  }
 
   // Quand faut-il dessiner la ville derrière l'intérieur ? Au belvédère (à l'air libre), et sur la salle de contrôle
   // dès qu'on est sorti sur un balcon ou qu'une baie est dans le champ.
@@ -208,7 +246,9 @@ async function start() {
       a.pos.y = clamp(a.pos.y, 4, 2500); a.pos.x = clamp(a.pos.x, -6000, 6000); a.pos.z = clamp(a.pos.z, -6000, 6000);
     } else if (etat.mode === 'pied') { joueur.avancer(dt, commandes(), etat.yaw); joueur.cadrer(oeil, etat.yaw, etat.pitch); }
     voyage.actualiser(dt);                               // l'anneau, la traversée, la planète
-    if (!voyage.rendre(oeil)) dessinerNereide();         // sur une planète, ni la tour ni la ville ne sont calculées
+    const planete = voyage.planete, vol = !planete && etat.mode === 'vol';
+    rendu.image(() => { if (!voyage.rendre(oeil)) dessinerNereide(); },          // sur une planète, ni la tour ni la ville ne sont calculées
+      vol ? camera : oeil, planete ? OCCLUSION.planete : vol ? OCCLUSION.ville : OCCLUSION.salle);
     voyage.dessinerVoile();
   };
 
@@ -236,7 +276,7 @@ async function start() {
   renderer.setAnimationLoop(loop);
 
   window.GAME = {
-    renderer, scene, camera, oeil, view, pied, cite, interieur, monde, joueur, etat, voyage, anneau, relais,
+    renderer, rendu, scene, camera, oeil, view, pied, cite, interieur, monde, joueur, etat, voyage, anneau, relais,
     advance(n, dt = 1 / 30) { for (let i = 0; i < n; i++) step(dt); affichage(); },
     /** Fait avancer la physique sans rien dessiner (parcours automatiques). */
     simuler(n, dt = 1 / 60) { for (let i = 0; i < n; i++) { joueur.avancer(dt, commandes(), etat.yaw); voyage.actualiser(dt); } joueur.cadrer(oeil, etat.yaw, etat.pitch); },
@@ -247,6 +287,7 @@ async function start() {
     stop() { renderer.setAnimationLoop(null); }, start() { last = performance.now(); renderer.setAnimationLoop(loop); },
   };
   if (params.has('view')) view(params.get('view'));
+  await reprendre();
   $('loading').hidden = true; $('hud').hidden = false; window.__ready = true;
 }
 start().catch(e => { console.error(e); $('label').textContent = 'Erreur : ' + e.message; window.__error = String(e.stack || e); });

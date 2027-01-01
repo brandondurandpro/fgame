@@ -7,6 +7,8 @@ import { creerPhysique, creerRelais } from './physique.js';
 import { creerVoyage } from './voyage.js';
 import { PLANETES, destinationsDepuis, chargerPlanete } from './planetes/index.js';
 import { pierre, usure, toile, texture } from './textures.js';
+import { PROFILS, choisirQualite } from '../qualite.js';
+import { creerRendu, OCCLUSION } from '../rendu.js';
 
 const params = new URLSearchParams(location.search), $ = id => document.getElementById(id);
 
@@ -56,14 +58,15 @@ function roche() {
 }
 
 async function start() {
-  const q = ['low', 'med', 'high'].includes(params.get('q')) ? params.get('q') : 'high';
-  const renderer = new THREE.WebGLRenderer({ antialias: q !== 'low', powerPreference: 'high-performance' });
-  const ratio = () => ({ low: 0.75, med: 1, high: Math.min(devicePixelRatio, 2) })[q];
+  const q = choisirQualite(params), profil = PROFILS[q];
+  const renderer = new THREE.WebGLRenderer({ antialias: profil.antialias, powerPreference: 'high-performance' });
+  const ratio = () => profil.pixels(devicePixelRatio);
   renderer.setPixelRatio(ratio()); renderer.setSize(innerWidth, innerHeight);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.shadowMap.enabled = q !== 'low'; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false; renderer.info.autoReset = false;
+  renderer.shadowMap.enabled = profil.ombres; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false; renderer.info.autoReset = false;
   document.body.appendChild(renderer.domElement);
-  const aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  const aniso = Math.min(profil.aniso, renderer.capabilities.getMaxAnisotropy());
+  const rendu = creerRendu(renderer, profil.effets);
   const oeil = new THREE.PerspectiveCamera(64, innerWidth / innerHeight, 0.08, 600);
 
   const { scene, physique } = salle(renderer, aniso);
@@ -144,7 +147,9 @@ async function start() {
   }
   function dessiner() {
     renderer.info.reset();
-    if (!voyage.rendre(oeil)) { renderer.toneMappingExposure = 0.95; if (renderer.shadowMap.enabled) renderer.shadowMap.needsUpdate = true; renderer.render(scene, oeil); }
+    rendu.image(() => {
+      if (!voyage.rendre(oeil)) { renderer.toneMappingExposure = 0.95; if (renderer.shadowMap.enabled) renderer.shadowMap.needsUpdate = true; renderer.render(scene, oeil); }
+    }, oeil, voyage.planete ? OCCLUSION.planete : OCCLUSION.salle);
     voyage.dessinerVoile();
   }
   let fps = 60, last = performance.now();
@@ -166,7 +171,7 @@ async function start() {
   renderer.setAnimationLoop(loop);
 
   window.GAME = {
-    renderer, scene, oeil, joueur, voyage, anneau, relais, etat, view, pied,
+    renderer, rendu, scene, oeil, joueur, voyage, anneau, relais, etat, view, pied,
     advance(n, dt = 1 / 30) { for (let i = 0; i < n; i++) { simuler(dt); } dessiner(); affichage(); },
     simuler(n, dt = 1 / 60) { for (let i = 0; i < n; i++) simuler(dt); },
     stats() { const { render, memory, programs } = renderer.info; return { calls: render.calls, tris: render.triangles, geometries: memory.geometries, textures: memory.textures, programmes: programs.length, quality: q, lieu: voyage.lieu }; },

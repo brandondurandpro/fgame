@@ -14,7 +14,7 @@ function grain() {
 }
 const GRAIN = grain();
 
-export function creerCiel(nuages = 1) {
+export function creerCiel(nuages = 1, octaves = 6) {
   const m = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
     uniforms: { uH: { value: HORIZON }, uMid: { value: new THREE.Color(0x5b8fbd) }, uTop: { value: new THREE.Color(0x24507f) }, uSun: { value: SOLEIL }, tN: { value: GRAIN }, uN: { value: nuages } },
@@ -22,7 +22,7 @@ export function creerCiel(nuages = 1) {
     fragmentShader: `
       uniform vec3 uH, uMid, uTop, uSun; uniform sampler2D tN; uniform float uN; varying vec3 vW;
       float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return textureLod(tN, (i + f + 0.5) / 256.0, 0.0).r; }
-      float fbm(vec2 p){ float s = 0.0, a = 0.5; for (int i = 0; i < 6; i++) { s += a * noise(p); p = p * 2.13 + 3.1; a *= 0.52; } return s; }
+      float fbm(vec2 p){ float s = 0.0, a = 0.5; for (int i = 0; i < ${octaves}; i++) { s += a * noise(p); p = p * 2.13 + 3.1; a *= 0.52; } return s; }
       void main(){
         vec3 d = normalize(vW - cameraPosition);
         float h = max(d.y, 0.0);

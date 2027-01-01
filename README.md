@@ -49,9 +49,36 @@ Une cité sur l'océan, entièrement générée par code. On commence à pied da
 | E, puis 1 à 9 | Appeler l'ascenseur, choisir l'étage |
 | E au pupitre de l'anneau, puis 1 à 3 | Composer une destination |
 | F | Survol de la cité (à Néréide seulement) |
+| G, puis 1 à 4 | Changer la qualité du rendu |
 | H | Masquer l'affichage |
 
 La salle de l'anneau (étage 2) mène à trois planètes : Akhra, les sables jumeaux ; Vyrn, la nuit de givre ; Oumbé, la forêt géante. Une fois le passage ouvert, franchir l'anneau. Sur chaque planète, le pupitre de l'anneau permet de revenir à Néréide (1) ou de partir vers une autre planète (2 ou 3).
+
+### Qualité du rendu
+
+`?q=` dans l'adresse, ou **G** en jeu. Un choix fait en jeu est mémorisé et sert quand l'adresse n'a pas de `?q=` ; sans choix : haute. Changer en jeu recharge la page (textures, ombres et images intermédiaires sont refaites) et vous repose au même endroit.
+
+| Niveau | Rendu |
+|---|---|
+| `low` | 75 % de la résolution, sans ombres ni post-traitement, mer simplifiée |
+| `med` | résolution 1:1, ombres du soleil, mer réfléchissante |
+| `high` | anticrénelage x4 (x2 au-delà de 5 millions de pixels, donc en 4K), ombres plus fines et ombres douces dans les salles, occlusion ambiante légère, halo |
+| `ultra` | image calculée en 3840×2160 (au plus le double de la fenêtre), anticrénelage x2, occlusion ambiante, halo, SMAA, reflets des sols polis, textures deux fois plus fines, ombres 8192 dehors, étalonnage |
+
+Images par seconde mesurées sur une GeForce GTX 1060 6 Go (Chrome sans fenêtre, WSL) ; ordres de grandeur, à 10 % près ou plus :
+
+| Fenêtre et niveau | Cité vue de loin | Hall | Balcon | Akhra |
+|---|---|---|---|---|
+| 1600×900 `low` | 228 | 318 | 161 | 300 |
+| 1600×900 `med` | 134 | 275 | 121 | 199 |
+| 1600×900 `high` | 100 | 143 | 89 | 154 |
+| 3840×2160 `low` | 158 | 183 | 114 | 181 |
+| 3840×2160 `med` | 87 | 117 | 77 | 112 |
+| 3840×2160 `high` | 61 | 40 | 47 | 67 |
+
+**`ultra` n'est pas validé sur cette carte** : la machine de test a cessé de répondre pendant un parcours en `ultra` (cause non établie), et ses images par seconde n'ont pas été mesurées sur la version actuelle. En 4K sur une carte de cette classe, choisir `high`.
+
+Réglages dans `cite/src/qualite.js` ; chaîne d'images dans `cite/src/rendu.js` ; reflets des sols dans `cite/src/reflets-sol.js`.
 
 ## Mettre en ligne
 
