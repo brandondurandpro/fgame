@@ -29,6 +29,13 @@
   #jouer { justify-self: start; padding: 12px 34px; border: 0; background: var(--ambre); color: #1b1309; font: inherit; font-size: 20px; font-weight: 700; cursor: pointer; } #jouer:hover { background: #ffcb52; } #choix { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 26px; } #ailleurs { color: var(--os); font-size: 18px; text-underline-offset: 4px; } #ailleurs:hover { color: var(--ambre); } #ailleurs:focus-visible, #jouer:focus-visible { outline: 3px solid var(--os); outline-offset: 3px; }
   #attente { position: fixed; inset: 0; display: grid; place-content: center; gap: 14px; background: #14100b; transition: opacity .8s; text-align: center; } #attente.fini { opacity: 0; pointer-events: none; }
   #etape { max-width: 46ch; } #barre { justify-self: center; width: 260px; height: 3px; background: #3a3024; } #barre i { display: block; height: 100%; background: var(--ambre); transform: scaleX(0); transform-origin: left; transition: transform .3s; }
+  #avis { position: fixed; left: 50%; top: 62px; transform: translateX(-50%); pointer-events: none; text-shadow: var(--ombre); padding: 7px 16px; background: rgb(18 14 10 / .74); border-left: 3px solid var(--ambre); font-size: 18px; max-width: min(520px, 80vw); width: max-content; }
+  #sac:not([hidden]) ~ #avis { top: auto; bottom: 26px; }
+  #sac { position: fixed; inset: 0; display: grid; place-content: safe center; overflow: auto; padding: 16px; background: rgb(15 11 7 / .55); }
+  #sac section { width: min(820px, calc(100vw - 32px)); padding: 16px 18px; background: rgb(18 14 10 / .92); border: 1px solid rgb(239 230 210 / .28); } #sac header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 22px; margin-bottom: 12px; } #sac h2 { margin: 0; font-size: 30px; line-height: 1; } #sac-place { opacity: .75; } #sac .sante { margin-left: auto; display: flex; align-items: center; gap: 9px; } .sante i { display: block; width: 160px; height: 8px; background: #3a3024; } #sac-jauge { display: block; height: 100%; background: var(--ambre); }
+  #sac ul { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; } #sac li { position: relative; display: flex; flex-direction: column; align-items: center; gap: 5px; min-height: 178px; padding: 8px 7px; text-align: center; background: rgb(239 230 210 / .08); } #sac li.vide { background: rgb(239 230 210 / .03); } #sac li kbd { position: absolute; left: 5px; top: 5px; } #sac li b { position: absolute; right: 7px; top: 8px; color: var(--ambre); } #sac svg { width: 44px; height: 44px; margin-top: 20px; } #sac li p { margin: 0; font-size: 13px; line-height: 1.25; opacity: .75; } #sac li div { display: flex; gap: 4px; margin-top: auto; }
+  #sac button { padding: 4px 8px; border: 1px solid rgb(239 230 210 / .45); background: none; color: var(--os); font: inherit; font-size: 14px; cursor: pointer; } #sac button[data-a="utiliser"] { border-color: var(--ambre); background: var(--ambre); color: #1b1309; font-weight: 700; } #sac button:hover { filter: brightness(1.2); } #sac button:focus-visible { outline: 2px solid var(--os); outline-offset: 2px; } #sac footer { margin-top: 12px; font-size: 15px; opacity: .8; }
+  @media (max-width: 640px) { #sac ul { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   @media (max-height: 800px) { #menu { padding-bottom: 24px; } #menu h1 { font-size: clamp(40px, 11vh, 84px); } #menu p { margin: 8px 0 14px; } #menu dl { margin-top: 14px; gap: 3px 14px; font-size: 15px; } #menu kbd { height: 23px; } }
   @media (max-width: 760px) { #but { display: none; } #menu dl { font-size: 14px; } #boussole { left: auto; right: 16px; transform: none; max-width: 42vw; } }
 </style>
@@ -46,6 +53,14 @@
   <div id="munitions" hidden><span id="balles">12</span><span id="reserve"></span></div>
   <div id="compteur" hidden><div id="vitesse">0</div><div>km/h<span id="rapport">N</span></div></div>
 </div>
+<div id="sac" role="dialog" aria-label="Inventaire" hidden>
+  <section>
+    <header><h2>Sac</h2><span id="sac-place"></span><span class="sante">Santé <i><u id="sac-jauge"></u></i><span id="sac-sante"></span></span></header>
+    <ul id="sac-cases"></ul>
+    <footer><kbd>1</kbd> à <kbd>0</kbd> utiliser une case &nbsp; <kbd>I</kbd> <kbd>Tab</kbd> <kbd>Échap</kbd> fermer &nbsp; Le temps continue de s’écouler.</footer>
+  </section>
+</div>
+<div id="avis" role="status" hidden></div>
 <div id="menu" hidden>
   <h1>La cour</h1>
   <p>Une maison délabrée, un vieux pick-up couvert de boue, et sous le débarras une trappe que personne n’a ouverte depuis longtemps.</p>
@@ -56,6 +71,7 @@
     <dt><kbd>Clic</kbd><kbd>Clic droit</kbd></dt><dd>Tirer, viser</dd>
     <dt><kbd>R</kbd><kbd>1</kbd></dt><dd>Recharger, sortir ou ranger le pistolet</dd>
     <dt><kbd>X</kbd></dt><dd>Repousser un mort</dd>
+    <dt><kbd>I</kbd><kbd>Tab</kbd></dt><dd>Inventaire, <kbd>1</kbd> à <kbd>0</kbd> pour utiliser</dd>
     <dt><kbd>F</kbd></dt><dd>Lampe torche, phares</dd>
     <dt><kbd>V</kbd></dt><dd>Changer de vue</dd>
     <dt><kbd>Maj</kbd></dt><dd>Courir</dd>
