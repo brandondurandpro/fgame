@@ -15,7 +15,7 @@ export const OBJETS = {
   batterie: { nom: 'Batterie', pile: 3, verbe: 'Examiner', texte: 'Lourde, les cosses propres. Elle pourrait relancer une machine.' },
   cle: { nom: 'Clé', pile: 10, verbe: 'Examiner', texte: 'Une étiquette effacée pend à l’anneau. Quelle porte ouvre-t-elle ?' },
   argent: { nom: 'Billets', pile: 9999, unite: ' €', verbe: 'Examiner', texte: 'Des coupures froissées. Personne ne rend plus la monnaie.' },
-  planches: { nom: 'Planches', pile: 50, verbe: 'Construire', texte: 'Du bois et des clous. En ville, B pour barricader une porte ou monter un mur.' },
+  planches: { nom: 'Planches', pile: 50, verbe: 'Construire', texte: 'Du bois et des clous. B pour barricader une porte ou bâtir une maison.' },
   bois: { nom: 'Bûches', pile: 20, verbe: 'Examiner', texte: 'Du bois fraîchement coupé. C pour le débiter en planches.' },
   terre: { nom: 'Terre', pile: 50, verbe: 'Examiner', texte: 'Lourde et grasse, sortie à la pelle.' },
   pierre: { nom: 'Pierres', pile: 30, verbe: 'Examiner', texte: 'Des cailloux bien durs. Toujours utiles.' },
@@ -130,7 +130,7 @@ export class Inventaire {
   utiliser(i) {
     const s = this.sac[i]; if (!s) return; const d = OBJETS[s.objet], j = this.jeu;
     if (d.soin) { if ((j.vie ?? 1) >= 0.995) return this.avis('Tu n’es pas blessé'); j.vie = Math.min(1, (j.vie ?? 1) + d.soin); s.n--; j.son.jouer('chargeur'); this.avis(`${d.nom} : santé à ${Math.round(j.vie * 100)} %`); }
-    else if (s.objet === 'munitions') { j.arme.reserve += s.n; this.avis(`+ ${s.n} cartouches dans la réserve (${j.arme.reserve})`); s.n = 0; j.son.jouer('munitions'); } else if (s.objet === 'planches' && j.barricades && j.x > 232) { this.fermer(); j.barricades.ouvrir(); return; } else return this.avis(d.texte);
+    else if (s.objet === 'munitions') { j.arme.reserve += s.n; this.avis(`+ ${s.n} cartouches dans la réserve (${j.arme.reserve})`); s.n = 0; j.son.jouer('munitions'); } else if (s.objet === 'planches' && j.barricades) { this.fermer(); j.barricades.ouvrir(); return; } else return this.avis(d.texte);
     if (s.n <= 0) this.sac[i] = null; this.dessiner();
   }
   /** Repose une case entière aux pieds du personnage. */
