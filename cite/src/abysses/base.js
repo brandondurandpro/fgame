@@ -6,7 +6,7 @@ import { atelier } from '../matieres.js';
 import { rng } from '../../../src/util.js';
 import { PIECES, OUVERTURES, PUITS, ASCENSEUR, BEQUILLES, PORTE_H, EPAIS, piece, decouper } from './plan.js';
 import { lot, boite, cyl, tige, dalle, retrait, enseigne, lueur, boule } from './outils.js';
-import { SURFACE } from './eau.js';
+import { SURFACE, DANS_NAVIRE } from './eau.js';
 
 // ---------------------------------------------------------------- les sols peints
 const N = 512;
@@ -291,7 +291,7 @@ export function batirCoque({ scene, eau, M }) {
   });
   // le puits et les alentours du hangar sont éclairés par-dessous
   eau.projecteur(12, new THREE.Vector3(0, -4.8, -44.5), new THREE.Vector3(0, -1, 0), new THREE.Color(0x8ff0ff).multiplyScalar(1.8), 30, 0.75);
-  const balise = eau.faisceau(12, 0.42, 0x8ff0ff, 0.12); balise.position.set(0, -4.7, -44.5); groupe.add(balise);
+  const balise = eau.faisceau(12, 0.42, 0x8ff0ff, 0.12); balise.position.set(0, -4.7, -45); groupe.add(balise);
 
   L.poser(groupe); V.poser(groupe, 6);
 
@@ -299,8 +299,9 @@ export function batirCoque({ scene, eau, M }) {
   const bassin = new THREE.Mesh(new THREE.PlaneGeometry(PUITS.x1 - PUITS.x0, PUITS.z1 - PUITS.z0, 1, 1).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
     uniforms: eau.uniforms, transparent: true, depthWrite: false, side: THREE.DoubleSide,
     vertexShader: 'varying vec3 vMonde; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vMonde = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
-    fragmentShader: `uniform float uT; uniform sampler2D uCaust; varying vec3 vMonde;
+    fragmentShader: `uniform float uT; uniform sampler2D uCaust; varying vec3 vMonde; ${DANS_NAVIRE}
       void main() {
+        if (dansNavire(vMonde)) discard;
         vec2 p = vMonde.xz;
         vec2 g = vec2(cos(p.x * 2.1 + uT * 1.4) + cos((p.x + p.y) * 3.3 - uT * 1.9), cos(p.y * 2.6 - uT * 1.2) + cos((p.x - p.y) * 2.9 + uT * 1.6)) * 0.07;
         vec3 n = normalize(vec3(-g.x, 1.0, -g.y)), v = normalize(cameraPosition - vMonde);

@@ -3,12 +3,12 @@ import * as THREE from 'three';
 import { clamp } from '../../../src/util.js';
 import { creerJoueur } from '../joueur.js';
 import { creerRelais } from '../mondes/physique.js';
-import { creerAbysses } from './index.js';
+import { creerAbysses, CREDIT } from './index.js';
 
 const params = new URLSearchParams(location.search), $ = id => document.getElementById(id);
 const AIDE = {
-  pied: 'Clic : regarder (Échap pour sortir) · <b>ZQSD / WASD / flèches</b> marcher · <b>Maj</b> courir · <b>Espace</b> sauter · <b>V</b> vue · <b>E</b> embarquer, ascenseur · <b>H</b> masquer',
-  bord: 'Clic : regarder · <b>ZQSD / WASD</b> avancer et virer · <b>Espace</b> monter · <b>C</b> descendre · <b>Maj</b> vite · <b>F</b> projecteurs · <b>V</b> cockpit / extérieur · <b>E</b> s’amarrer · <b>H</b> masquer',
+  pied: 'Clic : regarder (Échap pour sortir) · <b>ZQSD / WASD / flèches</b> marcher · <b>Maj</b> courir · <b>Espace</b> sauter · <b>V</b> vue · <b>E</b> s’asseoir aux commandes, ascenseur · <b>H</b> masquer<br>' + CREDIT,
+  bord: 'Clic : regarder · <b>ZQSD / WASD</b> avancer et virer · <b>Espace</b> monter · <b>C</b> descendre · <b>Maj</b> vite · <b>F</b> projecteurs · <b>V</b> cockpit / extérieur · <b>E</b> s’amarrer · <b>H</b> masquer<br>' + CREDIT,
 };
 // cadrages fixes : [position, point visé, ouverture]
 const PHOTOS = {
@@ -19,8 +19,11 @@ const PHOTOS = {
   salon: [[-16.6, 2.4, -6.5], [-29, 1.3, 2], 74],
   laboratoire: [[16.4, 2.5, -7.6], [27, 1.2, 2.5], 74],
   plongee: [[-5.5, 2.6, -15.9], [3, 1.2, -24], 76],
-  hangar: [[7.6, 5.6, -32.9], [-2.4, 0.2, -47], 74],
-  puits: [[4.6, 3.2, -37.2], [-1, -2.5, -45], 66],
+  hangar: [[7.3, 6.2, -32.8], [-2.2, 0.2, -46], 74],
+  puits: [[7.6, 4.2, -48], [0, 0.4, -42.5], 66],
+  rampe: [[1.6, 2.7, -33.4], [-0.1, 0.9, -41.5], 58],
+  soute: [[0.25, 1.85, -40.3], [-0.15, 1.25, -45], 74],
+  coque: [[8.2, 3.4, -36.6], [2.2, 1.4, -42], 48],
   exterieur: [[-46, 9, 44], [0, -2, -8], 62],
   dessous: [[30, -11, -66], [-2, 0, -38], 68],
   grandlarge: [[-22, 4, -70], [30, 6, 10], 70],
@@ -34,7 +37,8 @@ const BORD = {
   cheminees: [-62, -12, -68, 0.8, -0.03, 'ext'],
   grotte: [-108, -14, 47, -2.45, 0.02, 'cockpit'],
   ruine: [50, -6, 62, -2.3, -0.16, 'ext'],
-  retour: [0, -13, -29, 0, 0.36, 'ext'],
+  retour: [0, -13, -27, 0, 0.36, 'ext'],
+  vaisseau: [24, -6, 20, 2.5, -0.05, 'ext'],
 };
 
 async function start() {
@@ -80,7 +84,7 @@ async function start() {
     }
     const b = BORD[nom]; if (!b) throw new Error('vue inconnue ' + nom);
     etat.mode = 'pied';
-    carte.embarquer(etat);
+    carte.embarquer(etat, { immediat: true });
     const s = carte.sousmarin.etat;
     s.pos.set(b[0], b[1], b[2]); s.yaw = etat.yaw = b[3]; s.pitch = etat.pitch = b[4]; s.vue = b[5]; s.vel.set(0, 0, 0);
     ouverture(b[5] === 'cockpit' ? 72 : 62);
@@ -135,6 +139,7 @@ async function start() {
     pas(Math.min(0.05, ms / 1000)); dessiner(); affichage();
   };
 
+  await carte.pret;
   pied();
   carte.actualiser(0, joueur.pos, oeil);
   await renderer.compileAsync(carte.scene, oeil);

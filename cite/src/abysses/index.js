@@ -11,6 +11,7 @@
 //   a.scene        sa scène (eau, lumières et environnement compris). La caméra doit voir de 0,08 à 600 m au moins.
 //   a.monde        physique pour creerJoueur (sol, plafond, pousser, plein, ascenseur… ; les portes s'y animent)
 //   a.arrivee      { x, y, z, yaw } : où poser le voyageur (cap = yaw + π)
+//   a.pret         promesse tenue quand le modèle du vaisseau est monté (ou precharger() avant creerAbysses)
 //   a.exposition   renderer.toneMappingExposure à employer
 //   a.pilotage     vrai quand le personnage est à bord
 //
@@ -22,9 +23,11 @@
 //     (ombres portées : la scène n'en a pas, inutile de lever renderer.shadowMap.needsUpdate)
 //
 //   a.touche(code, regard) → true si la touche a servi : l'hôte ne doit alors rien en faire d'autre.
-//                  À pied : E (embarquer au bord du puits, ascenseur au sas). À bord : E (s'amarrer), V, F.
+//                  À pied : E (s'asseoir aux commandes, dans le vaisseau ; ascenseur au sas). Aux commandes : E (s'amarrer
+//                  sous le puits de lune ou dedans), V, F. Rampe, nacelles, berceau et accostage s'enchaînent seuls.
+//   CREDIT         mention CC BY 4.0 du modèle du vaisseau (cite/modeles/vaisseau.glb), à afficher ; voir CREDITS.md
 //   a.invite(joueur.pos)   → texte HTML à afficher, ou ''
-//   a.sousmarin    { etat: { pos, yaw, pitch, vitesse, vue, projecteurs, … }, groupe }
+//   a.sousmarin    { etat: { pos, yaw, pitch, vitesse, vue, projecteurs, phase, rampe, nacelles, … }, groupe }
 //   a.decouvertes  Set des sites visités · a.sites  [{ id, nom, x, y, z, r }]
 //   a.dispose()    libère toute la mémoire de la carte
 //
@@ -33,6 +36,8 @@ import * as THREE from 'three';
 import { liberer } from '../mondes/textures.js';
 import { creerEau, SOLEIL, SURFACE } from './eau.js';
 import { creerPlan, PUITS, ASCENSEUR, PIECES, ecart } from './plan.js';
+import { precharger } from './navire/coque.js';
+import { SIEGE } from './navire/modele.js';
 import { matieres, batirCoque } from './base.js';
 import { amenager } from './salles.js';
 import { batirFonds } from './fonds.js';
@@ -40,7 +45,9 @@ import { batirSites } from './sites.js';
 import { batirFaune } from './faune.js';
 import { creerSousMarin, AMARRAGE } from './sousmarin.js';
 
-export { SURFACE, SOLEIL };
+export { SURFACE, SOLEIL, precharger };
+/** Crédit obligatoire (CC BY 4.0) à afficher par l'hôte avec le jeu ; déjà repris dans l'invite du pilote. */
+export const CREDIT = 'Vaisseau : « Puddle Jumper - Stargate SG1 » par rossrobotics (sketchfab.com), CC BY 4.0, modifié';
 
 /** Reflets : l'eau claire au-dessus, le bleu autour, quelques lampes chaudes. */
 function environnement(renderer) {
@@ -81,38 +88,57 @@ export function creerAbysses({ renderer, q = 'high', aniso = Math.min(8, rendere
   let t = 0, pilotage = false, message = '', finMessage = 0, refus = 0;
   const decouvertes = new Set(), taille = new THREE.Vector2();
   const fov = () => pilotage ? (sous.etat.vue === 'cockpit' ? 72 : 62) : (joueur?.etat.vue === 'subj' ? 72 : 62);
-  const presDuPuits = p => p.y < 1.2 && Math.hypot(Math.max(PUITS.x0 - p.x, 0, p.x - PUITS.x1), Math.max(PUITS.z0 - p.z, 0, p.z - PUITS.z1)) < 1.5;
+  const siege = { x: AMARRAGE.x + SIEGE[0], z: AMARRAGE.z + SIEGE[1] };
+  const presDuSiege = p => plan.dansCabine(p.x, p.z) && Math.hypot(p.x - siege.x, p.z - siege.z) < 1.4;
+  const presDeLaRampe = p => p.y < 1.2 && Math.hypot(p.x - AMARRAGE.x, p.z - (PUITS.z1 + 0.4)) < 3;
+  let dernierRegard = null;
   const presDeLAscenseur = p => Math.hypot(p.x - ASCENSEUR.x, p.z - ASCENSEUR.z) < 2.7;
   /** La caméra est-elle au sec ? */
   const auSec = c => c.y > -0.45 && PIECES.some(p => c.y < (p.dome ?? p.voute ?? p.h) + 0.25 && ecart(p.poly, c.x, c.z) < 0.05);
 
-  function embarquer(regard) {
+  /** S'asseoir aux commandes. immediat : le vaisseau est aussitôt en manœuvre libre (bancs d'essai). */
+  function embarquer(regard, { immediat = false } = {}) {
     if (pilotage) return;
-    pilotage = sous.etat.pilote = true; sous.etat.vel.set(0, 0, 0);
+    pilotage = true; dernierRegard = regard ?? dernierRegard;
+    plan.navire.aQuai = false; plan.navire.dedans = false;
+    sous.partir(immediat);
     if (joueur) joueur.corps.visible = false;
-    const vue = { yaw: sous.etat.yaw, pitch: 0, fov: fov() };
-    if (regard) { regard.yaw = vue.yaw; regard.pitch = 0; }
+    const vue = { yaw: sous.etat.yaw, pitch: immediat ? 0 : -0.04, fov: fov() };
+    if (regard) { regard.yaw = vue.yaw; regard.pitch = vue.pitch; }
     surVue(vue);
   }
-  function debarquer(regard) {
+  /** Se lever : le personnage est debout derrière le fauteuil, face à la rampe. */
+  function debarquer(regard = dernierRegard) {
     if (!pilotage) return;
-    pilotage = sous.etat.pilote = false;
-    const vue = { yaw: 0, pitch: -0.14, fov: 0 };
-    if (joueur) { joueur.corps.visible = true; joueur.placer(0, 0, PUITS.z1 + 1.35, Math.PI); }
+    pilotage = false;
+    sous.amarrerDirect();
+    plan.navire.aQuai = true;
+    const vue = { yaw: Math.PI, pitch: -0.12, fov: 0 };
+    if (joueur) {
+      joueur.corps.visible = true;
+      const y = plan.monde.sol(siege.x, siege.z + 0.9, 1);
+      joueur.placer(siege.x, y, siege.z + 0.9, 0);
+      plan.monde.pousser(joueur.pos, y);
+    }
     vue.fov = fov();
-    if (regard) { regard.yaw = 0; regard.pitch = vue.pitch; }
+    if (regard) { regard.yaw = vue.yaw; regard.pitch = vue.pitch; }
     surVue(vue);
   }
 
   function touche(code, regard) {
+    dernierRegard = regard ?? dernierRegard;
     if (pilotage) {
-      if (code === 'KeyE') { if (sous.amarrable()) debarquer(regard); else refus = t + 3; return true; }
+      if (code === 'KeyE') {
+        if (sous.amarrable()) sous.amarrer();
+        else if (sous.etat.phase === 'vol') refus = t + 3;
+        return true;
+      }
       if (code === 'KeyV') { sous.etat.vue = sous.etat.vue === 'cockpit' ? 'ext' : 'cockpit'; surVue({ yaw: regard?.yaw ?? sous.etat.yaw, pitch: regard?.pitch ?? 0, fov: fov() }); return true; }
       if (code === 'KeyF') { sous.etat.projecteurs = !sous.etat.projecteurs; return true; }
       return false;
     }
     if (code !== 'KeyE' || !joueur) return false;
-    if (presDuPuits(joueur.pos)) { embarquer(regard); return true; }
+    if (presDuSiege(joueur.pos)) { embarquer(regard); return true; }
     if (presDeLAscenseur(joueur.pos)) { surRemonter(); return true; }
     return false;
   }
@@ -120,18 +146,25 @@ export function creerAbysses({ renderer, q = 'high', aniso = Math.min(8, rendere
   function invite(pos) {
     if (!pilotage) {
       if (!pos) return '';
-      if (presDuPuits(pos)) return '<b>E</b> : embarquer dans le <b>Cauri</b>';
+      if (presDuSiege(pos)) return '<b>E</b> : s’asseoir aux commandes';
+      if (plan.dansCabine(pos.x, pos.z) || plan.surRampe(pos.x, pos.z)) return 'Les commandes sont à l’avant, passé la cloison';
+      if (presDeLaRampe(pos)) return 'Montez à bord du <b>Cauri</b> par la rampe';
       if (presDeLAscenseur(pos)) return '<b>E</b> : remonter vers la tour';
       return '';
     }
     const p = sous.etat.pos, loin = Math.hypot(p.x - AMARRAGE.x, p.z - AMARRAGE.z);
     const lignes = [`<b>Le Cauri</b> · profondeur ${Math.max(0, SURFACE - p.y).toFixed(0)} m · base à ${loin.toFixed(0)} m`];
     if (t < finMessage) lignes.push(message);
-    if (sous.amarrable()) lignes.push('<b>E</b> : s’amarrer et sortir');
-    else if (sous.dansPuits()) lignes.push('<b>Espace</b> : remonter dans le bassin');
+    const phase = sous.etat.phase;
+    if (phase === 'fermeture') lignes.push('Fermeture de la rampe, déploiement des nacelles…');
+    else if (phase === 'approche') lignes.push('Accostage automatique…');
+    else if (phase === 'ouverture') lignes.push('Ouverture de la rampe…');
+    else if (sous.amarrable()) lignes.push('<b>E</b> : accostage automatique');
+    else if (sous.dansPuits()) lignes.push('<b>Espace</b> : remonter vers le berceau');
     else if (t < refus) lignes.push('Revenez sous le hangar et remontez par le puits pour sortir');
     else if (loin < 20 && p.y < -3) lignes.push('Le puits de lune est au-dessus de l’anneau de lumière');
     lignes.push(`<b>F</b> projecteurs ${sous.etat.projecteurs ? 'allumés' : 'éteints'} · <b>V</b> ${sous.etat.vue === 'cockpit' ? 'vue extérieure' : 'vue cockpit'}`);
+    lignes.push(`<small>${CREDIT}</small>`);
     return lignes.join('<br>');
   }
 
@@ -145,7 +178,7 @@ export function creerAbysses({ renderer, q = 'high', aniso = Math.min(8, rendere
     surface.position.set(camera.position.x, SURFACE, camera.position.z);
     // hors pilotage, si personne ne marche (caméra de démonstration), les portes doivent quand même vivre
     coque.actualiser();
-    sous.actualiser(dt, t, decouvertes.size, sites.sites.length);
+    if (sous.actualiser(dt, t, decouvertes.size, sites.sites.length) && pilotage) debarquer();
     salles.actualiser(t, sous.etat.pos);
     sites.actualiser(t);
     faune.actualiser(t);
@@ -162,13 +195,14 @@ export function creerAbysses({ renderer, q = 'high', aniso = Math.min(8, rendere
     id: 'abysses', nom: 'Les abysses de Néréide',
     scene, monde: plan.monde, plan, exposition: 1,
     arrivee: { x: 0, y: 0, z: 33.4, yaw: 0 },
-    sousmarin: sous, faune, sites: sites.sites, decouvertes, relief: fonds.relief,
+    sousmarin: sous, pret: sous.pret, faune, sites: sites.sites, decouvertes, relief: fonds.relief,
     get pilotage() { return pilotage; },
     piloter: (dt, ctl, regard) => sous.piloter(dt, ctl, regard),
     cadrer: (camera, regard, dt) => sous.cadrer(camera, regard, dt),
     embarquer, debarquer, touche, invite, actualiser,
     dispose() {
       if (joueur) scene.remove(joueur.corps);
+      sous.dispose();
       liberer(scene);
       for (const m of Object.values(M)) { for (const v of Object.values(m)) if (v?.isTexture) v.dispose(); m.dispose(); }
       eau.uniforms.uCaust.value.dispose();

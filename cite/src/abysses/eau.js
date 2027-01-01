@@ -31,7 +31,7 @@ function motif() {
   return t;
 }
 
-const COULEUR = `
+export const COULEUR = `
   vec3 couleurEau(vec3 d) {
     vec3 c = d.y > 0.0 ? mix(vec3(0.022, 0.27, 0.36), vec3(0.14, 0.68, 0.74), pow(d.y, 0.8))
                        : mix(vec3(0.022, 0.27, 0.36), vec3(0.004, 0.07, 0.14), pow(-d.y, 0.55));
@@ -45,9 +45,19 @@ const COULEUR = `
     return col * T + couleurEau(v / max(l, 1e-3)) * (1.0 - T.g);
   }`;
 
-const DEDANS = `
+/** L'intérieur du vaisseau, en repère du vaisseau : l'eau n'y entre pas. */
+export const DANS_NAVIRE = `
+  uniform mat4 uNavireInv; uniform float uNavireOn;
+  bool dansNavire(vec3 p) {
+    if (uNavireOn < 0.5) return false;
+    vec3 q = (uNavireInv * vec4(p, 1.0)).xyz;
+    return abs(q.x) < 1.8 && q.y > 0.15 && q.y < 2.8 && q.z < 4.1 && q.z > q.y - 4.95;
+  }`;
+
+const DEDANS = DANS_NAVIRE + `
   uniform vec4 uBoites[${NBOITES}]; uniform vec2 uBoitesY[${NBOITES}];
   bool dedans(vec3 p) {
+    if (dansNavire(p)) return true;
     for (int i = 0; i < ${NBOITES}; i++)
       if (abs(p.x - uBoites[i].x) < uBoites[i].z && abs(p.z - uBoites[i].y) < uBoites[i].w && p.y > uBoitesY[i].x && p.y < uBoitesY[i].y) return true;
     return false;
@@ -64,7 +74,7 @@ export function creerEau() {
     uProjPos: { value: vide(NPROJ, THREE.Vector4) }, uProjDir: { value: vide(NPROJ, THREE.Vector4) }, uProjCol: { value: vide(NPROJ, THREE.Vector3) },
     uLampPos: { value: vide(NLAMP, THREE.Vector4) }, uLampCol: { value: vide(NLAMP, THREE.Vector3) },
     uBoites: { value: vide(NBOITES, THREE.Vector4) }, uBoitesY: { value: vide(NBOITES, THREE.Vector2) },
-    uEchelle: { value: 700 },
+    uEchelle: { value: 700 }, uNavireInv: { value: new THREE.Matrix4() }, uNavireOn: { value: 0 },
   };
   u.uBoitesY.value.forEach(v => v.set(1, 0));          // boîtes vides tant qu'on ne les remplit pas
   let nLampes = 0, nBoites = 0;

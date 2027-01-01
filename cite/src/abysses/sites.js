@@ -143,11 +143,11 @@ export function batirSites({ scene, eau, fonds, q, aniso }) {
   // ------------------------------------------------------------ la grotte : une galerie de roches, des cristaux dedans
   {
     const chemin = new THREE.CatmullRomCurve3([[-108, 53], [-99, 64], [-87, 68], [-75, 58]].map(([x, z]) => new THREE.Vector3(x, -14, z)));
-    const blocs = [], LONG = 13, dedans = 5;
+    const blocs = [], LONG = 13, dedans = 7;
     for (let i = 0; i <= LONG; i++) {
       const t = i / LONG, p = chemin.getPoint(t), tg = chemin.getTangent(t), cote = new THREE.Vector3(-tg.z, 0, tg.x).normalize();
-      for (let k = 0; k < 13; k++) {
-        const a = k / 13 * TAU + i * 0.24, s = 1.9 + r() * 1.5 + (i === 0 || i === LONG ? 0.3 : 0), d = dedans + s * 0.95;
+      for (let k = 0; k < 17; k++) {
+        const a = k / 17 * TAU + i * 0.24, s = 1.9 + r() * 1.5 + (i === 0 || i === LONG ? 0.3 : 0), d = dedans + s * 0.95;
         const x = p.x + cote.x * Math.cos(a) * d, y = p.y + Math.sin(a) * d * 0.9, z = p.z + cote.z * Math.cos(a) * d;
         if (y < sol(x, z) - s * 0.8) continue;
         const dehors = new THREE.Vector3(cote.x * Math.cos(a), Math.sin(a) * 0.9, cote.z * Math.cos(a)).normalize();

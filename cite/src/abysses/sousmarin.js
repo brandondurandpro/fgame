@@ -1,16 +1,22 @@
-// Le Cauri, petit submersible d'exploration : coque en goutte, bulle avant, deux propulseurs carénés, projecteurs.
-// Modèle, pilotage, collisions et caméras. Repère local : la proue vers -z (même convention que la caméra).
+// Le Cauri, vaisseau d'exploration : mouillé au puits de lune sur son berceau, rampe arrière posée sur le quai.
+// On monte à bord à pied ; aux commandes, la rampe se ferme, les nacelles se déploient, le berceau le met à l'eau.
+// Modèle (navire/), manœuvres, pilotage, collisions et caméras. Repère : la proue vers -z (celle de la caméra).
 import * as THREE from 'three';
 import { clamp } from '../../../src/util.js';
-import { usure } from '../mondes/textures.js';
-import { lot, boite, cyl, boule, tige, TAU } from './outils.js';
 import { SURFACE } from './eau.js';
-import { PUITS, PIECES, ASCENSEUR, BEQUILLES } from './plan.js';
+import { PUITS, PIECES, ASCENSEUR, BEQUILLES, AMARRAGE, MILIEU } from './plan.js';
 import { RAYON_MONDE, CENTRE } from './fonds.js';
+import { precharger } from './navire/coque.js';
+import { construire, OEIL, PHARES } from './navire/modele.js';
+import { creerMatiere } from './navire/matiere.js';
+import { lot, boite, cyl, tige } from './outils.js';
 
-export const AMARRAGE = { x: 0, y: -0.75, z: -44.5, yaw: Math.PI / 2 };
-const RAYON = 1.35, DEMI = 1.15;          // deux sphères, à l'avant et à l'arrière
+export { AMARRAGE };
+// le volume du vaisseau : des sphères [x, y, z, rayon] autour de son centre
+const SPHERES = [[0, 0, -3.35, 1.5], [0, 0, -1.15, 1.75], [0, 0, 1.2, 1.75], [0, 0, 3.4, 1.6], [2.85, 0.1, 2.4, 0.9], [-2.85, 0.1, 2.4, 0.9]];
+const FLOTTAISON = -0.7;                  // hauteur du centre une fois mis à l'eau
 const dansPuits = (x, z, m = 0) => x > PUITS.x0 - m && x < PUITS.x1 + m && z > PUITS.z0 - m && z < PUITS.z1 + m;
+const doux = k => { k = clamp(k, 0, 1); return k * k * (3 - 2 * k); };
 
 // ------------------------------------------------------------------ volumes pleins de la base
 function volumesBase() {
@@ -59,95 +65,34 @@ function sortir(s, x, y, z, r) {
   return n2;
 }
 
-// ------------------------------------------------------------------ modèle
-function modele(eau, aniso) {
-  const groupe = new THREE.Group(), u = usure(aniso);
-  const std = o => eau.mouiller(new THREE.MeshStandardMaterial(o), { caustiques: 0.5 });
-  const feu = (c, k) => eau.mouiller(new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k) }));
-  const M = {
-    coque: std({ color: 0xf2a81c, roughness: 0.34, metalness: 0.45, ...u, side: THREE.DoubleSide }), ventre: std({ color: 0x14525c, roughness: 0.4, metalness: 0.65, ...u }),
-    acier: std({ color: 0xa8bcc4, roughness: 0.3, metalness: 0.9, ...u }), noir: std({ color: 0x101619, roughness: 0.55, metalness: 0.5 }),
-    cyan: feu(0x5ff0ff, 1.8), blanc: feu(0xffffff, 3), rouge: feu(0xff4030, 2),
-    verre: eau.verre(0xbdf4ff, 0.02),
+// ------------------------------------------------------------------ le berceau et le portillon du quai
+function berceau(eau) {
+  const groupe = new THREE.Group();
+  const std = o => eau.mouiller(new THREE.MeshStandardMaterial(o), { interieur: true });
+  const jaune = std({ color: 0xc99a1e, roughness: 0.5, metalness: 0.5 }), noir = std({ color: 0x17191b, roughness: 0.6, metalness: 0.5 }), acier = std({ color: 0x7d878d, roughness: 0.35, metalness: 0.9 });
+  const bras = [];
+  for (const s of [-1, 1]) for (const dz of [-1.9, 1.5]) {
+    const g = new THREE.Group(), l = lot(), long = 4.9;
+    l.add(jaune, boite(long, 0.2, 0.34, -s * long / 2, 0, 0)); l.add(noir, boite(long, 0.07, 0.2, -s * long / 2, -0.14, 0));
+    l.add(noir, boite(0.85, 0.12, 0.5, -s * (long - 0.5), 0.15, 0)); l.add(acier, tige([-s * 0.1, -0.75, 0], [-s * long * 0.55, -0.1, 0], 0.08, 10));
+    for (let x = 0.4; x < long - 1; x += 0.6) l.add(acier, cyl(0.035, 0.035, 0.05, -s * x, 0.12, 0.1, 8));
+    l.poser(g); g.position.set(s * PUITS.x1, AMARRAGE.y - MILIEU - 0.22, AMARRAGE.z + dz); groupe.add(g);
+    bras.push({ g, s });
+  }
+  const portillon = new THREE.Group(), l = lot();
+  for (const y of [0.6, 1.05]) l.add(y > 1 ? jaune : acier, tige([-1.25, y, 0], [1.25, y, 0], y > 1 ? 0.05 : 0.03, 8));
+  for (const x of [-1.2, 0, 1.2]) l.add(acier, cyl(0.035, 0.035, 1.05, x, 0.52, 0, 8));
+  l.poser(portillon); portillon.position.set(0, 0, PUITS.z1 + 0.3); groupe.add(portillon);
+  return {
+    groupe,
+    /** k : bras sortis (1) ou rentrés dans la paroi (0) ; ouvert : la rampe occupe le passage. */
+    regler(k, ouvert) { for (const { g } of bras) g.scale.x = 0.08 + 0.92 * k; portillon.visible = !ouvert; },
   };
-  const ext = new THREE.Group(), interieur = new THREE.Group(); groupe.add(ext, interieur);
-  const L = lot(), V = lot();
-  /** Surface de révolution autour de l'axe z : [[z, rayon]], sur l'arc [a0, a0 + arc] (0 = dessus). */
-  const tour = (profil, a0 = 0, arc = TAU, n = 32) => new THREE.LatheGeometry(profil.map(([z, r]) => new THREE.Vector2(r, z)), Math.max(6, n * arc / TAU | 0), a0, arc).rotateX(Math.PI / 2);
-  const coque = [[-1.22, 1.0], [-0.95, 1.08], [-0.3, 1.17], [0.4, 1.14], [1.1, 0.95], [1.8, 0.62], [2.4, 0.34], [2.62, 0.18], [2.68, 0.02]];
-  // après la rotation, l'angle 0 du tour pointe vers -y : le dos jaune couvre les trois quarts supérieurs
-  L.add(M.coque, tour(coque, Math.PI * 0.34, Math.PI * 1.32, 40));
-  L.add(M.ventre, tour(coque, -Math.PI * 0.34, Math.PI * 0.68, 20));
-  for (const [z, r, mat] of [[-1.22, 1.01, M.acier], [-0.32, 1.17, M.noir], [1.12, 0.955, M.noir], [2.4, 0.35, M.acier]]) L.add(mat, new THREE.TorusGeometry(r, z < -1 ? 0.075 : 0.028, 8, 48).translate(0, 0, z));
-  // la bulle et ses arceaux
-  V.add(M.verre, new THREE.SphereGeometry(1.0, 36, 24, Math.PI, Math.PI).translate(0, 0, -1.22));
-  // écoutille, antenne, dérives
-  L.add(M.acier, cyl(0.46, 0.52, 0.22, 0, 1.16, 0.15, 24)); L.add(M.noir, new THREE.TorusGeometry(0.33, 0.035, 6, 24).rotateX(Math.PI / 2).translate(0, 1.3, 0.15));
-  L.add(M.noir, tige([0.25, 1.1, 0.75], [0.25, 1.75, 0.95], 0.02)); L.add(M.rouge, boule(0.06, 0.25, 1.77, 0.96, 8));
-  const derive = (pts) => new THREE.ExtrudeGeometry(new THREE.Shape(pts.map(p => new THREE.Vector2(...p))), { depth: 0.08, bevelEnabled: false });
-  L.add(M.coque, derive([[1.5, 0.5], [2.75, 1.25], [2.85, 0.2], [2.4, 0.15]]).rotateY(-Math.PI / 2).translate(0.04, 0, 0));
-  for (const s of [-1, 1]) L.add(M.ventre, derive([[1.6, 0.2], [2.8, 1.15], [2.9, 0.9], [2.5, 0.1]]).rotateY(-Math.PI / 2).rotateZ(-s * Math.PI * 0.55).translate(0, -0.1, 0));
-  // propulseurs carénés et leurs bras
-  const helices = [];
-  for (const s of [-1, 1]) {
-    L.add(M.ventre, tige([s * 1.0, -0.1, 0.5], [s * 1.5, -0.12, 0.7], 0.11, 10));
-    L.add(M.coque, new THREE.CylinderGeometry(0.46, 0.4, 0.75, 24, 1, true).rotateX(Math.PI / 2).translate(s * 1.5, -0.12, 0.75));
-    for (const z of [0.38, 1.12]) L.add(M.acier, new THREE.TorusGeometry(z < 0.5 ? 0.46 : 0.4, 0.045, 8, 28).translate(s * 1.5, -0.12, z));
-    L.add(M.cyan, new THREE.TorusGeometry(0.38, 0.018, 5, 28).translate(s * 1.5, -0.12, 1.13));
-    L.add(M.noir, new THREE.SphereGeometry(0.13, 12, 8).scale(1, 1, 2.2).translate(s * 1.5, -0.12, 0.72));
-    const h = new THREE.Group(), l = lot();
-    for (let k = 0; k < 4; k++) l.add(M.acier, new THREE.BoxGeometry(0.13, 0.36, 0.025).rotateY(0.6).translate(0, 0.22, 0).rotateZ(k * TAU / 4));
-    l.poser(h); h.position.set(s * 1.5, -0.12, 0.9); ext.add(h); helices.push(h);
-    // patins
-    L.add(M.acier, tige([s * 0.75, -1.38, -1.1], [s * 0.75, -1.38, 1.3], 0.07, 10));
-    L.add(M.acier, tige([s * 0.75, -1.38, -1.1], [s * 0.75, -1.15, -1.4], 0.07, 10));
-    for (const z of [-0.6, 0.8]) L.add(M.ventre, tige([s * 0.6, -0.85, z], [s * 0.75, -1.38, z], 0.06));
-    // bras manipulateurs repliés
-    L.add(M.acier, tige([s * 0.55, -0.9, -0.7], [s * 0.72, -1.05, -1.4], 0.065)); L.add(M.acier, tige([s * 0.72, -1.05, -1.4], [s * 0.45, -0.98, -1.85], 0.05));
-    L.add(M.noir, boule(0.1, s * 0.72, -1.05, -1.4, 8));
-    for (const d of [-0.06, 0.06]) L.add(M.noir, tige([s * 0.45, -0.98, -1.85], [s * 0.42 + d, -0.98, -2.1], 0.022));
-    // projecteurs au menton
-    L.add(M.noir, new THREE.CylinderGeometry(0.17, 0.12, 0.3, 16).rotateX(-Math.PI / 2).translate(s * 0.8, -0.72, -1.2));
-    L.add(M.blanc, new THREE.CircleGeometry(0.14, 20).rotateY(Math.PI).translate(s * 0.8, -0.72, -1.36));
-    // feux de position
-    L.add(s < 0 ? M.rouge : M.cyan, boule(0.07, s * 1.96, -0.12, 0.75, 8));
-    L.add(M.cyan, boite(0.03, 0.05, 1.5, s * 1.17, 0.18, 0.05));
-  }
-  L.poser(ext); V.poser(ext, 7);
-
-  // ------------------------------------------------ le poste de pilotage, visible seulement en vue cockpit
-  const I = lot();
-  const cab = std({ color: 0x1d2d33, roughness: 0.6, metalness: 0.4, side: THREE.DoubleSide });
-  I.add(cab, boite(1.5, 0.05, 0.62, 0, -0.43, -1.72));
-  I.add(M.cyan, boite(1.5, 0.008, 0.008, 0, -0.402, -2.03));
-  I.add(cab, boite(1.5, 0.34, 0.06, 0, -0.6, -2.02));
-  I.add(M.acier, new THREE.TorusGeometry(0.975, 0.03, 6, 40, Math.PI * 1.3).rotateZ(-Math.PI * 0.15).translate(0, 0, -1.3));
-  for (const s of [-1, 1]) {
-    // les deux montants de la bulle, de part et d'autre du regard
-    const arc = Array.from({ length: 14 }, (_, i) => { const el = -0.5 + i * 0.145, az = s * 0.85; return new THREE.Vector3(Math.sin(az) * Math.cos(el) * 0.985, Math.sin(el) * 0.985, -1.22 - Math.cos(az) * Math.cos(el) * 0.985); });
-    I.add(cab, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(arc), 32, 0.022, 6));
-    I.add(M.cyan, boite(0.34, 0.012, 0.012, s * 0.5, -0.385, -1.42));
-  }
-  for (let i = 0; i < 9; i++) I.add(i % 3 ? M.cyan : M.rouge, boite(0.035, 0.012, 0.025, -0.28 + i * 0.07, -0.385, -1.46));
-  // cadrans ronds de part et d'autre de l'écran, et voyants en rangée
-  for (const s of [-1, 1]) for (const k of [0, 1]) {
-    const x = s * (0.48 + k * 0.17), pose = g => g.rotateX(-0.75).translate(x, -0.355, -1.8 + k * 0.02);
-    I.add(M.noir, pose(new THREE.CircleGeometry(0.068, 24)));
-    I.add(M.acier, pose(new THREE.TorusGeometry(0.068, 0.008, 6, 28)));
-    I.add(k ? M.rouge : M.cyan, pose(new THREE.BoxGeometry(0.006, 0.052, 0.004).translate(0, 0.022, 0.004).rotateZ(s * (k ? 1.1 : -0.7))));
-  }
-  I.poser(interieur);
-  const toile = document.createElement('canvas'); toile.width = 512; toile.height = 168;
-  const tex = new THREE.CanvasTexture(toile); tex.colorSpace = THREE.SRGBColorSpace;
-  const ecran = new THREE.Mesh(new THREE.PlaneGeometry(0.78, 0.256), new THREE.MeshBasicMaterial({ map: tex, fog: false }));
-  ecran.position.set(0, -0.258, -1.9); ecran.rotation.x = -0.36; interieur.add(ecran);
-  interieur.visible = false;
-
-  return { groupe, ext, interieur, helices, toile, tex };
 }
 
 export function creerSousMarin({ scene, eau, aniso, relief, solides }) {
-  const m = modele(eau, aniso); scene.add(m.groupe); m.groupe.rotation.order = 'YXZ';
+  const groupe = new THREE.Group(); groupe.rotation.order = 'YXZ'; scene.add(groupe);
+  const quai = berceau(eau); scene.add(quai.groupe);
   const plein = [...volumesBase(), ...solides];
   // grille des volumes : seuls ceux du voisinage sont testés
   const CASE = 12, grille = new Map();
@@ -161,42 +106,68 @@ export function creerSousMarin({ scene, eau, aniso, relief, solides }) {
   }
   const autour = (x, z) => grille.get(Math.floor(x / CASE) * 1000 + Math.floor(z / CASE)) ?? [];
 
-  // faisceaux et lumière des projecteurs
-  const cones = [-1, 1].map(s => {
-    const c = eau.faisceau(24, 0.3, 0xcffaff, 0.13);
-    c.position.set(s * 0.8, -0.72, -1.45); c.rotation.x = Math.PI / 2; m.groupe.add(c);
-    return c;
-  });
+  // l'écran de bord
+  const toile = document.createElement('canvas'); toile.width = 512; toile.height = 168;
+  const tex = new THREE.CanvasTexture(toile); tex.colorSpace = THREE.SRGBColorSpace;
+
+  // ------------------------------------------------ le modèle : tout de suite s'il est chargé, sinon à son arrivée
+  let navire = null, matiere = null, cones = [], libere = false;
+  function monter() {
+    if (navire || libere) return;
+    matiere = creerMatiere(eau, aniso);
+    matiere.userData.u.uChaud.value.setRGB(1.3, 0.98, 0.76, THREE.LinearSRGBColorSpace);   // sous la mer, l'olive reste olive
+    navire = construire(matiere);
+    navire.racine.position.y = -MILIEU;
+    const vitre = new THREE.Mesh(navire.vitre, eau.verre(0x9fd8e0, 0.035)); vitre.renderOrder = 7; navire.racine.add(vitre);
+    const ecran = new THREE.Mesh(new THREE.PlaneGeometry(0.86, 0.282), new THREE.MeshBasicMaterial({ map: tex, fog: false }));
+    ecran.position.set(0, 1.165, -3.27); ecran.rotation.x = -0.42; navire.racine.add(ecran);
+    cones = PHARES.map(([x, y, z]) => { const c = eau.faisceau(24, 0.3, 0xcffaff, 0.13); c.position.set(x, y, z - 0.1); c.rotation.x = Math.PI / 2; navire.racine.add(c); return c; });
+    groupe.add(navire.racine);
+  }
+  let pret;
+  try { monter(); pret = Promise.resolve(); } catch { pret = precharger().then(monter); }
+  pret.catch(e => console.error('vaisseau :', e));
 
   const etat = {
     pos: new THREE.Vector3(AMARRAGE.x, AMARRAGE.y, AMARRAGE.z), vel: new THREE.Vector3(), yaw: AMARRAGE.yaw, pitch: 0, roulis: 0,
     vue: 'cockpit', projecteurs: true, pilote: false, chocs: 0, vitesse: 0,
+    /** 'quai' | 'fermeture' | 'vol' | 'approche' | 'ouverture' ; rampe 1 = posée sur le quai ; nacelles 1 = déployées. */
+    phase: 'quai', temps: 0, rampe: 1, nacelles: 0, cradle: 1,
   };
-  const avant = new THREE.Vector3(), cible = new THREE.Vector3(), tmp = new THREE.Vector3(), cam = new THREE.Vector3(), camLisse = new THREE.Vector3();
+  const depart = new THREE.Vector3(); let departYaw = 0, departPitch = 0, yawPrec = 0;
+  const avant = new THREE.Vector3(), cible = new THREE.Vector3(), tmp = new THREE.Vector3(), cam = new THREE.Vector3(), camLisse = new THREE.Vector3(), rel = new THREE.Vector3();
   const versAvant = (yaw, pitch, v) => v.set(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
   const angle = a => Math.atan2(Math.sin(a), Math.cos(a));
+  const euler = new THREE.Euler(0, 0, 0, 'YXZ');
 
+  const plafondEn = p => dansPuits(p.x, p.z, 0.3) && p.y < 9 ? -0.25 : SURFACE - 2.6;
   function collisions() {
     const p = etat.pos;
     let touche = false;
+    euler.set(etat.pitch, etat.yaw, 0);
     for (let tour = 0; tour < 4; tour++) {
       let bouge = false;
-      versAvant(etat.yaw, etat.pitch, avant);
-      for (const k of [DEMI, -DEMI]) {
-        const x = p.x + avant.x * k, y = p.y + avant.y * k, z = p.z + avant.z * k;
+      for (const [sx, sy, sz, r] of SPHERES) {
+        rel.set(sx, sy, sz).applyEuler(euler);
+        const x = p.x + rel.x, z = p.z + rel.z;
         for (const s of autour(x, z)) {
-          const d = sortir(s, p.x + avant.x * k, p.y + avant.y * k, p.z + avant.z * k, RAYON);
-          if (d) { p.x += d.x; p.y += d.y; p.z += d.z; bouge = true; }
+          const d = sortir(s, p.x + rel.x, p.y + rel.y, p.z + rel.z, r);
+          if (!d) continue;
+          // une nacelle repousse toujours vers l'axe : sinon un pilotis pourrait se coincer entre elle et la coque
+          if (Math.abs(sx) > 2) {
+            const lx = Math.cos(etat.yaw) * Math.sign(sx), lz = -Math.sin(etat.yaw) * Math.sign(sx), c = d.x * lx + d.z * lz;
+            if (c > 0) { d.x -= 2 * c * lx; d.z -= 2 * c * lz; }
+          }
+          p.x += d.x; p.y += d.y; p.z += d.z; bouge = true;
         }
-        const sx = p.x + avant.x * k, sz = p.z + avant.z * k;
-        const fond = Math.max(relief(sx, sz), relief(sx + 1, sz) - 0.3, relief(sx - 1, sz) - 0.3, relief(sx, sz + 1) - 0.3, relief(sx, sz - 1) - 0.3) + 1.45 - avant.y * k;
+        const ax = p.x + rel.x, az = p.z + rel.z, h = r * 0.62;
+        const fond = Math.max(relief(ax, az), relief(ax + h, az) - 0.25, relief(ax - h, az) - 0.25, relief(ax, az + h) - 0.25, relief(ax, az - h) - 0.25) + r * 0.92 - rel.y;
         if (p.y < fond) { p.y = fond; bouge = true; }
       }
       if (!bouge) break;
       touche = true;
     }
-    const plafond = dansPuits(p.x, p.z, 0.3) && p.y < 9 ? -0.6 : SURFACE - 2.2;
-    if (p.y > plafond) p.y = plafond;
+    if (p.y > plafondEn(p)) p.y = plafondEn(p);
     const dx = p.x - CENTRE.x, dz = p.z - CENTRE.z, d = Math.hypot(dx, dz);
     if (d > RAYON_MONDE) { p.x = CENTRE.x + dx * RAYON_MONDE / d; p.z = CENTRE.z + dz * RAYON_MONDE / d; }
     return touche;
@@ -204,15 +175,22 @@ export function creerSousMarin({ scene, eau, aniso, relief, solides }) {
 
   /** Un pas de pilotage. regard = { yaw, pitch } est modifié par les virages au clavier. */
   function piloter(dt, ctl, regard) {
-    regard.yaw -= (ctl.cote || 0) * 1.35 * dt;
+    if (etat.phase === 'approche') {
+      // la tête suit la coque qui pivote, et revient doucement vers l'avant
+      regard.yaw += angle(etat.yaw - yawPrec); yawPrec = etat.yaw;
+      const k = Math.min(1, dt * 1.6);
+      regard.yaw += angle(etat.yaw - regard.yaw) * k; regard.pitch += (-0.04 - regard.pitch) * k;
+    }
+    if (etat.phase !== 'vol') return;
+    regard.yaw -= (ctl.cote || 0) * 1.1 * dt;
     regard.pitch = clamp(regard.pitch, -1.05, 1.05);
-    const dy = angle(regard.yaw - etat.yaw), k = Math.min(1, dt * 3.2);
+    const dy = angle(regard.yaw - etat.yaw), k = Math.min(1, dt * 2.6);
     etat.yaw += dy * k; etat.pitch += (regard.pitch - etat.pitch) * k;
-    etat.roulis += (clamp(dy * 0.6, -0.28, 0.28) - etat.roulis) * Math.min(1, dt * 3);
+    etat.roulis += (clamp(dy * 0.5, -0.22, 0.22) - etat.roulis) * Math.min(1, dt * 3);
     const v = (ctl.av || 0) * (ctl.course ? 17 : 8.5) * ((ctl.av || 0) < 0 ? 0.55 : 1);
     versAvant(etat.yaw, etat.pitch, avant);
     cible.copy(avant).multiplyScalar(v); cible.y += (ctl.haut || 0) * (ctl.course ? 7 : 4.5);
-    etat.vel.lerp(cible, Math.min(1, dt * 1.7));
+    etat.vel.lerp(cible, Math.min(1, dt * 1.6));
     const n = Math.max(1, Math.ceil(etat.vel.length() * dt / 0.4));
     let choc = false;
     for (let i = 0; i < n; i++) {
@@ -227,45 +205,84 @@ export function creerSousMarin({ scene, eau, aniso, relief, solides }) {
     etat.vitesse = etat.vel.length();
   }
 
+  // ------------------------------------------------ les manœuvres
+  const passer = phase => { etat.phase = phase; etat.temps = 0; etat.vel.set(0, 0, 0); etat.vitesse = 0; depart.copy(etat.pos); departYaw = yawPrec = etat.yaw; departPitch = etat.pitch; };
+  /** Le pilote s'assied. immediat : déjà en pleine eau (bancs d'essai). */
+  function partir(immediat = false) {
+    etat.pilote = true; passer(immediat ? 'vol' : 'fermeture');
+    if (immediat) { etat.rampe = 0; etat.nacelles = 1; etat.cradle = 0; }
+  }
+  /** Remise au quai sans manœuvre. */
+  function amarrerDirect() {
+    etat.pilote = false; etat.pos.set(AMARRAGE.x, AMARRAGE.y, AMARRAGE.z); etat.yaw = AMARRAGE.yaw; etat.pitch = etat.roulis = 0;
+    passer('quai'); etat.rampe = 1; etat.nacelles = 0; etat.cradle = 1;
+  }
+  const amarrer = () => { if (etat.phase === 'vol') passer('approche'); };
+
+  /** Fait avancer la manœuvre en cours ; renvoie true à l'instant où le vaisseau est de nouveau au quai. */
+  function manoeuvrer(dt) {
+    const t = (etat.temps += dt), p = etat.pos;
+    if (etat.phase === 'fermeture') {
+      // la rampe, les nacelles, les bras du berceau rentrent, puis le vaisseau descend
+      etat.rampe = 1 - doux(t / 1.8); etat.nacelles = doux((t - 1.3) / 1.3);
+      etat.cradle = 1 - doux((t - 1.8) / 0.8); p.y = AMARRAGE.y + (FLOTTAISON - AMARRAGE.y) * doux((t - 2.6) / 1.8);
+      if (t >= 4.5) passer('vol');
+    } else if (etat.phase === 'approche') {
+      // se recentrer et s'aligner (sous le plancher du hangar s'il le faut), monter tout droit, puis sortir le berceau
+      const k = doux(t / 2.2), palier = depart.y < -5 ? depart.y : FLOTTAISON;
+      p.x = depart.x + (AMARRAGE.x - depart.x) * k; p.z = depart.z + (AMARRAGE.z - depart.z) * k;
+      p.y = t < 2.3 ? depart.y + (palier - depart.y) * k : palier + (AMARRAGE.y - palier) * doux((t - 2.3) / 2.4);
+      etat.yaw = departYaw + angle(AMARRAGE.yaw - departYaw) * k; etat.pitch = departPitch * (1 - k); etat.roulis *= 1 - k;
+      etat.cradle = doux((t - 4.5) / 0.7);
+      if (t >= 5.3) passer('ouverture');
+    } else if (etat.phase === 'ouverture') {
+      etat.nacelles = 1 - doux(t / 1.3); etat.rampe = doux((t - 0.7) / 1.8);
+      if (t >= 2.6) { passer('quai'); return true; }
+    }
+    return false;
+  }
+
   /** La caméra ne doit pas traverser la base, le fond ni les rochers. */
   function camPleine(q) {
     if (q.y < relief(q.x, q.z) + 0.5 || q.y > SURFACE - 0.6) return true;
     return autour(q.x, q.z).some(s => sortir(s, q.x, q.y, q.z, 0.35) !== null);
   }
 
-  let premiere = true, relacher = true;
+  let premiere = true;
   function cadrer(camera, regard, dt = 1 / 60) {
     const p = etat.pos;
     camera.rotation.set(regard.pitch, regard.yaw, 0, 'YXZ');
     if (etat.vue === 'cockpit') {
-      m.groupe.updateMatrixWorld();
-      camera.position.set(0, -0.02, -1.08).applyMatrix4(m.groupe.matrixWorld);
+      // le pilote suit le tangage et le roulis de la coque ; il tourne la tête avec le regard
+      groupe.position.copy(p); groupe.rotation.set(etat.pitch, etat.yaw, etat.roulis); groupe.updateMatrixWorld(true);
+      camera.position.set(OEIL[0], OEIL[1] - MILIEU, OEIL[2]).applyMatrix4(groupe.matrixWorld);
       premiere = true;
       return;
     }
-    versAvant(regard.yaw, regard.pitch, avant);
     const puits = dansPuits(p.x, p.z, 0.8) && p.y > PUITS.fond - 0.5;
     if (puits) {                 // dans le bassin : une vue du hangar, au-dessus de l'eau
-      cam.set(clamp(p.x - avant.x * 9, -11.5, 11.5), 4.6, clamp(p.z - avant.z * 9, -54.5, -33.5));
+      versAvant(regard.yaw, 0, avant);
+      cam.set(clamp(p.x - avant.x * 11 + avant.z * 4, -11.5, 11.5), 6.4, clamp(p.z - avant.z * 11 - avant.x * 4, -54.5, -33.5));
     } else {
-      tmp.set(p.x, p.y + 1.1, p.z);
-      let d = 0.5;
-      for (; d < 9.5; d += 0.35) { cam.copy(tmp).addScaledVector(avant, -d); cam.y += d * 0.13; if (camPleine(cam)) { d -= 0.5; break; } }
-      d = clamp(d, 0.3, 9);
-      cam.copy(tmp).addScaledVector(avant, -d); cam.y += d * 0.13;
+      versAvant(regard.yaw, regard.pitch, avant);
+      tmp.set(p.x, p.y + 1.9, p.z);
+      let d = 1;
+      for (; d < 14; d += 0.4) { cam.copy(tmp).addScaledVector(avant, -d); cam.y += d * 0.14; if (camPleine(cam)) { d -= 0.6; break; } }
+      d = clamp(d, 0.5, 13.5);
+      cam.copy(tmp).addScaledVector(avant, -d); cam.y += d * 0.14;
     }
-    if (premiere || camLisse.distanceTo(cam) > 25) { camLisse.copy(cam); premiere = false; }
+    if (premiere || camLisse.distanceTo(cam) > 30) { camLisse.copy(cam); premiere = false; }
     else camLisse.lerp(cam, 1 - Math.exp(-dt * 9));
     camera.position.copy(camLisse);
-    if (puits) camera.lookAt(p.x, p.y, p.z);
+    if (puits) camera.lookAt(p.x, p.y + 0.4, p.z);
   }
 
   // ------------------------------------------------ l'écran de bord
   let dernier = -1;
   function instruments(t, decouverts, total) {
-    if (t - dernier < 0.2) return;
+    if (t - dernier < 0.2 && t >= dernier) return;
     dernier = t;
-    const g = m.toile.getContext('2d'), w = m.toile.width, h = m.toile.height;
+    const g = toile.getContext('2d'), w = toile.width, h = toile.height;
     g.fillStyle = '#03181f'; g.fillRect(0, 0, w, h);
     g.strokeStyle = '#1c7a8a'; g.lineWidth = 3; g.strokeRect(3, 3, w - 6, h - 6);
     const ligne = (titre, valeur, x) => { g.textAlign = 'center'; g.fillStyle = '#5fb8c8'; g.font = '22px system-ui, sans-serif'; g.fillText(titre, x, 40); g.fillStyle = '#c8fbff'; g.font = '46px system-ui, sans-serif'; g.fillText(valeur, x, 96); };
@@ -275,38 +292,53 @@ export function creerSousMarin({ scene, eau, aniso, relief, solides }) {
     // la flèche vers le puits, par rapport au cap
     const a = angle(Math.atan2(-(AMARRAGE.x - etat.pos.x), -(AMARRAGE.z - etat.pos.z)) - etat.yaw);
     g.save(); g.translate(415, 136); g.rotate(-a); g.fillStyle = '#7dffc0'; g.beginPath(); g.moveTo(0, -20); g.lineTo(13, 14); g.lineTo(0, 6); g.lineTo(-13, 14); g.fill(); g.restore();
-    g.textAlign = 'left'; g.fillStyle = '#ffc870'; g.font = '22px system-ui, sans-serif'; g.fillText(`Découvertes ${decouverts}/${total}`, 22, 142);
-    m.tex.needsUpdate = true;
+    g.textAlign = 'left'; g.fillStyle = '#ffc870'; g.font = '22px system-ui, sans-serif';
+    g.fillText(etat.phase === 'vol' || etat.phase === 'quai' ? `Découvertes ${decouverts}/${total}` : etat.phase === 'approche' ? 'Accostage…' : etat.phase === 'ouverture' ? 'Ouverture de la rampe…' : 'Mise à l’eau…', 22, 142);
+    tex.needsUpdate = true;
   }
 
-  let tour = 0;
+  const inverse = eau.uniforms.uNavireInv.value, noir = new THREE.Color(0), blanc = new THREE.Color(0xffffff).multiplyScalar(1.7);
+  /** Renvoie true quand le vaisseau vient d'achever son retour au quai. */
   function actualiser(dt, t, decouverts, total) {
     const p = etat.pos;
-    if (!etat.pilote) {                    // au mouillage : il revient à sa place et se balance
-      const k = Math.min(1, dt * 2.5);
-      p.x += (AMARRAGE.x - p.x) * k; p.z += (AMARRAGE.z - p.z) * k; p.y += (AMARRAGE.y + Math.sin(t * 1.3) * 0.05 - p.y) * k;
-      etat.yaw += angle(AMARRAGE.yaw - etat.yaw) * k; etat.pitch *= 1 - k; etat.roulis = Math.sin(t * 0.9) * 0.015;
-      etat.vel.set(0, 0, 0); etat.vitesse = 0;
-    } else if (!dansPuits(p.x, p.z) && etat.vitesse < 0.6) { p.y += Math.sin(t * 1.1) * 0.12 * dt; }
-    m.groupe.position.copy(p); m.groupe.rotation.set(etat.pitch, etat.yaw, etat.roulis);
-    m.interieur.visible = etat.pilote && etat.vue === 'cockpit';
-    m.ext.visible = true;
-    tour += dt * (etat.pilote ? 3 + etat.vitesse * 2.4 : 0);
-    m.helices.forEach((h, i) => h.rotation.z = tour * (i ? 1 : -1));
+    const arrive = manoeuvrer(dt);
+    if (etat.phase === 'vol' && !dansPuits(p.x, p.z) && etat.vitesse < 0.6) p.y += Math.sin(t * 1.1) * 0.12 * dt;
+    groupe.position.copy(p); groupe.rotation.set(etat.pitch, etat.yaw, etat.roulis);
+    quai.regler(etat.cradle, etat.phase === 'quai' || (etat.phase === 'ouverture' && etat.rampe > 0.9) || (etat.phase === 'fermeture' && etat.rampe > 0.9));
+    const allume = etat.projecteurs && etat.pilote && etat.phase !== 'ouverture';
+    if (navire) {
+      navire.rampe(etat.rampe, 0.06); navire.deployer(etat.nacelles);
+      groupe.updateMatrixWorld(true);
+      inverse.copy(navire.racine.matrixWorld).invert();
+      eau.uniforms.uNavireOn.value = 1;
+      const u = matiere.userData.u;
+      u.uPhares.value = allume ? 1.6 : 0.12;
+      u.uMouille.value = clamp((0.6 - p.y) / 1.0, 0, 1);
+      navire.halosPhares.forEach(h => h.visible = allume);
+    }
     // les projecteurs : de la lumière calculée (aucune recompilation quand on les éteint)
-    const allume = etat.projecteurs && etat.pilote;
-    m.groupe.updateMatrixWorld();
     versAvant(etat.yaw, etat.pitch, avant);
-    [-1, 1].forEach((s, i) => {
-      tmp.set(s * 0.8, -0.72, -1.5).applyMatrix4(m.groupe.matrixWorld);
-      eau.projecteur(13 + i, tmp, avant, allume ? new THREE.Color(0xffffff).multiplyScalar(1.7) : 0x000000, 42, 0.42);
-      cones[i].visible = allume;
+    PHARES.forEach(([x, y, z], i) => {
+      tmp.set(x, y - MILIEU, z - 0.1).applyMatrix4(groupe.matrixWorld);
+      eau.projecteur(13 + i, tmp, avant, allume ? blanc : noir, 46, 0.42);
+      if (cones[i]) cones[i].visible = allume;
     });
-    if (etat.pilote && etat.vue === 'cockpit') instruments(t, decouverts, total);
+    if (etat.pilote || dernier < 0) instruments(t, decouverts, total);
+    return arrive;
   }
 
-  /** Vrai si l'amarrage est possible d'ici : dans le puits, près de la surface du bassin. */
-  const amarrable = () => dansPuits(etat.pos.x, etat.pos.z, 0.2) && etat.pos.y > -2.4 && etat.pos.y < 0.2;
+  /** Vrai si l'accostage automatique peut prendre la main : sous le puits ou dedans, à peu près au droit du berceau. */
+  const amarrable = () => etat.phase === 'vol' && Math.abs(etat.pos.x - AMARRAGE.x) < 4.5 && Math.abs(etat.pos.z - AMARRAGE.z) < 4.5 && etat.pos.y > -9.5;
 
-  return { etat, groupe: m.groupe, piloter, cadrer, actualiser, amarrable, camPleine, dansPuits: () => dansPuits(etat.pos.x, etat.pos.z) };
+  return {
+    etat, groupe, pret, piloter, cadrer, actualiser, amarrable, amarrer, partir, amarrerDirect, camPleine,
+    dansPuits: () => dansPuits(etat.pos.x, etat.pos.z),
+    dispose() {
+      libere = true;
+      eau.uniforms.uNavireOn.value = 0;
+      tex.dispose();
+      if (matiere) for (const x of matiere.userData.textures) x.dispose();
+      for (const x of navire?.textures ?? []) x.dispose();
+    },
+  };
 }

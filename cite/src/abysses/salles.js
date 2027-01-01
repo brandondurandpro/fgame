@@ -303,15 +303,15 @@ export function amenager({ scene, eau, plan, M }) {
   {
     const { x0, x1, z0, z1 } = PUITS, m = 0.3;
     // garde-corps (les collisions sont dans plan.js)
-    for (const [a, b] of [[[x0 - m, z0 - m], [x1 + m, z0 - m]], [[x1 + m, z0 - m], [x1 + m, z1 + m]], [[x1 + m, z1 + m], [x0 - m, z1 + m]], [[x0 - m, z1 + m], [x0 - m, z0 - m]]]) {
+    for (const [a, b] of [[[x0 - m, z0 - m], [x1 + m, z0 - m]], [[x1 + m, z0 - m], [x1 + m, z1 + m]], [[x1 + m, z1 + m], [1.25, z1 + m]], [[-1.25, z1 + m], [x0 - m, z1 + m]], [[x0 - m, z1 + m], [x0 - m, z0 - m]]]) {
       const l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.round(l / 1.6);
-      for (let i = 0; i < n; i++) { const t = i / n; L.add(M.acier, cyl(0.035, 0.035, 1.05, a[0] + (b[0] - a[0]) * t, 0.52, a[1] + (b[1] - a[1]) * t, 8)); }
+      for (let i = 0; i <= n; i++) { const t = i / n; L.add(M.acier, cyl(0.035, 0.035, 1.05, a[0] + (b[0] - a[0]) * t, 0.52, a[1] + (b[1] - a[1]) * t, 8)); }
       for (const y of [1.05, 0.6]) L.add(y > 1 ? M.jaune : M.acier, tige([a[0], y, a[1]], [b[0], y, b[1]], y > 1 ? 0.05 : 0.025, 8));
     }
     // borne d'embarquement
-    L.add(M.bronze, cyl(0.08, 0.12, 1.35, 1.4, 0.68, z1 + 0.35, 10)); L.add(M.cadre, boite(0.5, 0.3, 0.12, 1.4, 1.45, z1 + 0.35)); L.add(M.vertFeu, boule(0.08, 1.4, 1.68, z1 + 0.35, 10));
-    ecran(1.4, 1.45, z1 + 0.42, 0, 0.46, 0.27, (g, w, h) => { g.fillStyle = '#04261c'; g.fillRect(0, 0, w, h); g.fillStyle = '#7dffc8'; g.textAlign = 'center'; g.font = `${h * 0.34}px system-ui, sans-serif`; g.fillText('LE CAURI', w / 2, h * 0.42); g.font = `${h * 0.22}px system-ui, sans-serif`; g.fillText('E : embarquer', w / 2, h * 0.78); });
-    for (const s of [-1, 1]) L.add(M.vertFeu, boite(0.06, 0.02, 2.4, s * 1.1, 0.045, z1 + 1.9));
+    L.add(M.bronze, cyl(0.08, 0.12, 1.35, 2.4, 0.68, z1 + 0.35, 10)); L.add(M.cadre, boite(0.5, 0.3, 0.12, 2.4, 1.45, z1 + 0.35)); L.add(M.vertFeu, boule(0.08, 2.4, 1.68, z1 + 0.35, 10));
+    ecran(2.4, 1.45, z1 + 0.42, 0, 0.5, 0.29, (g, w, h) => { g.fillStyle = '#04261c'; g.fillRect(0, 0, w, h); g.fillStyle = '#7dffc8'; g.textAlign = 'center'; g.font = `${h * 0.34}px system-ui, sans-serif`; g.fillText('LE CAURI', w / 2, h * 0.42); g.font = `${h * 0.17}px system-ui, sans-serif`; g.fillText('montez par la rampe', w / 2, h * 0.78, w - 20); });
+    for (const s of [-1, 1]) L.add(M.vertFeu, boite(0.06, 0.02, 2.4, s * 1.35, 0.045, z1 + 1.9));
     // pont roulant
     for (const s of [-1, 1]) {
       L.add(M.jaune, boite(0.5, 0.45, 22.6, s * 9, 8.2, -44), 2);
