@@ -54,7 +54,13 @@ Une ferme abandonnée un soir d'automne. On incarne un personnage qui explore la
 
 **Rues, commerces et résidence.** Épaves, lampadaires, feux, panneaux, passages piétons et abribus dans les rues ; banque, Burger Express et pizzeria Da Marco ; maisons visitables ; Résidence des Tilleuls et ses douze appartements (`?ville&etage=entree`, puis `premier` à `quatrieme`, `terrasse`).
 
-**Barricades et murs** (en ville). **B** ouvre le mode construction, **1** barricade de porte, **2** mur, **R** pivote, **E** ou clic pose ou démonte, **B** quitte. Ils coûtent des planches (24 au départ, d’autres à ramasser). Les morts contournent les murs, passent par les portes et cassent ce qui leur barre la route.
+**Histoire.** Marc se réveille dans sa maison en pleine épidémie : sa femme Claire et leurs enfants sont partis. Sept indices (cinq nécessaires, dans n’importe quel ordre) mènent à eux ; **J** ouvre le journal. Une fois les cinq réunis, sortir de la ville en pick-up par l’est. La partie est sauvegardée dans le navigateur ; « Nouvelle partie » dans le menu (ou `?neuf`) l’efface.
+
+**Outils et fabrication.** La hache est plantée dans un billot près du tas de bois (**E** pour la prendre, **2** pour la sortir, clic pour frapper les arbres). **C** ouvre la fabrication : planches, pelle, bandage, repas, cartouches. La pelle (**3**) creuse hors de la ville et loin de la maison.
+
+**Maisons.** En mode construction (**B**) : **3** plancher, **4** mur, **5** fenêtre, **6** porte, **7** escalier, **8** étage, **9** toit. Les pièces coûtent des planches ; ce qui n’est plus porté s’écroule. En ville, les morts les cassent.
+
+**Barricades et murs.** **B** ouvre le mode construction, **1** barricade de porte, **2** mur, **R** pivote, **E** ou clic pose ou démonte, **B** quitte. Ils coûtent des planches (24 au départ, d’autres à ramasser). Les morts contournent les murs, passent par les portes et cassent ce qui leur barre la route.
 
 | Touche | Action |
 |---|---|
