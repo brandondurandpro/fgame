@@ -52,6 +52,10 @@ Une ferme abandonnée un soir d'automne. On incarne un personnage qui explore la
 
 **Butin et inventaire.** Des objets traînent dans la maison, le bunker et la ville ; un éclat les signale. **E** les ramasse, **I** ou **Tab** ouvre le sac (dix cases, **Échap** pour fermer). Les touches **1** à **0** ou la souris utilisent une case : bandages, conserves et eau soignent, les cartouches remplissent la réserve, le reste se garde. « Jeter » repose une pile à vos pieds.
 
+**Rues, commerces et résidence.** Épaves, lampadaires, feux, panneaux, passages piétons et abribus dans les rues ; banque, Burger Express et pizzeria Da Marco ; maisons visitables ; Résidence des Tilleuls et ses douze appartements (`?ville&etage=entree`, puis `premier` à `quatrieme`, `terrasse`).
+
+**Barricades et murs** (en ville). **B** ouvre le mode construction, **1** barricade de porte, **2** mur, **R** pivote, **E** ou clic pose ou démonte, **B** quitte. Ils coûtent des planches (24 au départ, d’autres à ramasser). Les morts contournent les murs, passent par les portes et cassent ce qui leur barre la route.
+
 | Touche | Action |
 |---|---|
 | Souris, ZQSD / WASD / flèches | Regarder, marcher ou conduire |
