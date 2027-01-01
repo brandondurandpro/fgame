@@ -119,6 +119,8 @@ export function creerMonde() {
     const d = distances(n.ap);
     const bord = j === NIVEAUX.length - 1 ? 0.2 : EP + 0.25;
     if (NORMALE.some(([nx, nz], k) => nx * q.x + nz * q.z > d[k] - bord)) return true;
+    // sous une marche ou un plancher (escalier de la galerie) : la caméra n'y entre pas
+    if (disques[j].some(s => q.y < s.y + 0.15 && Math.hypot(q.x - s.x, q.z - s.z) < s.r)) return true;
     return obstacles[j].some(o => {
       if (q.y > o.y1 || o.bas) return false;
       if (o.r !== undefined) return Math.hypot(q.x - o.x, q.z - o.z) < o.r + 0.15;

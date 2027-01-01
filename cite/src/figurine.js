@@ -315,17 +315,21 @@ function hair(headGeo, prims) {
     beard.push({ pts, n });
   }
   const brows = [], lashes = [], at = (x, y, z) => V(x, y, z).add(HEAD);
-  /** Point de la peau devant (x, y) : on avance depuis l'extérieur. */
-  const surf = (x, y) => { const q = at(x, y, 0.13); for (let i = 0; i < 60; i++) { const d = f(q.x, q.y, q.z); if (d < 0.0004) break; q.z -= d * 0.8; } return q; };
+  /** Point de la peau devant (x, y) : on avance depuis l'extérieur, à pas bornés (loin de toute forme le champ vaut 1 :
+      sans borne le rayon sautait par-dessus la tête et filait à 48 m, des sourcils en pointillé au sol derrière le
+      personnage). null si le rayon passe vraiment à côté. */
+  const surf = (x, y) => { const q = at(x, y, 0.13); for (let i = 0; i < 60; i++) { const d = f(q.x, q.y, q.z); if (d < 0.0004) break; q.z -= Math.min(d, 0.01) * 0.8; } return q.z > HEAD.z ? q : null; };
   for (const s of [-1, 1]) {
     for (let i = 0; i < 700; i++) {                                           // moustache
       const t = r(), x = s * (0.001 + t * 0.029), y = -0.0475 - t * t * 0.012 - r() * 0.006;
-      const a = surf(x, y), n = normal(a), drop = 0.004 + r() * 0.004 + t * 0.004;
+      const a = surf(x, y); if (!a) continue;
+      const n = normal(a), drop = 0.004 + r() * 0.004 + t * 0.004;
       beard.push({ pts: [a.clone().addScaledVector(n, 0.001), a.clone().add(V(s * 0.004, -drop * 0.5, 0.0045)), a.clone().add(V(s * (0.007 + t * 0.004), -drop * 1.3, 0.003 - t * 0.006))], n });
     }
     for (let i = 0; i < 520; i++) {
       const t = r(), x = s * (0.011 + t * 0.042), y = 0.027 + Math.sin(t * 2.6) * 0.006 + (r() - 0.5) * 0.0095 * (1 - t * 0.5);
-      const a = surf(x, y), b = surf(x + s * 0.0075, y + 0.0035 - t * 0.0055), n = normal(a);
+      const a = surf(x, y), b = surf(x + s * 0.0075, y + 0.0035 - t * 0.0055); if (!a || !b) continue;
+      const n = normal(a);
       brows.push({ pts: [a.addScaledVector(n, 0.0006), b.addScaledVector(n, 0.0018)], n });
     }
     for (let i = 0; i < 90; i++) {

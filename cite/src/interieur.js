@@ -84,6 +84,14 @@ function halo(tex) {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 
+/** Coupe ce qui tombe à l'intérieur du noyau. */
+function horsNoyau(s) {
+  s.vertexShader = 'varying vec2 vNoyau;\n' + s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+  vNoyau = (modelMatrix * vec4(transformed, 1.0)).xz - vec2(${CX.toFixed(2)}, ${CZ.toFixed(2)});`);
+  s.fragmentShader = 'varying vec2 vNoyau;\n' + s.fragmentShader.replace('void main() {', `void main() {
+  if (length(vNoyau) < ${NOYAU.rMur.toFixed(2)}) discard;`);
+}
+
 export function creerInterieur(renderer, vitraux, q) {
   const scene = new THREE.Scene(), monde = creerMonde(), M = creerBronzes(Math.min(8, renderer.capabilities.getMaxAnisotropy()));
   const FOND = new THREE.Color(0x0b0704);
@@ -152,7 +160,9 @@ export function creerInterieur(renderer, vitraux, q) {
       const feuille = (pts, uvs, opacite) => {
         const g = new THREE.BufferGeometry(), idx = [0, 1, 2, 0, 2, 3];
         g.setAttribute('position', new THREE.Float32BufferAttribute(idx.flatMap(k => pts[k].toArray()), 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(idx.flatMap(k => uvs[k]), 2));
-        salles[j].add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: t, transparent: true, opacity: opacite, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false })));
+        const mat = new THREE.MeshBasicMaterial({ map: t, transparent: true, opacity: opacite, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+        mat.onBeforeCompile = horsNoyau;   // la lumière ne traverse pas la cage d'escalier
+        salles[j].add(new THREE.Mesh(g, mat));
       };
       const sol = [coin(v.u - a, y + 0.06, d0), coin(v.u + a, y + 0.06, d0), coin(v.u + b, y + 0.06, d0 + L), coin(v.u - b, y + 0.06, d0 + L)];
       feuille(sol, [[0, 0], [1, 0], [1, 1], [0, 1]], 0.85);
@@ -191,7 +201,11 @@ export function creerInterieur(renderer, vitraux, q) {
       }
       lot.add(M.laiton, boite(2 * NOYAU.porte + 0.24, 0.22, 0.55, CX, y + 3.38, CZ + NOYAU.rMur - 0.24));
       lot.add(M.ambre, boite(2 * NOYAU.porte - 0.3, 0.06, 0.1, CX, y + 3.24, CZ + NOYAU.rMur - 0.24));
-      lot.add(M.dalles, boite(2 * NOYAU.porte, 0.4, 0.5, CX, y - 0.22, CZ + NOYAU.rMur - 0.22), 4);
+      // les deux seuils, au ras du sol : entre palier et salle (2 cm plus bas, la contremarche du palier faisait un trait
+      // sombre), et entre cabine et palier (il n'y avait rien : on voyait dans la gaine)
+      const av = Math.asin(NOYAU.porte / NOYAU.rEsc) + 0.02, ac = Math.asin(NOYAU.porteCab / 2.23);
+      lot.add(M.dalles, secteur(NOYAU.rEsc - 0.02, NOYAU.rMur - 0.01, -av, av, y - 0.45, y).translate(CX, 0, CZ), 4);
+      lot.add(M.dalles, secteur(2.23, NOYAU.rMin + 0.01, -ac, ac, y - 0.2, y).translate(CX, 0, CZ), 4);
       lot.add(M.laiton, boite(2 * NOYAU.porteCab + 0.2, 0.2, 0.3, CX, y + 3.38, CZ + 2.45));
       const panneau = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 0.5), new THREE.MeshBasicMaterial({ map: enseigne(NIVEAUX[j].nom, j ? `niveau ${j} · ${y - BASE} m` : 'niveau 0 · départ'), toneMapped: false, color: 0xbbbbbb }));
       panneau.position.set(CX, y + 3.85, CZ + 2.5); g.add(panneau);
@@ -251,7 +265,7 @@ export function creerInterieur(renderer, vitraux, q) {
   function actualiser(pos, oeil) {
     const y = oeil.y, j = NIVEAUX.reduce((b, n, i) => n.y - 1 <= y ? i : b, 0), n = NIVEAUX[j];
     salles.forEach((g, i) => { const m = NIVEAUX[i]; g.visible = y > m.y - 2.5 && y < m.y + m.salle + 2.5; });
-    segments.forEach(g => { const s = g.userData.y; g.visible = (y > s - 22 && y < s + 30) || (s >= n.y && s < n.y + n.salle); });   // dans une salle haute, tout le noyau reste visible
+    segments.forEach(g => { const s = g.userData.y; g.visible = (y > s - 36 && y < s + 36) || (s >= n.y && s < n.y + n.salle); });   // 36 m : en deçà on voyait le vide en regardant dans la cage ; dans une salle haute, tout le noyau reste visible
     animations.forEach((f, i) => { if (salles[i].visible) f(performance.now() / 1000, pos); });
     const cab = monde.cab;
     cabine.position.y = cab.y; cabine.visible = Math.abs(cab.y - y) < 30;
