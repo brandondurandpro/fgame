@@ -54,4 +54,7 @@ export const VUES = {
   trattoria: { cam: [281.3, 2.7, -52.8], cible: [272.0, 0.8, -59.0], fov: 76 },
   four: { cam: [278.0, 2.4, -59.7], cible: [270.0, 1.1, -62.5], fov: 76 },
   arrierecour: { cam: [327.0, 6.0, -73.6], cible: [290.0, 0.5, -70.0], fov: 70 },
+  // les maisons où l'on entre (bourg.js)
+  boulangerie: { cam: [364.0, 2.2, -62.0], cible: [364.0, 2.6, -70.0], fov: 75 }, rueNord: { cam: [388.0, 3.5, -43.0], cible: [410.0, 2.5, -58.0], fov: 75 }, enfilade: { cam: [395.0, 2.7, -53.4], cible: [394.5, 0.8, -60.0], fov: 85 },
+  studio: { cam: [403.0, 2.8, -54.2], cible: [410.0, 0.6, -60.0], fov: 85 }, planque: { cam: [242.0, 2.7, -25.8], cible: [236.0, 0.6, -19.0], fov: 85 }, menuiserie: { cam: [269.4, 2.8, -25.8], cible: [265.0, 0.6, -20.0], fov: 85 }, famille: { cam: [311.8, 2.6, 22.3], cible: [305.0, 0.6, 17.0], fov: 85 },
 };

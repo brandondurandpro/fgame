@@ -125,6 +125,7 @@ export async function creerVille(M, T, A, sol, qualite, camion) {
   ];
   // les immeubles « retirés » laissent la place au bourg (bourg.js) ; on les bâtit quand même pour ne pas changer le hasard des autres
   for (const o of L) { const q = immeuble(o, r); if (!o.retire) monter(q, 'immeuble', o); }
+  for (const b of IMMEUBLES.slice(4)) { const o = visitable(b); monter(immeuble(o, hasard(4242)), 'immeuble', o); }
 
   // ---- tour éventrée : étages bas, ossature à nu, étages hauts
   { const x0 = 40, x1 = 63, z0 = 11, z1 = 35, rdc = 4.8, fh = 3.55, s = { c: BEIGE, couche: PLATRE, graine: 0.37, casse: 0.45, rdc, g: [2.55, fh, 1.2, 1.95], d: [3.6, 0, 0, 0.22] }, y1 = rdc + 7 * fh, y2 = y1 + 3 * fh, y3 = y2 + 7 * fh, pl = { ...s, g: null, rdc: 0, d: [0, 0, 0, 0.2] }, m = new Murs();
@@ -218,6 +219,6 @@ export async function creerVille(M, T, A, sol, qualite, camion) {
   for (let i = 0; i < 26000 && herbes.length < 2600; i++) { const u = r.entre(-60, 90), v = r.entre(-12, 110), d = bordIlot(u, v), dans = debout.some(o => u > o.x && u < o.x + o.w && v > o.z && v < o.z + o.d) || emprises.some(([x0, x1, z0, z1]) => u > x0 && u < x1 && v > z0 && v < z1) || (u > 40 && u < 63 && v > 11 && v < 35) || (u > 11 && u < 34 && v > 14 && v < 38); if (dans) continue; let k = 0; if (Math.abs(d) < 0.35) k = 0.75; else if (d < 0) { const m = Math.min(...debout.map(o => Math.hypot(Math.max(o.x - u, 0, u - o.x - o.w), Math.max(o.z - v, 0, v - o.z - o.d)))); k = m < 0.5 ? 0.6 : u > 34 && v > 14 ? 0.35 : 0.05; if (Math.abs(u - 11) < 1 || Math.abs(v - 14) < 1) k = 0.8; } else k = 0.012; if (r() > k * doux(0.42, 0.62, fbm(u * 0.22, v * 0.22, 88, 3))) continue; herbes.push({ x: u + VILLE.x, y: H(u, v) - 0.02, z: v + VILLE.z, s: r.entre(0.5, 1.1), h: r.entre(0.5, 1.2), ry: r() * 6.28, haut: r() < 0.3 }); }
 
   for (const [l, m, nom] of [[t, M.tole, 'toles'], [et, M.tole, 'acier'], [b, M.bois, 'bois'], [n, M.tissu, 'toiles']]) if (l.nb) g.add(l.maillage(m, nom));
-  return { groupe: g, blocs, herbes, facade: F, butin: [...bourg.butin, ...commerces.butin, ...rues.butin], entrees: [...(bourg.entrees || []), ...commerces.entrees] };
+  return { groupe: g, blocs, herbes: herbes.filter(h => !IMMEUBLES.slice(4).some(b => h.x > b.x - 0.2 && h.x < b.x + b.L + 0.2 && h.z > b.z - 0.2 && h.z < b.z + b.P + 0.2)), facade: F, butin: [...bourg.butin, ...commerces.butin, ...rues.butin], entrees: [...(bourg.entrees || []), ...commerces.entrees] };
 }
 void lerp;
