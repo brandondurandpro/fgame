@@ -251,7 +251,7 @@ export function creerInterieur(renderer, vitraux, q) {
   function actualiser(pos, oeil) {
     const y = oeil.y, j = NIVEAUX.reduce((b, n, i) => n.y - 1 <= y ? i : b, 0), n = NIVEAUX[j];
     salles.forEach((g, i) => { const m = NIVEAUX[i]; g.visible = y > m.y - 2.5 && y < m.y + m.salle + 2.5; });
-    segments.forEach(g => { g.visible = y > g.userData.y - 22 && y < g.userData.y + 30; });
+    segments.forEach(g => { const s = g.userData.y; g.visible = (y > s - 22 && y < s + 30) || (s >= n.y && s < n.y + n.salle); });   // dans une salle haute, tout le noyau reste visible
     animations.forEach((f, i) => { if (salles[i].visible) f(performance.now() / 1000, pos); });
     const cab = monde.cab;
     cabine.position.y = cab.y; cabine.visible = Math.abs(cab.y - y) < 30;
