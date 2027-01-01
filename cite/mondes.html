@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Néréide · banc d'essai de l'anneau</title>
+<link rel="icon" href="data:,">
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#05070a;color:#f4f1e8;font:14px/1.45 system-ui,sans-serif}
+  canvas{display:block} [hidden]{display:none!important}
+  #loading{position:fixed;inset:0;display:grid;place-content:center;text-align:center;gap:10px}
+  .panel{position:fixed;background:rgba(10,20,28,.6);border-radius:6px;padding:8px 12px}
+  #title{left:14px;top:14px} #help{left:14px;bottom:14px;font-size:12px;max-width:calc(100vw - 52px)}
+  #invite{left:50%;bottom:56px;transform:translateX(-50%);text-align:center;width:max-content;max-width:min(760px,calc(100vw - 52px))}
+</style>
+<script type="importmap">{"imports":{"three":"../vendor/three/build/three.module.js","three/addons/":"../vendor/three/jsm/"}}</script>
+</head>
+<body>
+<div id="loading"><h1>L'anneau de Néréide</h1><div id="label">Génération…</div></div>
+<div id="hud" hidden>
+  <div id="title" class="panel"><b>L'anneau de Néréide</b><div id="status"></div></div>
+  <div id="help" class="panel">Clic : regarder (Échap pour sortir) · <b>ZQSD / WASD / flèches</b> marcher · <b>Maj</b> courir · <b>Espace</b> sauter · <b>V</b> vue · <b>E</b> puis <b>1 à 3</b> au pupitre · <b>H</b> masquer</div>
+  <div id="invite" class="panel" hidden></div>
+</div>
+<script type="module" src="./src/mondes/banc.js"></script>
+</body>
+</html>
