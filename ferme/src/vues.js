@@ -42,4 +42,16 @@ export const VUES = {
   nef: { cam: [334.0, 2.3, -54.6], cible: [334.0, 1.2, -66.0], fov: 75 },
   garage: { cam: [342.0, 2.6, -25.0], cible: [356.0, 0.8, -8.0], fov: 80 },
   vasseur: { cam: [312.5, 2.1, 9.0], cible: [305.0, 0.6, 1.0], fov: 80 },
+  // les commerces de la rive nord
+  banque: { cam: [316.5, 3.0, -40.5], cible: [316.5, 3.0, -55.0], fov: 74 },
+  guichets: { cam: [324.5, 2.6, -52.8], cible: [311.0, 1.0, -58.5], fov: 74 },
+  coffre: { cam: [315.2, 2.4, -61.2], cible: [309.0, 0.9, -64.4], fov: 78 },
+  direction: { cam: [325.2, 2.5, -61.2], cible: [319.5, 0.9, -64.6], fov: 76 },
+  fastfood: { cam: [293.0, 3.0, -40.5], cible: [294.0, 2.8, -55.0], fov: 74 },
+  burger: { cam: [302.4, 2.6, -52.8], cible: [290.0, 0.9, -58.0], fov: 76 },
+  friteuses: { cam: [302.3, 2.5, -59.4], cible: [290.0, 0.9, -63.6], fov: 76 },
+  pizzeria: { cam: [275.0, 3.0, -40.5], cible: [275.0, 2.8, -55.0], fov: 74 },
+  trattoria: { cam: [281.3, 2.7, -52.8], cible: [272.0, 0.8, -59.0], fov: 76 },
+  four: { cam: [278.0, 2.4, -59.7], cible: [270.0, 1.1, -62.5], fov: 76 },
+  arrierecour: { cam: [327.0, 6.0, -73.6], cible: [290.0, 0.5, -70.0], fov: 70 },
 };
