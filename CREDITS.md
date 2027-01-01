@@ -12,6 +12,8 @@ Page de chaque ressource : `https://polyhaven.com/a/<nom>`.
 
 **Ajoutés pour La cour** : textures brown_mud_dry, brown_mud_rocks_01, concrete_layers_02, decrepit_wallpaper, dirty_concrete, forest_floor, rough_wood, rust_coarse_01, rusty_metal_04, withered_grass, wood_peeling_paint_weathered ; modèles ArmChair_01, barrel_03, barrel_stove, bench_vice_01, can_rusted, electric_stove, industrial_pastic_container, industrial_storage_cart, industrial_wall_lamp, Lantern_01, metal_office_desk, metal_stool_02, nettle_plant, oil_tin, old_bed_frame, painted_wooden_cabinet, painted_wooden_cabinet_02, painted_wooden_chair_01, painted_wooden_table, pot_enamel_01, power_box_01, Rockingchair_01, russian_food_cans_01, rusted_spade_01, rusted_wheel_rim_01, shrub_03, small_lpg_tank, Television_01, utility_box_02, vintage_day_bed, vintage_oil_lamp, vintage_radio_transceiver, wall_clock, wooden_bookshelf_worn, wooden_crate_02, wooden_military_crate, WoodenTable_01 ; HDRI drackenstein_quarry_puresky
 
+**Ajoutés pour la ville de La cour** : textures brick_wall_10, concrete_pavement, cracked_concrete, damaged_plaster, dirty_carpet, dry_ground_01, floor_tiles_06, herringbone_parquet, interior_tiles, long_white_tiles, red_sand, square_tiles_03, velour_velvet, worn_plaster_wall ; modèles bar_chair_round_01, boombox, CashRegister_01, Chandelier_01, Chandelier_03, CoffeeCart_01, dead_quiver_trunk, dining_chair_02, filmstrip_projector_8mm, marble_bust_01, modern_arm_chair_01, namaqualand_boulder_02, namaqualand_boulder_03, namaqualand_boulder_05, pachira_aquatica_01, planter_box_02, quiver_tree_01, quiver_tree_02, round_wooden_table_01, rubber_duck_toy, service_pistol, Sofa_01, sofa_02, steel_frame_shelves_03, television_02, vintage_suitcase, WetFloorSign_01, wheelchair_01, wild_rooibos_bush, wine_bottles_01, wooden_display_shelves_01, ammo_box, cardboard_box_01, cement_bag, dead_tree_trunk, drill_press_01, dry_branches_medium_01, metal_stool_01, metal_toolbox, old_military_crate, outdoor_table_chair_set_01, planter_box_01, plastic_jerrycan, plastic_monobloc_chair_01, portable_searchlight, portable_welding_cart, potted_plant_01, potted_plant_02, rubber_boots, sand_rocks_small_01, tree_stump_01, water_manhole_cover, watering_can_metal_01, weed_plant_02, wooden_barrels_01, wooden_bucket_01, wooden_ladder
+
 **Feuillage** : textures de pine_tree_01 et tree_small_02 (aiguilles, écorce, feuilles)
 
 ## Autres
@@ -21,6 +23,6 @@ Page de chaque ressource : `https://polyhaven.com/a/<nom>`.
 
 ## Créé pour ce projet
 
-La cour : maison, bunker, pick-up, personnage, arbres et sons. Autres jeux : géométrie des bâtiments, hélicoptère, bateaux, véhicules, phare, château d'eau, arbres ; textures générées (bardage, béton, carrelage, enseignes, drapeau) ; shaders d'océan, de ciel et de pluie.
+La cour : maison, bunker, pick-up, personnage, arbres, ville, immeuble et ses décors, enseignes et affiches de films fictifs, animaux, morts-vivants et sons. Autres jeux : géométrie des bâtiments, hélicoptère, bateaux, véhicules, phare, château d'eau, arbres ; textures générées (bardage, béton, carrelage, enseignes, drapeau) ; shaders d'océan, de ciel et de pluie.
 
 Projet de fiction, sans lien avec l'US Coast Guard ni avec le film qui l'a inspiré.

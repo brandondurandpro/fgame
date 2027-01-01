@@ -27,12 +27,21 @@ FOLIAGE = {'pine_tree_01': ['twig_diff', 'twig_alpha', 'bark_diff', 'bark_nor_gl
 
 # scène ferme/ : textures 2K dans hd/, modèles en 1K
 FERME_TEX = ('brown_mud_dry brown_mud_rocks_01 forest_floor withered_grass rusty_metal_04 rust_coarse_01 '
-             'wood_peeling_paint_weathered rough_wood decrepit_wallpaper concrete_layers_02 dirty_concrete').split()
+             'wood_peeling_paint_weathered rough_wood decrepit_wallpaper concrete_layers_02 dirty_concrete '
+             'worn_plaster_wall damaged_plaster brick_wall_10 concrete_pavement cracked_concrete').split()
+# immeuble visitable de la ville : couleur et relief seulement
+IMMEUBLE_TEX = ('floor_tiles_06 long_white_tiles square_tiles_03 dirty_carpet velour_velvet dry_ground_01 red_sand '
+                'herringbone_parquet interior_tiles').split()
 FERME_MODELS = ('barrel_03 rusted_wheel_rim_01 Rockingchair_01 industrial_wall_lamp small_lpg_tank '
                 'nettle_plant shrub_03 barrel_stove wooden_crate_02 rusted_spade_01 vintage_day_bed old_bed_frame Television_01 painted_wooden_table '
                 'painted_wooden_chair_01 painted_wooden_cabinet painted_wooden_cabinet_02 wooden_bookshelf_worn electric_stove WoodenTable_01 ArmChair_01 '
                 'vintage_radio_transceiver metal_office_desk power_box_01 utility_box_02 russian_food_cans_01 can_rusted wooden_military_crate '
-                'vintage_oil_lamp Lantern_01 wall_clock pot_enamel_01 metal_stool_02 bench_vice_01 industrial_pastic_container industrial_storage_cart oil_tin').split()
+                'vintage_oil_lamp Lantern_01 wall_clock pot_enamel_01 metal_stool_02 bench_vice_01 industrial_pastic_container industrial_storage_cart oil_tin '
+                'service_pistol bar_chair_round_01 Chandelier_01 Chandelier_03 wine_bottles_01 CashRegister_01 wooden_display_shelves_01 '
+                'steel_frame_shelves_03 CoffeeCart_01 Sofa_01 sofa_02 planter_box_02 pachira_aquatica_01 television_02 boombox vintage_suitcase '
+                'marble_bust_01 WetFloorSign_01 rubber_duck_toy quiver_tree_01 quiver_tree_02 namaqualand_boulder_02 namaqualand_boulder_03 '
+                'namaqualand_boulder_05 wild_rooibos_bush dead_quiver_trunk filmstrip_projector_8mm round_wooden_table_01 dining_chair_02 '
+                'wheelchair_01 modern_arm_chair_01 weed_plant_02').split()
 FERME_HDRI = 'drackenstein_quarry_puresky'
 
 def get(url):
@@ -48,7 +57,7 @@ def save(url, path):
     os.replace(path + '.part', path)
 
 # fiches de toutes les ressources, demandées en parallèle
-NAMES = list(dict.fromkeys(TEXTURES + MODELS + list(HDRIS.values()) + list(FOLIAGE) + FERME_TEX + FERME_MODELS + [FERME_HDRI]))
+NAMES = list(dict.fromkeys(TEXTURES + MODELS + list(HDRIS.values()) + list(FOLIAGE) + FERME_TEX + IMMEUBLE_TEX + FERME_MODELS + [FERME_HDRI]))
 with ThreadPoolExecutor(8) as ex:
     INFO = dict(zip(NAMES, ex.map(lambda a: json.loads(get('https://api.polyhaven.com/files/' + a)), NAMES)))
 def files(a):
@@ -93,6 +102,10 @@ for t in FERME_TEX:
     d = files(t)
     for key, short in (('Diffuse', 'diff'), ('nor_gl', 'nor'), ('arm', 'arm')):
         jobs.append((d[key]['2k']['jpg']['url'], f'{ROOT}/hd/textures/{t}/{short}.jpg'))
+for t in IMMEUBLE_TEX:
+    d = files(t)
+    for key, short in (('Diffuse', 'diff'), ('nor_gl', 'nor')):
+        jobs.append((d[key]['1k']['jpg']['url'], f'{ROOT}/textures/{t}/{short}.jpg'))
 for m in FERME_MODELS:
     g = files(m)['gltf']['1k']['gltf']
     jobs.append((g['url'], f'{ROOT}/models/{m}/{m}.gltf'))

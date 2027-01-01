@@ -2,7 +2,7 @@
 
 | Jeu | Dossier | En bref | Ressources à télécharger |
 |---|---|---|---|
-| **La cour** | `ferme/` | Maison délabrée, pick-up à conduire et bunker à trois niveaux, en automne | communes avec Tidewater |
+| **La cour** | `ferme/` | Maison délabrée, pick-up à conduire, bunker à trois niveaux, et une ville en ruine avec un immeuble à visiter et des morts-vivants lents | communes avec Tidewater |
 | **La Crique des Mouettes** | `crique/` | Balade sur une île de pêcheurs, hélicoptère et hydravion | aucune |
 | **Tidewater Rescue** | `tidewater/` | Base de sauvetage en mer à explorer | environ 600 Mo |
 | **Perdition** | `zombie/` | Survie contre les morts au Texas, 1887 : une ville et sa mine, puis une évasion de prison | aucune |
@@ -24,6 +24,7 @@ python3 serve.py                # laisser ce terminal ouvert ; Ctrl+C pour arrê
 |---|---|
 | Accueil, choix du jeu et de la qualité | http://localhost:8000/ |
 | La cour | http://localhost:8000/ferme/ |
+| La cour, directement en ville | http://localhost:8000/ferme/?ville |
 | La Crique des Mouettes | http://localhost:8000/crique/ |
 | Tidewater Rescue | http://localhost:8000/tidewater/ |
 | Perdition | http://localhost:8000/zombie/ |
@@ -43,10 +44,15 @@ python3 serve.py                # laisser ce terminal ouvert ; Ctrl+C pour arrê
 
 Une ferme abandonnée un soir d'automne. On incarne un personnage qui explore la maison, conduit le pick-up sur une piste en forêt et descend dans un bunker à trois niveaux pour y rétablir le courant. Bâtiments, pick-up, personnage, arbres et sons sont générés par du code ; les textures, le ciel et une partie du mobilier viennent de Poly Haven.
 
+**La ville** (`?ville`) n'est pas encore reliée à la ferme par une route : on la choisit dans le menu ou par l'adresse, et elle ne se charge (environ 215 Mo de plus) que dans ce cas. **Contenu violent.** À côté du départ, l'immeuble « Le Sirocco » se visite de la rue au toit, par l'escalier ou l'escalator : centre commercial, casino, cinéma, savane, piscine, toit-terrasse. `?ville&etage=casino` démarre à un étage (`commerces`, `casino`, `cinema`, `savane`, `piscine`, `toit`). Les morts-vivants sont lents mais attirés par le bruit, donc par les coups de feu ; une balle dans la tête suffit.
+
 | Touche | Action |
 |---|---|
 | Souris, ZQSD / WASD / flèches | Regarder, marcher ou conduire |
-| E | Ouvrir, monter, descendre, actionner |
+| E | Ouvrir, monter, descendre, actionner, ramasser |
+| Clic, clic droit | Tirer, viser |
+| R, 1 | Recharger ; sortir ou ranger le pistolet |
+| X | Repousser un mort |
 | F | Lampe torche ; phares au volant |
 | V | Vue extérieure ou subjective ; vue cabine au volant |
 | Maj, Espace | Courir, sauter ; frein à main au volant |
@@ -60,8 +66,10 @@ Une ferme abandonnée un soir d'automne. On incarne un personnage qui explore la
 | `camion.js`, `maison.js`, `interieur.js`, `bunker.js`, `decor.js` | Pick-up, maison, mobilier, bunker, cour |
 | `terrain.js`, `relief.js`, `nature.js`, `feuillage.js` | Sol, collines, arbres, herbes |
 | `matieres.js`, `rendu.js`, `lumiere.js` | Matières usées, rendu final, lumière précalculée |
+| `ville.js`, `morts.js`, `arme.js` | Rues et façades, morts-vivants, pistolet |
+| `plan.js`, `immeuble.js`, `etages.js`, `enseignes.js`, `animaux.js` | Le Sirocco : cotes, gros œuvre, décors des étages, enseignes et affiches, éléphant et zèbres |
 
-- **Lumière précalculée** : après avoir déplacé une lampe, un mur ou un meuble, relancer `bash tools/cuire_lumiere.sh 900` (environ 2 min 30, serveur allumé). Les résultats sont dans `ferme/lumiere/`.
+- **Lumière précalculée** : après avoir déplacé une lampe, un mur ou un meuble, relancer `bash tools/cuire_lumiere.sh 900` (environ 2 min 30, serveur allumé). Les résultats sont dans `ferme/lumiere/`. Pour Le Sirocco : `bash tools/cuire_sirocco.sh 288` (environ 3 min).
 - **Mesures** : GTX 1060 6 Go, Chrome sous Windows, 1280×800, qualité haute : 45 à 55 images/s dehors, 60 et plus à l'intérieur. La résolution interne s'ajuste toute seule.
 - Les sons ont été vérifiés pour les erreurs, pas à l'oreille.
 - Des captures sont dans `ferme/apercu/` ; le jeu ne les utilise pas.

@@ -6,7 +6,7 @@ export const CAMION = { x: 0.6, z: 0.4, ry: 0.50 }, MAISON = { x: -2.2, z: -9.6,
 /** Emprise de l'escalier du bunker, dans le repère de la maison. */
 export const PUITS = { x0: -1.45, x1: 3.30, z0: -6.05, z1: -4.85 };
 const FLAQUES = [[3.9, 3.9, 1.35, 0.85, 0.5], [2.7, 5.2, 0.8, 0.5, -0.4], [-3.4, 3.2, 1.0, 0.55, 0.9], [-4.6, -2.6, 1.5, 0.8, 0.2], [5.6, -2.8, 1.7, 0.9, -0.5], [0.4, 8.6, 1.2, 0.6, 0.2], [7.5, 6.5, 1.6, 1.0, 0.7]];
-const lisser = (P, ferme) => { const o = [], n = P.length, k = i => ferme ? P[(i + n) % n] : P[clamp(i, 0, n - 1)]; for (let i = 0; i < (ferme ? n : n - 1); i++) { const a = k(i - 1), b = k(i), c = k(i + 1), d = k(i + 2), m = Math.max(2, Math.ceil(Math.hypot(c[0] - b[0], c[1] - b[1]) / 4)); for (let j = 0; j < m; j++) { const t = j / m, q = u => 0.5 * (2 * b[u] + (c[u] - a[u]) * t + (2 * a[u] - 5 * b[u] + 4 * c[u] - d[u]) * t * t + (3 * b[u] - a[u] - 3 * c[u] + d[u]) * t * t * t); o.push([q(0), q(1)]); } } o.push(ferme ? o[0] : P[n - 1]); return o; };
+const lisser = (P, ferme = false) => { const o = [], n = P.length, k = i => ferme ? P[(i + n) % n] : P[clamp(i, 0, n - 1)]; for (let i = 0; i < (ferme ? n : n - 1); i++) { const a = k(i - 1), b = k(i), c = k(i + 1), d = k(i + 2), m = Math.max(2, Math.ceil(Math.hypot(c[0] - b[0], c[1] - b[1]) / 4)); for (let j = 0; j < m; j++) { const t = j / m, q = u => 0.5 * (2 * b[u] + (c[u] - a[u]) * t + (2 * a[u] - 5 * b[u] + 4 * c[u] - d[u]) * t * t + (3 * b[u] - a[u] - 3 * c[u] + d[u]) * t * t * t); o.push([q(0), q(1)]); } } o.push(ferme ? o[0] : P[n - 1]); return o; };
 export const BOUCLE = lisser([[-16, 9.5], [-8, 6.8], [-2, 6.4], [4, 7.4], [10, 9.6], [18, 13], [34, 21], [58, 20], [82, 4], [92, -30], [76, -64], [38, -86], [-8, -80], [-46, -64], [-70, -30], [-62, 4], [-40, 15]], true);
 export const ACCES = lisser([[13, 11], [9.6, 9.0], [6.2, 5.8], [3.2, 4.0], [1.9, 2.8], [0.6, 0.4], [-0.6, -1.8], [-2.6, -4.2], [-6.5, -5.0], [-14, -4.0]], false);
 export function vers(P, x, z) { let m = 1e9, sg = 1, L = 0, l = 0; for (let i = 0; i < P.length - 1; i++) { const ax = P[i][0], az = P[i][1], dx = P[i + 1][0] - ax, dz = P[i + 1][1] - az, n = dx * dx + dz * dz, s = Math.sqrt(n), t = clamp(((x - ax) * dx + (z - az) * dz) / n), px = x - ax - dx * t, pz = z - az - dz * t, d = px * px + pz * pz; if (d < m) { m = d; sg = px * dz - pz * dx < 0 ? -1 : 1; L = l + t * s; } l += s; } return [Math.sqrt(m) * sg, L]; }
@@ -37,3 +37,25 @@ export function colline(x, z) { const r = Math.hypot(x, z), a = Math.atan2(z, x)
 /** Anneau de collines : na secteurs, rayons serrés près de la cour. */
 export const RAYONS = Array.from({ length: 64 }, (_, i) => 172 * Math.pow(1500 / 172, i / 63));
 export function anneau(na, i0, i1) { const o = new Float32Array((i1 - i0) * (na + 1)); let k = 0; for (let i = i0; i < i1; i++) for (let j = 0; j <= na; j++) { const a = j / na * Math.PI * 2, r = RAYONS[i], x = Math.cos(a) * r, z = Math.sin(a) * r; let h = colline(x, z); if (Math.max(Math.abs(x), Math.abs(z)) < DEMI + 3) h -= 1.2; o[k++] = h; } return o; }
+
+// ---------------------------------------------------------------- la ville, à l'est : repère local (u vers l'est, v vers le sud), centre en VILLE
+export const VILLE = { x: 330, z: -40, u0: -100, u1: 175, v0: -40, v1: 150 }, TROTTOIR = 0.15;
+/** Îlots bordés d'un trottoir : [u0, v0, u1, v1, rayon des coins]. */
+export const ILOTS = [[-100, -40, 175, -7, 0.5], [5, 7, 92, 118, 4.5], [-100, 7, -10, 118, 4.5]];
+export const enVille = (x, z, m = 0) => { const u = x - VILLE.x, v = z - VILLE.z; return u > VILLE.u0 - m && u < VILLE.u1 + m && v > VILLE.v0 - m && v < VILLE.v1 + m; };
+/** Distance signée au bord d'un îlot, négative dessus. */
+export const bordIlot = (u, v) => { let d = 1e9; for (const [a, b, c, e, r] of ILOTS) { const X = Math.abs(u - (a + c) / 2) - (c - a) / 2 + r, Y = Math.abs(v - (b + e) / 2) - (e - b) / 2 + r; d = Math.min(d, Math.hypot(Math.max(X, 0), Math.max(Y, 0)) + Math.min(Math.max(X, Y), 0) - r); } return d; };
+const TRACES = [lisser([[-120, 2.6], [-60, 2.3], [-20, 2.9], [10, 2.0], [60, 2.7], [180, 2.2]]), lisser([[-120, -2.4], [-50, -2.9], [0, -2.0], [50, -2.8], [180, -2.4]]), lisser([[-70, 3.4], [-26, 2.4], [-13, 3.4], [-6.2, 8.5], [-4.6, 18], [-5.2, 50], [-4.4, 150]]), lisser([[70, -1.2], [24, -1.6], [8, 0.6], [1.4, 7.4], [-0.6, 17], [0.2, 50], [-0.8, 150]])];
+const MARES = [[-9.5, 0.4, 2.6, 0.9, 0.12], [3.5, 3.2, 3.4, 0.8, -0.25], [-13.5, -3.6, 2.1, 0.7, 0.1], [-2.2, 12.5, 0.9, 2.6, 0.1], [14, -0.5, 3.4, 0.8, 0.05], [24, 4.4, 2.2, 0.7, 0], [-26, 1.2, 3.0, 0.9, -0.05], [-34, -4.4, 2.0, 0.6, 0], [38, 0.8, 3.6, 0.9, 0.04], [54, -3.4, 2.6, 0.8, 0], [-6.5, 30, 1.0, 3.2, 0], [1.5, 42, 0.9, 2.4, 0], [-48, 2.0, 3.4, 0.9, 0], [72, 2.4, 3.0, 1.0, 0]];
+/** Même contenu que relief(), pour les rues boueuses. */
+export function reliefVille(x, z) {
+  const u = x - VILLE.x, v = z - VILLE.z, b = bordIlot(u, v); if (b < -0.6) return [-0.12, 0.2, 1, 2.8, 0];
+  const fin = 1 - doux(24, 46, Math.hypot(u + 4, v - 2)); let hum = 0.35 + 0.3 * fbm(u * 0.11, v * 0.11, 41, 2), h = 0.004 + (fbm(u * 0.14, v * 0.14, 42) - 0.5) * 0.16 + fin * ((fbm(u * 1.1, v * 1.1, 43) - 0.5) * 0.07 + (fbm(u * 3.7, v * 3.7, 44, 2) - 0.5) * 0.035);
+  h += 0.075 * doux(1.5, 0.1, b) * (0.4 + fbm(u * 0.5, v * 0.5, 45, 2)); for (const [a, c, p, q, r] of MARES) { const du = u - a, dv = v - c, s = Math.hypot((du * Math.cos(r) + dv * Math.sin(r)) / p, (-du * Math.sin(r) + dv * Math.cos(r)) / q) + (fbm(u * 0.9, v * 0.9, 46, 3) - 0.5) * 1.0; h -= 0.11 * doux(1.2, 0.35, s); hum = Math.max(hum, doux(2.4, 0.9, s)); }
+  for (const P of TRACES) { const [D, L] = vers(P, u, v), a = Math.abs(Math.abs(D + (fbm(L * 0.35, 5, 7, 2) - 0.5) * 0.3) - 0.84); if (a > 0.7) continue; hum = Math.max(hum, 0.8 * doux(0.5, 0.12, a)); h += (0.3 + 0.7 * fin) * (-0.060 * doux(0.21, 0.09, a) + 0.042 * Math.exp(-(((a - 0.24) / 0.075) ** 2)) * (0.4 + bruit(L * 4, D * 4)) + 0.012 * doux(0.19, 0.1, a) * Math.sin(L * 34 + a * 22)); }
+  return [h, hum, 1 - 0.22 * doux(0.9, 0.1, b), 2.8, 0];
+}
+/** Lignes de la grille de la ville, serrées autour du carrefour. */
+export const axeVille = (N, c, a, b) => { const o = new Float32Array(N + 1); for (let i = 0; i <= N; i++) { const t = i / N * 2 - 1, k = Math.abs(t); o[i] = c + (t < 0 ? -1 : 1) * (k * 24 + k ** 3.6 * ((t < 0 ? c - a : b - c) - 24)); } return o; };
+export const grilleVille = N => [axeVille(N, -4, VILLE.u0, VILLE.u1), axeVille(N, 2, VILLE.v0, VILLE.v1)];
+export function bandeVille(N, j0, j1) { const [au, av] = grilleVille(N), n = N + 1, out = new Float32Array(n * (j1 - j0) * 5); let o = 0; for (let j = j0; j < j1; j++) for (let i = 0; i < n; i++, o += 5) out.set(reliefVille(au[i] + VILLE.x, av[j] + VILLE.z), o); return out; }

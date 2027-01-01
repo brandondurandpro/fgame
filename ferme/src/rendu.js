@@ -18,7 +18,7 @@ export function creerRendu(renderer, scene, camera, { soleil, phares, horizon, s
   const R = { scene: rt({ depthBuffer: true }), ao: rt({ type: THREE.UnsignedByteType }), vol: rt(), comp: rt(), hist: [rt(), rt()], bloom: Array.from({ length: 6 }, () => rt()), expo: [rt({ type: THREE.FloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }), rt({ type: THREE.FloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter })], reflet: miroir ? rt({ depthBuffer: true, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }) : null }; for (const x of R.expo) x.setSize(1, 1);
   R.scene.depthTexture = new THREE.DepthTexture(4, 4, THREE.FloatType);
   const uFrame = { value: 0 }, tDepth = { value: R.scene.depthTexture }, uInv = M4(), uProj = M4(), uProjInv = M4(), uCam = { value: new THREE.Vector3() };
-  const S = { scale: 1, out: new THREE.Vector2(), low: new THREE.Vector2(), reset: true, gain: 1, fondu: 0, brume: 1, sous: 0, dedans: 0, dt: 1 / 60, flou: 0,
+  const S = { scale: 1, out: new THREE.Vector2(), low: new THREE.Vector2(), reset: true, gain: 1, fondu: 0, brume: 1, voile: 0, sous: 0, dedans: 0, eau: EAU, dt: 1 / 60, flou: 0,
     halos: Array.from({ length: HALOS }, () => ({ p: new THREE.Vector4(), c: new THREE.Vector3() })), phares: 0, ombreTorche: false, phP: new THREE.Vector3(), phD: new THREE.Vector3(0, 0, 1), torche: { on: 0, pos: new THREE.Vector3(), dir: new THREE.Vector3(0, 0, -1) },
     corps: [{ m: new THREE.Matrix4(), avant: new THREE.Matrix4() }, { m: new THREE.Matrix4(), avant: new THREE.Matrix4() }] };
 
@@ -38,9 +38,9 @@ export function creerRendu(renderer, scene, camera, { soleil, phares, horizon, s
     }`);
 
   // brume : air bleuté du lointain, soleil à travers les ombres (cour, fenêtres), halos des lampes, faisceaux des phares et de la torche
-  const vol = pass({ uFrame, tDepth, uInv, uCam, gBruit: G.gBruit, gTemps: G.gTemps, tSun: T(), tSpot: T(), uSunM: { value: [new THREE.Matrix4(), new THREE.Matrix4()] }, uSunZ: { value: [new THREE.Vector4(), new THREE.Vector4()] }, uAxe: { value: new THREE.Vector3() }, uSpotM: M4(), tHorizon: { value: horizon }, uSunDir: { value: soleil.position.clone().normalize() }, uSunCol: { value: soleil.color.clone().multiplyScalar(soleil.intensity) }, uSous: { value: 0 }, uBrume: { value: 1 },
+  const vol = pass({ uFrame, tDepth, uInv, uCam, gBruit: G.gBruit, gTemps: G.gTemps, tSun: T(), tSpot: T(), uSunM: { value: [new THREE.Matrix4(), new THREE.Matrix4()] }, uSunZ: { value: [new THREE.Vector4(), new THREE.Vector4()] }, uAxe: { value: new THREE.Vector3() }, uSpotM: M4(), tHorizon: { value: horizon }, uSunDir: { value: soleil.position.clone().normalize() }, uSunCol: { value: soleil.color.clone().multiplyScalar(soleil.intensity) }, uSous: { value: 0 }, uBrume: { value: 1 }, uVoile: { value: 0 },
     uHaloP: { value: S.halos.map(h => h.p) }, uHaloC: { value: S.halos.map(h => h.c) }, uPhares: { value: 0 }, uOt: { value: 0 }, uPhP: { value: S.phP }, uPhD: { value: S.phD }, uPhX: { value: new THREE.Vector3() }, uTorche: { value: 0 }, uToP: { value: S.torche.pos }, uToD: { value: S.torche.dir } }, `${NOISE} ${BRUIT}
-    uniform sampler2D tDepth, tHorizon; uniform sampler2DShadow tSun, tSpot; uniform mat4 uInv, uSunM[2], uSpotM; uniform vec4 uSunZ[2]; uniform vec3 uCam, uAxe, uSunDir, uSunCol, uPhP, uPhD, uPhX, uToP, uToD; uniform float uSous, uBrume, uPhares, uTorche, uOt; uniform vec4 uHaloP[${HALOS}]; uniform vec3 uHaloC[${HALOS}]; varying vec2 vUv;
+    uniform sampler2D tDepth, tHorizon; uniform sampler2DShadow tSun, tSpot; uniform mat4 uInv, uSunM[2], uSpotM; uniform vec4 uSunZ[2]; uniform vec3 uCam, uAxe, uSunDir, uSunCol, uPhP, uPhD, uPhX, uToP, uToD; uniform float uSous, uBrume, uVoile, uPhares, uTorche, uOt; uniform vec4 uHaloP[${HALOS}]; uniform vec3 uHaloC[${HALOS}]; varying vec2 vUv;
     float soleil(vec3 w){ float z = dot(w - uCam, uAxe); if (w.y < -0.3 || z > uSunZ[1].y) return w.y < -0.3 ? 0.0 : 1.0; vec3 c = (z < uSunZ[0].z ? uSunM[0] * vec4(w, 1.0) : uSunM[1] * vec4(w, 1.0)).xyz; return texture(tSun, c - vec3(0.0, 0.0, 0.0006)); }
     float hg(float m, float g){ return 0.0796 * (1.0 - g * g) / pow(1.0 + g * g - 2.0 * g * m, 1.5); }
     float dens(vec3 w){ float a = textureLod(gBruit, w.xz * 0.021 + vec2(gTemps * 0.006, w.y * 0.02), 0.0).r, b = textureLod(gBruit, w.xz * 0.083 + vec2(gTemps * 0.017, w.y * 0.09), 0.0).g; return 0.35 + smoothstep(0.28, 0.75, a * 0.62 + b * 0.38) * 1.3; }
@@ -48,14 +48,15 @@ export function creerRendu(renderer, scene, camera, { soleil, phares, horizon, s
       float d = textureLod(tDepth, vUv, 0.0).x; vec4 p = uInv * vec4(vUv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0); vec3 rd = p.xyz / p.w - uCam; float t = length(rd); rd /= t;
       bool ciel = d >= 0.999999; float n = ign(), mu = dot(rd, uSunDir), dehors = 1.0 - uSous; vec3 col = vec3(0.0); float Tr = 1.0;
       vec3 hz = textureLod(tHorizon, vec2(atan(rd.z, rd.x) * 0.15915494 + 0.5, 0.5), 0.0).rgb;
+      vec3 gris = vec3(0.50, 0.50, 0.485) * (0.80 + 0.35 * smoothstep(-0.1, 0.9, rd.y) + 0.10 * smoothstep(0.0, 1.0, mu)); if (uVoile > 0.0 && ciel) { vec2 np = rd.xz / (max(rd.y, 0.0) + 0.16) * 0.10; float a = textureLod(gBruit, np + gTemps * 0.0004, 0.0).r, b = textureLod(gBruit, np * 2.7 + gTemps * 0.0007, 0.0).g; gris *= 0.80 + 0.42 * smoothstep(0.25, 0.75, a * 0.65 + b * 0.35); }
       if (!ciel) {
-        const float H = 55.0; float k = rd.y / H, od = 0.0009 * uBrume * exp(-max(uCam.y, 0.0) / H) * (abs(k * t) < 1e-3 ? t : (1.0 - exp(-k * t)) / k); od += 0.00030 * t; Tr = mix(exp(-min(od, 20.0)), exp(-t * 0.012), uSous);
-        col = hz * mix(vec3(0.52, 0.66, 0.90), vec3(1.0, 0.90, 0.76), smoothstep(0.2, 1.0, mu)) * (1.0 - Tr) * 0.80 * dehors;
-      } else { float v = exp(-max(rd.y, 0.0) * 13.0) * 0.55; Tr = 1.0 - v; col = hz * mix(vec3(0.78, 0.86, 0.96), vec3(1.0, 0.94, 0.84), smoothstep(0.2, 1.0, mu)) * v * dehors; }
+        const float H = 55.0; float k = rd.y / H, od = 0.0009 * uBrume * exp(-max(uCam.y, 0.0) / H) * (abs(k * t) < 1e-3 ? t : (1.0 - exp(-k * t)) / k); od += 0.00030 * t + uVoile * 0.0019 * max(t - 25.0, 0.0) * exp(-max(uCam.y + rd.y * t * 0.5, 0.0) / 150.0); Tr = mix(exp(-min(od, 20.0)), exp(-t * 0.012), uSous);
+        col = mix(hz * mix(vec3(0.52, 0.66, 0.90), vec3(1.0, 0.90, 0.76), smoothstep(0.2, 1.0, mu)) * 0.80, gris, uVoile) * (1.0 - Tr) * dehors;
+      } else { float v = exp(-max(rd.y, 0.0) * 13.0) * 0.55; Tr = 1.0 - v; col = hz * mix(vec3(0.78, 0.86, 0.96), vec3(1.0, 0.94, 0.84), smoothstep(0.2, 1.0, mu)) * v * dehors; col = mix(col, gris, uVoile); Tr *= 1.0 - uVoile; }
       if (dehors > 0.001) {
         float L = min(t, 70.0), s = 0.0; const int N = ${low ? 10 : 20};
         for (int i = 0; i < N; i++) { float a = (float(i) + n) / float(N), x = L * a * a; vec3 w = uCam + rd * x; s += soleil(w) * dens(w) * exp(-max(w.y, 0.0) / 7.0) * exp(-x * 0.008) * 2.0 * a; }
-        col += uSunCol * (hg(mu, 0.66) * 0.8 + hg(mu, 0.12) * 0.16) * s / float(N) * L * 0.0026 * uBrume * dehors;
+        col += uSunCol * (hg(mu, 0.66) * 0.8 + hg(mu, 0.12) * 0.16) * s / float(N) * L * 0.0026 * uBrume * dehors * (1.0 - 0.9 * uVoile);
       }
       float ep = mix(0.0010, 0.0012, uSous);
       for (int i = 0; i < ${HALOS}; i++) { if (uHaloC[i].r <= 0.0) continue; vec3 q = uCam - uHaloP[i].xyz; float b = dot(q, rd), c = 1.0 / sqrt(max(dot(q, q) - b * b, 0.006)); col += uHaloC[i] * c * (atan((t + b) * c) - atan(b * c)) * ep; }
@@ -98,12 +99,12 @@ export function creerRendu(renderer, scene, camera, { soleil, phares, horizon, s
         float d = texelFetch(tDepth, q, 0).x; if (d < near) { near = d; best = q; }
       }
       s /= W; m1 /= 9.0; vec3 sd = sqrt(max(m2 / 9.0 - m1 * m1, 0.0));
-      vec2 uv = (vec2(best) + 0.5 - uJit) / uLow; vec2 hv = vUv; float cam = step(tag, 0.45), body = (1.0 - cam) * step(tag, 0.8);
+      vec2 uv = (vec2(best) + 0.5 - uJit) / uLow; vec2 hv = vUv; float cam = step(tag, 0.45), body = (1.0 - cam) * step(tag, 0.8), vif = step(0.8, tag) * step(tag, 0.95);
       { vec4 w = uInvU * vec4(uv * 2.0 - 1.0, near * 2.0 - 1.0, 1.0); w /= w.w; vec4 q = cam > 0.5 ? uPrevCorps[0] * w : body > 0.5 ? uPrevCorps[1] * w : uPrev * w; hv = vUv - (uv - (q.xy / q.w * 0.5 + 0.5)); }
       float speed = length((hv - vUv) * uOut);
       if (uReset > 0.5 || any(lessThan(hv, vec2(0.0))) || any(greaterThan(hv, vec2(1.0)))) { gl_FragColor = vec4(rgb(s), 1.0); return; }
-      vec3 h = ycc(hist(hv)), e = sd * mix(mix(1.35, 0.95, clamp(speed / 30.0, 0.0, 1.0)), 0.85, body) + 0.002, dl = h - m1; float k = max(1.0, max(abs(dl.x) / e.x, max(abs(dl.y) / e.y, abs(dl.z) / e.z))); h = m1 + dl / k;
-      float a = mix(0.04, 0.12, wc) + min(speed * 0.004, 0.08) + body * 0.10 + cam * 0.02;
+      vec3 h = ycc(hist(hv)), e = sd * mix(mix(1.35, 0.95, clamp(speed / 30.0, 0.0, 1.0)), 0.85, max(body, vif)) + 0.002, dl = h - m1; float k = max(1.0, max(abs(dl.x) / e.x, max(abs(dl.y) / e.y, abs(dl.z) / e.z))); h = m1 + dl / k;
+      float a = mix(0.04, 0.12, wc) + min(speed * 0.004, 0.08) + body * 0.10 + vif * 0.14 + cam * 0.02;
       gl_FragColor = vec4(max(rgb(mix(h, s, min(a, 0.5))), 0.0), 1.0);
     }`);
 
@@ -147,8 +148,8 @@ export function creerRendu(renderer, scene, camera, { soleil, phares, horizon, s
   // ---- reflet des flaques : la scène vue depuis le dessous du plan d'eau
   const cam2 = new THREE.PerspectiveCamera(), pl = new THREE.Plane(), cp = new THREE.Vector4(), q4 = new THREE.Vector4(), v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), rot = new THREE.Matrix4(); cam2.layers.set(1); cam2.matrixAutoUpdate = false;
   function refletEau() {
-    camera.getWorldPosition(v1); camera.getWorldDirection(v2); cam2.position.set(v1.x, 2 * EAU - v1.y, v1.z); rot.extractRotation(camera.matrixWorld); cam2.up.set(0, 1, 0).applyMatrix4(rot); cam2.up.y *= -1; v2.y *= -1; v2.add(cam2.position); cam2.lookAt(v2); cam2.far = camera.far; cam2.updateMatrix(); cam2.matrixWorld.copy(cam2.matrix); cam2.matrixWorldInverse.copy(cam2.matrixWorld).invert(); cam2.projectionMatrix.copy(base); sol.uni.uRefM.value.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(base).multiply(cam2.matrixWorldInverse);
-    pl.setFromNormalAndCoplanarPoint(v1.set(0, 1, 0), v2.set(0, EAU - 0.01, 0)).applyMatrix4(cam2.matrixWorldInverse); cp.set(pl.normal.x, pl.normal.y, pl.normal.z, pl.constant); const e = cam2.projectionMatrix.elements; q4.set((Math.sign(cp.x) + e[8]) / e[0], (Math.sign(cp.y) + e[9]) / e[5], -1, (1 + e[10]) / e[14]); cp.multiplyScalar(2 / cp.dot(q4)); e[2] = cp.x; e[6] = cp.y; e[10] = cp.z + 1; e[14] = cp.w; cam2.projectionMatrixInverse.copy(cam2.projectionMatrix).invert();
+    camera.getWorldPosition(v1); camera.getWorldDirection(v2); cam2.position.set(v1.x, 2 * S.eau - v1.y, v1.z); rot.extractRotation(camera.matrixWorld); cam2.up.set(0, 1, 0).applyMatrix4(rot); cam2.up.y *= -1; v2.y *= -1; v2.add(cam2.position); cam2.lookAt(v2); cam2.far = camera.far; cam2.updateMatrix(); cam2.matrixWorld.copy(cam2.matrix); cam2.matrixWorldInverse.copy(cam2.matrixWorld).invert(); cam2.projectionMatrix.copy(base); sol.uni.uRefM.value.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(base).multiply(cam2.matrixWorldInverse);
+    pl.setFromNormalAndCoplanarPoint(v1.set(0, 1, 0), v2.set(0, S.eau - 0.01, 0)).applyMatrix4(cam2.matrixWorldInverse); cp.set(pl.normal.x, pl.normal.y, pl.normal.z, pl.constant); const e = cam2.projectionMatrix.elements; q4.set((Math.sign(cp.x) + e[8]) / e[0], (Math.sign(cp.y) + e[9]) / e[5], -1, (1 + e[10]) / e[14]); cp.multiplyScalar(2 / cp.dot(q4)); e[2] = cp.x; e[6] = cp.y; e[10] = cp.z + 1; e[14] = cp.w; cam2.projectionMatrixInverse.copy(cam2.projectionMatrix).invert();
     const am = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false; refleter(true); renderer.setRenderTarget(R.reflet); renderer.clear(); renderer.render(scene, cam2); refleter(false); renderer.shadowMap.autoUpdate = am;
   }
   return {
@@ -168,7 +169,7 @@ export function creerRendu(renderer, scene, camera, { soleil, phares, horizon, s
       renderer.setRenderTarget(R.scene); renderer.clear(); renderer.render(scene, camera);
       if (!low) draw(ao, R.ao); else if (S.reset) { renderer.setRenderTarget(R.ao); renderer.setClearColor(0xffffff, 1); renderer.clear(); renderer.setClearColor(0, 1); }
       const sh = soleil.shadow; vu.tSun.value = sh.map.depthTexture; for (let i = 0; i < 2; i++) { vu.uSunM.value[i].copy(sh.getMatrix(i)); vu.uSunZ.value[i].copy(sh._cascadeData[i]); } camera.getWorldDirection(vu.uAxe.value);
-      vu.tSpot.value = phares.shadow.map.depthTexture; vu.uSpotM.value.copy(phares.shadow.matrix); vu.uPhares.value = S.phares; vu.uOt.value = S.ombreTorche ? 1 : 0; vu.uPhX.value.set(vu.uPhD.value.z, 0, -vu.uPhD.value.x).normalize().multiplyScalar(0.75); vu.uTorche.value = S.torche.on; vu.uSous.value = S.sous; vu.uBrume.value = S.brume; draw(vol, R.vol);
+      vu.tSpot.value = phares.shadow.map.depthTexture; vu.uSpotM.value.copy(phares.shadow.matrix); vu.uPhares.value = S.phares; vu.uOt.value = S.ombreTorche ? 1 : 0; vu.uPhX.value.set(vu.uPhD.value.z, 0, -vu.uPhD.value.x).normalize().multiplyScalar(0.75); vu.uTorche.value = S.torche.on; vu.uSous.value = S.sous; vu.uBrume.value = S.brume; vu.uVoile.value = S.voile; draw(vol, R.vol);
       comp.material.uniforms.uNear.value = camera.near; comp.material.uniforms.uFar.value = camera.far; draw(comp, R.comp);
       tu.tHist.value = R.hist[flip].texture; tu.uLow.value.copy(S.low); tu.uOut.value.copy(S.out); tu.uJit.value.set(jx, jy); tu.uPrev.value.copy(prevVP); S.corps.forEach((c, i) => { tu.uPrevCorps.value[i].copy(prevVP).multiply(c.avant).multiply(tmp.copy(c.m).invert()); c.avant.copy(c.m); }); tu.uReset.value = S.reset ? 1 : 0;
       flip = 1 - flip; draw(taa, R.hist[flip]); const cur = R.hist[flip].texture;
