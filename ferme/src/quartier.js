@@ -68,10 +68,12 @@ export class Quartier {
   get tour() { return this.tours.get(this.actif.cle); }
   /** N'affiche que l'étage où l'on se trouve (et ses voisins visibles) ; les autres immeubles n'ont que leurs lueurs. */
   voir(p, e) {
-    for (const [cle, a] of this.attente) a.ombre.visible = immeubleDe(p.x, p.y, p.z)?.cle !== cle;
+    // en hauteur (toits, passerelles, tyrolienne), tous les toits bâtis se voient ; leurs blocs d'ombre ne doivent plus les assombrir
+    const haut = p.y > 15 && (e < 0 || e === 5);
+    for (const [cle, a] of this.attente) a.ombre.visible = immeubleDe(p.x, p.y, p.z)?.cle !== cle && !(haut && this.tours.has(cle));
     for (const [cle, T] of this.tours) {
       const b = T.bat, ici = b === this.actif, rue = e < 0, cage = p.x < b.x + 3.8 && p.z > b.z + b.P - 7.1, pres = rue && distanceA(b, p.x, p.z) < 42, voisins = T.def.voisins || (cle === 'sirocco' ? [[0, 1], [4, 5]] : []);
-      T.etages.forEach((g, k) => { g.visible = ici && (rue ? (k === 0 && pres) || (k === 5 && p.y > 15) : k === e || (cage && Math.abs(k - e) === 1) || voisins.some(([u, v]) => (e === u && k === v) || (e === v && k === u))); });
+      T.etages.forEach((g, k) => { g.visible = (haut && k === 5) || ici && (rue ? (k === 0 && pres) || (k === 5 && p.y > 15) : k === e || (cage && Math.abs(k - e) === 1) || voisins.some(([u, v]) => (e === u && k === v) || (e === v && k === u))); });
       T.bouchons.forEach((m, k) => { m.visible = !T.etages[k].visible; });
     }
   }
