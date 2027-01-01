@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Néréide · les abysses (banc d'essai)</title>
+<link rel="icon" href="data:,">
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#03202a;color:#f4f1e8;font:14px/1.45 system-ui,sans-serif}
+  canvas{display:block} [hidden]{display:none!important}
+  #loading{position:fixed;inset:0;display:grid;place-content:center;text-align:center;gap:10px}
+  .panel{position:fixed;background:rgba(4,30,40,.62);border-radius:6px;padding:8px 12px}
+  #title{left:14px;top:14px} #help{left:14px;bottom:14px;font-size:12px;max-width:calc(100vw - 52px)}
+  #invite{left:50%;bottom:56px;transform:translateX(-50%);text-align:center;width:max-content;max-width:min(760px,calc(100vw - 52px))}
+  #toast{left:50%;top:22%;transform:translateX(-50%);width:max-content;max-width:calc(100vw - 52px)}
+</style>
+<script type="importmap">{"imports":{"three":"../vendor/three/build/three.module.js","three/addons/":"../vendor/three/jsm/"}}</script>
+</head>
+<body>
+<div id="loading"><h1>Les abysses de Néréide</h1><div id="label">Génération…</div></div>
+<div id="hud" hidden>
+  <div id="title" class="panel"><b>Les abysses de Néréide</b><div id="status"></div></div>
+  <div id="help" class="panel"></div>
+  <div id="invite" class="panel" hidden></div>
+  <div id="toast" class="panel" hidden></div>
+</div>
+<script type="module" src="./src/abysses/banc.js"></script>
+</body>
+</html>
