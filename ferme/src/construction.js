@@ -234,8 +234,9 @@ export class Construction {
       if (p.sorte !== 'escalier') continue; if (monte ? !(z.y > p.y - 0.7 && z.y < p.y + ETAGE - 0.15 && J.y > p.y + 1.2) : !(z.y > p.y + 0.15 && z.y < p.y + ETAGE + 0.7 && J.y < p.y + ETAGE - 1.2)) continue;
       const d = Math.hypot(p.cx - z.x, p.cz - z.z); if (d < dm) { dm = d; m = p; }
     }
-    if (!m) return null; const cos = Math.cos(m.th), sin = Math.sin(m.th), dx = z.x - m.cx, dz = z.z - m.cz, u = dx * cos - dz * sin, v = dx * sin + dz * cos, [ex, ez] = m.mondeDe(0, monte ? -1.15 : 1.75);
-    if ((Math.abs(u) < 0.6 && Math.abs(v) < 1.7) || Math.hypot(z.x - ex, z.z - ez) < 0.5) return { droit: m.mondeDe(0, monte ? 2.4 : -2.2) };
+    if (!m) return null; const cos = Math.cos(m.th), sin = Math.sin(m.th), dx = z.x - m.cx, dz = z.z - m.cz, u = dx * cos - dz * sin, v = dx * sin + dz * cos, [ex, ez] = m.mondeDe(0, monte ? -1.15 : 1.75), rampe = m.y + (v + 1.5) * ETAGE / CASE;
+    // déjà sur les marches (ou à leur départ) : il n’y a plus qu’à suivre
+    if ((Math.abs(u) < 0.85 && Math.abs(v) < 1.7 && Math.abs(z.y - rampe) < 0.6) || Math.hypot(z.x - ex, z.z - ez) < 0.5) return { droit: m.mondeDe(0, monte ? 2.4 : -2.2) };
     return { vers: { x: ex, z: ez, y: monte ? m.y : m.y + ETAGE } };
   }
   /** Les portes bâties, pour qu'on puisse les barricader. */

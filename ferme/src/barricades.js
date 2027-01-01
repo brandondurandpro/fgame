@@ -143,7 +143,7 @@ export class Barricades {
   // ------------------------------------------------------------------ ce que les morts demandent
   /** Point à viser pour atteindre la proie en passant par les portes, ou null (tout droit). */
   route(z, J, t) {
-    const dy = Math.abs(z.y - J.y); if (dy > 1.2) { const q = J.construction?.passage(z, J); if (q?.droit) return q.droit; if (q) { this.chemins2.maj(q.vers, t); return this.chemins2.vers(z.x, z.z) || [q.vers.x, q.vers.z]; } }
+    const dy = Math.abs(z.y - J.y); if (dy > 0.3) { const q = J.construction?.passage(z, J); /* engagé sur les marches, il les suit jusqu’au bout */ if (q?.droit) return q.droit; if (q && dy > 1.2) { this.chemins2.maj(q.vers, t); return this.chemins2.vers(z.x, z.z) || [q.vers.x, q.vers.z]; } }
     if (dy > 1.5) return null; this.chemins.maj(J, t); return this.chemins.vers(z.x, z.z); }
   /** Pièce contre laquelle le mort se tient, et qu'il pousse de face ou qui le coince depuis un moment : { p, x, z } (point le plus proche). */
   obstacle(z, but) {
