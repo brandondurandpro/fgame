@@ -33,6 +33,12 @@ import { Arme } from './arme.js';
 import { creerPasserelles } from './passerelles.js';
 import { Inventaire } from './inventaire.js';
 import { Barricades } from './barricades.js';
+import { creux, Pelle } from './creuser.js';
+import { Artisanat } from './artisanat.js';
+import { Outillage } from './outillage.js';
+import { Construction } from './construction.js';
+import { Histoire } from './histoire.js';
+import { Sauvegarde } from './sauvegarde.js';
 
 const PI2 = Math.PI / 2, $ = id => document.getElementById(id), params = new URLSearchParams(location.search), Q = ['low', 'med', 'high', 'ultra'], qualite = Q.includes(params.get('q')) ? params.get('q') : 'high';
 /** La ville est reliée à la ferme par la route et chargée d'office ; ?ville y fait seulement commencer. La cuisson de la cour s'en passe. */
@@ -65,7 +71,7 @@ async function start() {
   { const o = new THREE.SphereGeometry(0.032, 16, 12); for (const l of CM.lampes.slice(0, 2)) { const m = new THREE.Mesh(o, M.ampoule); m.position.set(...l.p); dedans.add(m); } }
   etape('Il a plu toute la nuit', 0.66); await pause(); const sol = await chrono('sol', () => creerSol(T, R)); scene.add(sol);
   const obstacles = []; etape('On plante la cour', 0.70); await pause(); const decor = await chrono('decor', () => creerDecor(dehors, M, A, sol, obstacles));
-  etape('Au loin, la ville', 0.72); await pause(); const solV = AVEC_VILLE ? creerSol(T, RV, sol.userData.uni) : new THREE.Group(); solV.name = 'rues'; const ville = AVEC_VILLE ? await chrono('ville', () => creerVille(M, T, A, solV, qualite, camion)) : { groupe: new THREE.Group(), herbes: [], blocs: [] }; scene.add(ville.groupe, solV); const passage = creerPassage(T, R.N, sol, AVEC_VILLE ? solV : null), terrain = terrainEnsemble(sol, passage, AVEC_VILLE ? solV : null), hauteur = terrain.hauteur; scene.add(passage);
+  etape('Au loin, la ville', 0.72); await pause(); const solV = AVEC_VILLE ? creerSol(T, RV, sol.userData.uni) : new THREE.Group(); solV.name = 'rues'; const ville = AVEC_VILLE ? await chrono('ville', () => creerVille(M, T, A, solV, qualite, camion)) : { groupe: new THREE.Group(), herbes: [], blocs: [] }; scene.add(ville.groupe, solV); const passage = creerPassage(T, R.N, sol, AVEC_VILLE ? solV : null), terrain = terrainEnsemble(sol, passage, AVEC_VILLE ? solV : null), hauteur = (x, z) => base(x, z) + creux.delta(x, z); const base = terrain.hauteur; terrain.hauteur = hauteur; scene.add(passage);
   etape('On meuble le Sirocco', 0.73); await pause(); const [elephant, zebre] = await betes, tour5 = !AVEC_VILLE ? { groupe: new THREE.Group(), kits: [], etages: [], chantiers: [], bouchons: [], lampes: [], morts: [], munitions: [], collisions: () => null, maj() {} } : await chrono('immeuble', () => creerImmeuble(M, T, A, sol.userData.uni, { elephant, zebre })); scene.add(tour5.groupe); tour5.kits.forEach((k, i) => { A.C['e' + i] = k.C; });
   etape('L’automne tombe', 0.74); await pause(); const nature = await chrono('nature', () => creerNature(dehors, renderer, { userData: terrain }, atelier, qualite, soleil.position.clone().normalize()));
   if (ville.herbes.length) nature.herbes(ville.groupe, ville.herbes.map(h => ({ ...h, x: h.x - VILLE.x, z: h.z - VILLE.z })));
@@ -99,12 +105,17 @@ async function start() {
   const passerelles = AVEC_VILLE ? creerPasserelles({ scene, M, monde, quartier }) : null; jeu.passerelles = passerelles; if (passerelles) jeu.actions.push(...passerelles.actions);
   jeu.inventaire = new Inventaire({ jeu, scene, M, monde }); if (AVEC_VILLE) jeu.inventaire.semer([...(ville.butin || []), ...passerelles.butin]);
   if (AVEC_VILLE) jeu.barricades = new Barricades({ jeu, scene, M, monde, entrees: ville.entrees });
+  // histoire, outils, fabrication, terrassement et construction : chaque module reçoit touches, clics et images, et se sauvegarde
+  { const o = { jeu, scene, M, monde, maison, nature, perso, sol, solV, terrain, renderer, camera };
+    jeu.artisanat = new Artisanat(o); jeu.outillage = new Outillage(o); jeu.pelle = new Pelle(o); jeu.construction = new Construction(o); jeu.histoire = new Histoire(o);
+    jeu.modules = [jeu.histoire, jeu.artisanat, jeu.outillage, jeu.pelle, jeu.construction];
+    jeu.sauvegarde = new Sauvegarde(jeu, { inventaire: jeu.inventaire, outillage: jeu.outillage, pelle: jeu.pelle, construction: jeu.construction, histoire: jeu.histoire }); }
   // au départ de la ferme : la route à prendre, dans le menu et la liste des choses à faire
   const versLaVille = AVEC_VILLE && !DEPART_VILLE; if (versLaVille) { jeu.taches.push(['ville', 'Rejoindre la ville par la route']); $('taches').insertAdjacentHTML('beforeend', '<li id="t-ville">Rejoindre la ville par la route</li>'); document.querySelector('#menu p').append(' Au bout de la piste, une route file vers l’est jusqu’à la ville.'); }
   const faisceau = tour5.kits[2]?.faisceau, p = V(), pl = V();
   /** Cache ce que la caméra ne peut pas voir et règle brume, halos et reflets. */
   const preparer = () => {
-    camera.updateMatrixWorld(); camera.getWorldPosition(p); pl.copy(p); maison.worldToLocal(pl); const chez = pl.x > -4.3 && pl.x < 4.3 && pl.z > -6.2 && pl.z < 0, puits = pl.x > -1.5 && pl.x < 3.4 && pl.z > -6.1 && pl.z < -4.8, sous = pl.y < -0.45 || (puits && pl.y < 0.5), loin = Math.hypot(pl.x, pl.z + 3);
+    camera.updateMatrixWorld(); camera.getWorldPosition(p); pl.copy(p); maison.worldToLocal(pl); const chez = pl.x > -4.3 && pl.x < 4.3 && pl.z > -6.2 && pl.z < 0, puits = pl.x > -1.5 && pl.x < 3.4 && pl.z > -6.1 && pl.z < -4.8, sous = (pl.y < -0.45 && Math.abs(pl.x) < 16 && pl.z > -9 && pl.z < 4) || (puits && pl.y < 0.5), loin = Math.hypot(pl.x, pl.z + 3);
     bunker.visible = sous || (etat.trappe > 0.02 && chez) || etat.libre; const dessus = !sous || (puits && pl.y > -3.45 && etat.trappe > 0.02); const vi = AVEC_VILLE && p.x > 200 ? 1 : 0, vo = !AVEC_VILLE ? 0 : Math.min(1, Math.max(0, (p.x - 150) / 70)); S.voile = vo * vo * (3 - 2 * vo); maison.visible = dessus && p.x < 320; ville.groupe.visible = solV.visible = dessus; const bat = vi ? quartier.suivre(p) : null, actif = bat && quartier.tour, siro = bat?.cle === 'sirocco'; if (quartier) { for (const T of quartier.tours.values()) T.groupe.visible = dessus; for (const o of quartier.racines) o.visible = dessus && (o.name !== '' || !quartier.tours.has(o.userData.cle)); } lumiereVille(bat); const et = vi && immeubleDe(p.x, p.y, p.z) === bat ? etageDe(p.x, p.y, p.z) : -1; if (quartier) quartier.voir(p, et); if (vi) S.etage = et; else if (S.etage >= 0) S.etage = -1; dehors.visible = sol.visible = passage.visible = dessus && !(et >= 0 && et < 5); for (const b of arme.boites) b.o.visible = !b.pris && !!vi && (b.k < 0 || quartier.voit(b.bat, b.k)); const reflet = et < 0 ? null : siro ? (et === 4 ? BASSIN.eau : et === 3 ? TOUR.F[3] + 0.088 : null) : actif.def.reflets?.[et] ?? null; S.eau = reflet ?? EAU; if (jeu.mode === 'libre' && vi) S.dedans = et >= 0 && et < 5 ? 1 : 0; soleil.intensity = 6.4 - 3.7 * S.voile; const ev = S.voile > 0.5; scene.environment = ev ? envVille : envCour; scene.environmentRotation.y = ev ? 0 : tour; scene.environmentIntensity = ev ? 0.72 : 0.62; camion.visible = dessus; dedans.visible = dessus && loin < 45; S.sous = sous ? 1 : 0; if (jeu.mode === 'libre' && !vi) S.dedans = chez || sous ? 1 : 0; S.brume = 1 - 0.6 * S.dedans;
     const L = (vi ? actif.lampes.filter(l => l.k < 0 ? et >= 0 : actif.etages[l.k].visible) : lampes.filter(l => l.b ? bunker.visible && (l.groupe === 1 || courant > 0.5) : dedans.visible)).map(l => [l.w.distanceToSquared(p), l]).sort((a, b) => a[0] - b[0]); S.halos.forEach((h, i) => { const l = L[i]?.[1]; if (l) { h.p.set(l.w.x, l.w.y, l.w.z, 0); h.c.set(...l.c); } else h.c.set(0, 0, 0); });
     S.corps[0].m.copy(camion.matrixWorld); suivreCamion(camion); spots[0].shadow.autoUpdate = spots[0].intensity > 0 || !spots[0].shadow.map; if (dehors.visible) nature.maj(camera, S.reset); if (et >= 0) return reflet != null; return !sous && (vi ? p.y < 12 : Math.hypot(p.x, p.z) < 27 && p.y < 9);
