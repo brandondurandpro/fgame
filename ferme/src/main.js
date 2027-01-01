@@ -29,6 +29,8 @@ import { Son } from './son.js';
 import { Poussiere } from './poussiere.js';
 import { Jeu } from './jeu.js';
 import { Arme } from './arme.js';
+import { creerPasserelles } from './passerelles.js';
+import { Inventaire } from './inventaire.js';
 
 const PI2 = Math.PI / 2, $ = id => document.getElementById(id), params = new URLSearchParams(location.search), Q = ['low', 'med', 'high', 'ultra'], qualite = Q.includes(params.get('q')) ? params.get('q') : 'high';
 /** La ville n'est pas encore reliée à la ferme : on ne la charge que si l'adresse la demande. */
@@ -91,6 +93,9 @@ async function start() {
   const etat = { trappe: 0 }, pickup = new Pickup(camion, terrain), portes = [], monde = new Monde({ hauteur, murs: [...CM.murs, ...CB.murs], sols: [...CM.sols, ...CB.sols], boites: [...CM.boites, ...CB.boites], obstacles, troncs: nature.troncs, camion: pickup, boitesCamion: BOITES }); monde.portes = portes; monde.blocs = ville.blocs; monde.tour = tour5.collisions(); if (quartier) quartier.monde = monde; pickup.appliquer(0.001, { gaz: 0 });
   const poussiere = new Poussiere(scene, soleil), son = new Son(), arme = new Arme({ scene, M, perso, monde, son, poussiere, spot: { t: 0 } }); await chrono('arme', () => arme.charger(!AVEC_VILLE ? [] : [...tour5.munitions, { x: VILLE.x - 19.5, y: 0.2, z: VILLE.z - 8.2, ry: 0.5, k: -1 }].map(q => ({ ...q, y: Math.max(q.y, monde.sol(q.x, q.z, q.y + 0.3)) })))); const jeu = new Jeu({ arme, renderer, scene, camera, pickup, perso, monde, maison, sol: { userData: terrain }, actions: [...CM.actions, ...CB.actions], lieux: [...CB.lieux, ...CM.lieux], groupe: maison.localToWorld(CB.groupe.clone()), spots, S, secteur, son, poussiere, etat });
   if (AVEC_VILLE) { jeu.horde = new Horde(corpsMorts, { groupe: scene, monde, son, nb: 14, places: tour5.morts, visible: (b, k) => quartier.voit(b, k) }); quartier.horde = jeu.horde; quartier.arme = arme; }
+  // passerelles et tyrolienne entre les toits, puis ce qu'on peut ramasser
+  const passerelles = AVEC_VILLE ? creerPasserelles({ scene, M, monde, quartier }) : null; jeu.passerelles = passerelles; if (passerelles) jeu.actions.push(...passerelles.actions);
+  jeu.inventaire = new Inventaire({ jeu, scene, M, monde }); if (AVEC_VILLE) jeu.inventaire.semer([...(ville.butin || []), ...passerelles.butin]);
   const faisceau = tour5.kits[2]?.faisceau, p = V(), pl = V();
   /** Cache ce que la caméra ne peut pas voir et règle brume, halos et reflets. */
   const preparer = () => {
