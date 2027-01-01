@@ -1,6 +1,119 @@
-// Inventaire du personnage et objets à ramasser.
+// Inventaire du personnage : objets semés dans le monde, ramassage et sac à dix cases.
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { VOILE, toile } from './arme.js';
+import { deMaison } from './relief.js';
+
+const CASES = 10, PI = Math.PI, $ = id => document.getElementById(id), V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+/** pile : quantité par case ; soin : santé rendue ; sans soin ni munitions, l'objet se garde. */
+export const OBJETS = {
+  bandage: { nom: 'Bandage', pile: 5, soin: 0.5, verbe: 'Soigner', texte: 'Gaze encore sous sachet. Referme une bonne partie des plaies.' },
+  conserve: { nom: 'Conserve', pile: 5, soin: 0.2, verbe: 'Manger', texte: 'Des haricots à la graisse. Rend un peu de santé.' },
+  eau: { nom: 'Bouteille d’eau', pile: 5, soin: 0.12, verbe: 'Boire', texte: 'Capsule intacte. Rend un peu de santé.' },
+  munitions: { nom: 'Cartouches', pile: 120, verbe: 'Garnir', texte: 'Du 9 mm. À verser dans la réserve du pistolet.' },
+  essence: { nom: 'Bidon d’essence', pile: 2, verbe: 'Examiner', texte: 'Plein aux deux tiers. Le pick-up boit beaucoup.' },
+  batterie: { nom: 'Batterie', pile: 3, verbe: 'Examiner', texte: 'Lourde, les cosses propres. Elle pourrait relancer une machine.' },
+  cle: { nom: 'Clé', pile: 10, verbe: 'Examiner', texte: 'Une étiquette effacée pend à l’anneau. Quelle porte ouvre-t-elle ?' },
+  argent: { nom: 'Billets', pile: 9999, unite: ' €', verbe: 'Examiner', texte: 'Des coupures froissées. Personne ne rend plus la monnaie.' }
+};
+/** Butin de la ferme, repère de la maison : [u, hauteur du dessus qui le porte, v, objet, quantité]. */
+const FERME = [
+  [2.45, 1.30, -1.55, 'bandage', 1], [-2.45, 1.10, -1.90, 'cle', 1], [-2.30, 0.55, -5.15, 'eau', 1], [1.40, 0.55, -4.30, 'batterie', 1], [3.60, 0.55, -4.20, 'munitions', 12], [-4.75, 0.47, -3.20, 'essence', 1], [0.15, 0.55, -2.30, 'argent', 15],
+  [-6.75, -2.70, -5.45, 'bandage', 2], [-13.38, -2.66, -5.60, 'munitions', 24], [-12.10, -3.45, -3.20, 'conserve', 2], [-5.50, -3.45, -3.75, 'eau', 2], [-4.00, -5.74, -4.00, 'batterie', 1], [-12.50, -6.65, -3.70, 'conserve', 3], [-9.90, -6.65, -6.00, 'munitions', 24], [-5.20, -6.65, -3.60, 'essence', 1], [-6.50, -11.20, -2.90, 'cle', 1], [-8.30, -11.20, -0.90, 'argent', 60]];
+/** Butin de la ville, repère monde : au carrefour et au rez-de-chaussée du Sirocco. */
+const VILLE = [
+  [310.5, 0.15, -49.8, 'bandage', 1], [318, 0.04, -34.5, 'conserve', 1], [327, 0.01, -31.5, 'munitions', 12], [338, -0.03, -36, 'essence', 1], [352, 0.15, -31.4, 'eau', 1], [324, 0.03, -20, 'argent', 20],
+  [300, 0.17, -12.5, 'bandage', 1], [312.5, 0.17, -7.5, 'conserve', 2], [297.5, 0.17, -17.5, 'eau', 1], [315, 0.17, -25, 'batterie', 1], [305, 0.17, -22.5, 'argent', 45], [312.5, 0.17, -22.5, 'cle', 1], [300, 0.17, -22.5, 'munitions', 24]];
+const ICONES = {
+  bandage: '<circle cx="12" cy="12" r="9" fill="#e9e4d6"/><path d="M10 6h4v4h4v4h-4v4h-4v-4H6v-4h4z" fill="#b3261e"/>',
+  conserve: '<rect x="6" y="4" width="12" height="16" rx="2" fill="#a9a9a4"/><rect x="6" y="8" width="12" height="8" fill="#b4542c"/>',
+  eau: '<path d="M10 2h4v4l2 3v11a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2V9l2-3z" fill="#6fa8c9"/><path d="M8 12h8v5H8z" fill="#e9e4d6"/>',
+  munitions: '<path d="M5 9q2-7 4 0v12H5zM10 9q2-7 4 0v12h-4zM15 9q2-7 4 0v12h-4z" fill="#c89a46"/>',
+  essence: '<path d="M5 7l4-4h8l2 3v15H5z" fill="#a8301f"/><path d="M8 10l8 8M16 10l-8 8" stroke="#5c150d" stroke-width="1.6"/>',
+  batterie: '<rect x="3" y="7" width="18" height="13" rx="1" fill="#3a3a38"/><path d="M6 4h3v3H6zM15 4h3v3h-3z" fill="#b9b6ad"/><rect x="3" y="11" width="18" height="4" fill="#d6a526"/>',
+  cle: '<circle cx="7" cy="12" r="4.5" fill="none" stroke="#d6a94a" stroke-width="2.6"/><path d="M11 10.8h11v2.4h-2v4h-2.4v-4H16v3h-2.4v-3H11z" fill="#d6a94a"/>',
+  argent: '<rect x="2" y="6" width="20" height="12" rx="1" fill="#6f8f5a"/><circle cx="12" cy="12" r="3.5" fill="#cfd9b4"/>'
+};
+
+/** Petits modèles faits main, la base posée à y = 0 : { objet: [[géométrie, matière]] }. */
+function formes(M) {
+  const mat = (c, o = {}) => M.simple(c, { roughness: 0.55, emissive: c, emissiveIntensity: 0.16, ...o }), blanc = mat(0xcfc9b8, { roughness: 0.9 }), rouge = mat(0x8a1c14), metal = mat(0x8e8d86, { metalness: 0.75, roughness: 0.35 }), noir = mat(0x1a1a18), laiton = mat(0xb08a3a, { metalness: 0.8, roughness: 0.32 }), ocre = mat(0xb07a1c), olive = mat(0x3f4526), bleu = mat(0x2f6d94, { roughness: 0.2 }), vert = mat(0x49683a, { roughness: 0.85 });
+  const B = (w, h, d, x = 0, y = 0, z = 0) => new THREE.BoxGeometry(w, h, d).translate(x, y, z), C = (r0, r1, h, x = 0, y = 0, z = 0, n = 14) => new THREE.CylinderGeometry(r0, r1, h, n).translate(x, y, z), F = {};
+  F.bandage = [[C(0.062, 0.062, 0.075, 0, 0.0375), blanc], [B(0.075, 0.006, 0.022, 0, 0.078), rouge], [B(0.022, 0.006, 0.075, 0, 0.078), rouge], [B(0.07, 0.008, 0.05, 0.07, 0.004, 0.02), blanc]];
+  F.conserve = [[C(0.052, 0.052, 0.125, 0, 0.0625), metal], [C(0.054, 0.054, 0.075, 0, 0.062), rouge], [C(0.046, 0.046, 0.006, 0, 0.128), metal]];
+  F.eau = [[new THREE.LatheGeometry([[0, 0], [0.046, 0], [0.048, 0.02], [0.048, 0.17], [0.018, 0.225], [0.017, 0.25], [0, 0.25]].map(p => new THREE.Vector2(...p)), 16), bleu], [C(0.050, 0.050, 0.06, 0, 0.10), blanc], [C(0.022, 0.022, 0.022, 0, 0.259), blanc]];
+  F.munitions = [[B(0.17, 0.075, 0.105, 0, 0.0375), olive], [B(0.172, 0.016, 0.107, 0, 0.05), ocre], ...[-0.06, -0.03, 0, 0.03, 0.06].map(x => [C(0.004, 0.011, 0.045, x, 0.097, 0, 10), laiton])];
+  F.essence = [[B(0.23, 0.27, 0.12, 0, 0.135), rouge], [B(0.13, 0.025, 0.03, -0.02, 0.31), rouge], [B(0.025, 0.04, 0.03, -0.075, 0.285), rouge], [B(0.025, 0.04, 0.03, 0.035, 0.285), rouge], [C(0.022, 0.022, 0.04, 0.085, 0.29), noir], [B(0.24, 0.014, 0.125, 0, 0.14), noir]];
+  F.batterie = [[B(0.22, 0.14, 0.125, 0, 0.07), noir], [B(0.222, 0.035, 0.127, 0, 0.08), ocre], [C(0.015, 0.015, 0.03, -0.065, 0.155), metal], [C(0.015, 0.015, 0.03, 0.065, 0.155), rouge]];
+  F.cle = [[new THREE.TorusGeometry(0.038, 0.011, 8, 20).rotateX(PI / 2).translate(-0.07, 0.012, 0), laiton], [B(0.125, 0.016, 0.018, 0.025, 0.012), laiton], [B(0.016, 0.016, 0.035, 0.08, 0.012, 0.022), laiton], [B(0.016, 0.016, 0.026, 0.045, 0.012, 0.018), laiton]];
+  F.argent = [[B(0.16, 0.018, 0.08, 0, 0.009), vert], [B(0.16, 0.018, 0.08, 0.008, 0.027, 0.006).rotateY(0.14), vert], [B(0.032, 0.042, 0.088, 0, 0.022), blanc]];
+  for (const k in F) { const lots = new Map(); for (const [g, m] of F[k]) { if (!lots.has(m)) lots.set(m, []); lots.get(m).push(g); } F[k] = [...lots].map(([m, g]) => [mergeGeometries(g), m]); }
+  return F;
+}
+const etoile = () => toile(64, (g, n) => { const h = n / 2, q = g.createRadialGradient(h, h, 0, h, h, h * 0.35); q.addColorStop(0, 'rgba(255,250,225,1)'); q.addColorStop(1, 'rgba(255,215,130,0)'); g.fillStyle = q; g.fillRect(0, 0, n, n); g.fillStyle = 'rgba(255,240,200,.9)'; g.translate(h, h); for (let i = 0; i < 4; i++) { g.rotate(PI / 2); g.beginPath(); g.moveTo(-2, 0); g.lineTo(0, -h); g.lineTo(2, 0); g.fill(); } });
+
 export class Inventaire {
-  constructor({ jeu, scene, M, monde }) { Object.assign(this, { jeu, scene, M, monde }); }
-  /** objets : [{ x, y, z, objet, n }] en repère monde. */
-  semer(objets) {}
+  constructor({ jeu, scene, M, monde }) {
+    Object.assign(this, { jeu, scene, M, monde, objets: [], sac: Array(CASES).fill(null), ouvert: false, village: false, t: 0, tAvis: 0 });
+    this.formes = formes(M); this.matEclat = new THREE.SpriteMaterial({ map: etoile(), color: new THREE.Color(2.4, 2.0, 1.2), ...VOILE, blending: THREE.CustomBlending, blendDst: THREE.OneFactor });
+    this.ajouter(FERME.map(([u, y, v, objet, n]) => { const [x, z] = deMaison(u, v); return { x, y, z, objet, n }; }));
+    const p = $('sac'), choisir = e => e.target.closest?.('button[data-i]'); p.onclick = e => { const b = choisir(e); if (b) this[b.dataset.a](+b.dataset.i); else if (e.target === p) this.fermer(); }; p.oncontextmenu = e => { e.preventDefault(); const b = choisir(e); if (b) this.jeter(+b.dataset.i); };
+    document.addEventListener('pointerlockchange', () => { if (this.ouvert && document.pointerLockElement) document.exitPointerLock(); });
+  }
+  /** objets : [{ x, y, z, objet, n }] en repère monde. Munitions : n jusqu'à 5 compte des boîtes de 12, au-delà des cartouches. */
+  semer(objets = []) {
+    const ext = objets.map(q => q.objet === 'munitions' && (q.n || 1) <= 5 ? { ...q, n: (q.n || 1) * 12 } : q);
+    if (!this.village) { this.village = true; ext.push(...VILLE.map(([x, y, z, objet, n]) => ({ x, y, z, objet, n }))); } this.ajouter(ext);
+  }
+  ajouter(objets) {
+    for (const q of objets) {
+      if (!OBJETS[q.objet]) { console.warn('objet inconnu : ' + q.objet); continue; }
+      const y = Math.max(q.y, this.monde.sol(q.x, q.z, q.y + 0.3)), o = new THREE.Group(), modele = new THREE.Group(), eclat = new THREE.Sprite(this.matEclat); for (const [g, m] of this.formes[q.objet]) { const x = new THREE.Mesh(g, m); x.receiveShadow = true; modele.add(x); }
+      const it = { type: 'objet', objet: q.objet, n: q.n || 1, x: q.x, y, z: q.z, o, eclat, phase: Math.random() * 9, pris: false, get libelle() { const d = OBJETS[this.objet]; return 'Prendre : ' + d.nom + (d.unite ? ` (${this.n}${d.unite})` : this.n > 1 ? ' × ' + this.n : ''); }, utiliser: () => this.prendre(it) };
+      modele.rotation.y = it.phase * 1.7; modele.scale.setScalar(1.15); eclat.position.y = q.objet === 'essence' ? 0.42 : q.objet === 'eau' ? 0.34 : 0.19; eclat.scale.setScalar(0); o.add(modele, eclat); o.position.set(it.x, y, it.z); o.name = 'butin'; o.visible = false; this.scene.add(o); this.objets.push(it);
+    }
+  }
+  // ------------------------------------------------------------------ ramassage
+  /** Vrai si rien ne sépare la poitrine du personnage de l'objet. */
+  vu(j, it) { const a = V(j.x, j.y + 1.3, j.z), d = V(it.x, it.y + 0.1, it.z).sub(a), l = d.length(); return !this.monde.rayon(a, d.divideScalar(l), l - 0.1); }
+  /** L'objet le mieux placé devant le personnage, s'il bat la note m : [objet, note] ou null. */
+  chercher(j, fx, fz, m) {
+    let b = null; for (const it of this.objets) { const dx = it.x - j.x, dz = it.z - j.z, h = it.y - j.y; if (Math.abs(dx) > 1.7 || Math.abs(dz) > 1.7 || h < -0.6 || h > 1.75) continue; const d = Math.hypot(dx, dz); if (d > 1.7) continue; const c = d > 0.01 ? (dx * fx + dz * fz) / d : 1; if (c < 0.15 && d > 0.6) continue; const s = d - c * 0.9; if (s >= m || !this.vu(j, it)) continue; m = s; b = it; }
+    return b && [b, m];
+  }
+  /** Range n unités dans le sac ; renvoie la quantité qui a trouvé place. */
+  mettre(objet, n) {
+    const max = OBJETS[objet].pile; let reste = n; for (const s of this.sac) if (s?.objet === objet && reste > 0) { const k = Math.min(reste, max - s.n); s.n += k; reste -= k; }
+    for (let i = 0; i < CASES && reste > 0; i++) if (!this.sac[i]) { const k = Math.min(reste, max); this.sac[i] = { objet, n: k }; reste -= k; } return n - reste;
+  }
+  prendre(it) {
+    if (it.pris) return; const d = OBJETS[it.objet], k = this.mettre(it.objet, it.n); if (!k) { this.jeu.son.jouer('vide'); return this.avis('Le sac est plein'); } it.n -= k; this.jeu.son.jouer(it.objet === 'munitions' ? 'munitions' : 'chargeur');
+    this.avis(`+ ${k}${d.unite || ' ×'} ${d.unite ? '' : d.nom}${it.n ? ' (le sac est plein)' : ''}`.trim()); if (!it.n) { it.pris = true; this.scene.remove(it.o); this.objets.splice(this.objets.indexOf(it), 1); }
+  }
+  // ------------------------------------------------------------------ sac
+  utiliser(i) {
+    const s = this.sac[i]; if (!s) return; const d = OBJETS[s.objet], j = this.jeu;
+    if (d.soin) { if ((j.vie ?? 1) >= 0.995) return this.avis('Tu n’es pas blessé'); j.vie = Math.min(1, (j.vie ?? 1) + d.soin); s.n--; j.son.jouer('chargeur'); this.avis(`${d.nom} : santé à ${Math.round(j.vie * 100)} %`); }
+    else if (s.objet === 'munitions') { j.arme.reserve += s.n; this.avis(`+ ${s.n} cartouches dans la réserve (${j.arme.reserve})`); s.n = 0; j.son.jouer('munitions'); } else return this.avis(d.texte);
+    if (s.n <= 0) this.sac[i] = null; this.dessiner();
+  }
+  /** Repose une case entière aux pieds du personnage. */
+  jeter(i) {
+    const s = this.sac[i], j = this.jeu; if (!s) return; if (j.mode !== 'pied') return this.avis('Descends d’abord du pick-up'); const p = { x: j.x + Math.sin(j.cy) * 0.7, z: j.z + Math.cos(j.cy) * 0.7 }; this.monde.pousser(p, 0.18, j.y + 0.2, j.y + 1.5); let y = this.monde.sol(p.x, p.z, j.y);
+    if (y < j.y - 0.6 || !this.vu(j, { x: p.x, y, z: p.z })) { p.x = j.x; p.z = j.z; y = j.y; } this.ajouter([{ x: p.x, y, z: p.z, objet: s.objet, n: s.n }]); this.sac[i] = null; j.son.jouer('douille'); this.dessiner();
+  }
+  ouvrir() {
+    const j = this.jeu; if (this.ouvert || j.transition || (j.mode !== 'pied' && j.mode !== 'volant')) return; this.ouvert = true; j.T.clear(); j.arme.vise = false; j.verrou = false; document.exitPointerLock?.(); this.dessiner(); $('sac').hidden = false;
+  }
+  fermer(reprendre = true) { if (!this.ouvert) return; this.ouvert = false; $('sac').hidden = true; if (reprendre) this.jeu.verrouiller(); }
+  basculer() { if (this.ouvert) this.fermer(); else this.ouvrir(); }
+  dessiner() {
+    if (!$('sac')) return; $('sac-place').textContent = `${this.sac.filter(Boolean).length} / ${CASES} cases`; $('sac-cases').innerHTML = this.sac.map((s, i) => { const t = (i + 1) % 10; if (!s) return `<li class="vide"><kbd>${t}</kbd></li>`; const d = OBJETS[s.objet]; return `<li><kbd>${t}</kbd><b>${d.unite ? s.n + d.unite : '× ' + s.n}</b><svg viewBox="0 0 24 24">${ICONES[s.objet]}</svg><strong>${d.nom}</strong><p>${d.texte}</p><div><button data-a="utiliser" data-i="${i}">${d.verbe}</button><button data-a="jeter" data-i="${i}">Jeter</button></div></li>`; }).join('');
+  }
+  avis(texte) { const e = $('avis'); e.textContent = texte; e.hidden = false; this.tAvis = Math.max(2.2, texte.length * 0.06); }
+  /** Chaque image : éclats, objets lointains cachés, jauge de santé. */
+  maj(dt) {
+    const j = this.jeu; this.t += dt; if (this.tAvis > 0 && (this.tAvis -= dt) <= 0) $('avis').hidden = true; if (this.ouvert) { const v = Math.round((j.vie ?? 1) * 100); $('sac-sante').textContent = v + ' %'; $('sac-jauge').style.width = v + '%'; }
+    for (const it of this.objets) { const dy = Math.abs(it.y - j.y), v = it.o.visible = dy < (it.y < -1 || j.y < -1 ? 2.6 : 12) && (it.x - j.x) ** 2 + (it.z - j.z) ** 2 < 900; if (v) it.eclat.scale.setScalar(0.02 + 0.17 * Math.max(0, Math.sin(this.t * 2.1 + it.phase)) ** 14); }
+  }
 }
