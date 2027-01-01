@@ -6,7 +6,7 @@
 | **La Crique des Mouettes** | `crique/` | Balade sur une île de pêcheurs, hélicoptère et hydravion | aucune |
 | **Tidewater Rescue** | `tidewater/` | Base de sauvetage en mer à explorer | environ 600 Mo |
 | **Perdition** | `zombie/` | Survie contre les morts au Texas, 1887 : une ville et sa mine, puis une évasion de prison | aucune |
-| **Néréide** | `cite/` | Cité futuriste sur l'océan : survol, et visite à pied de la grande flèche | aucune |
+| **Néréide** | `cite/` | Cité futuriste sur l'océan : survol, visite à pied de la grande flèche et anneau vers trois planètes | aucune |
 
 Les cinq jeux utilisent Three.js r188 (WebGL2), dont une copie est dans `vendor/three/` (paquet npm `three` 0.188.0 : `build/` et `examples/jsm/`).
 
@@ -46,8 +46,12 @@ Une cité sur l'océan, entièrement générée par code. On commence à pied da
 | Souris, ZQSD / WASD | Regarder, marcher |
 | Maj, Espace | Courir, sauter |
 | V | Vue subjective ou extérieure |
-| E, puis 1 à 8 | Appeler l'ascenseur, choisir l'étage |
-| F | Survol de la cité |
+| E, puis 1 à 9 | Appeler l'ascenseur, choisir l'étage |
+| E au pupitre de l'anneau, puis 1 à 3 | Composer une destination |
+| F | Survol de la cité (à Néréide seulement) |
+| H | Masquer l'affichage |
+
+La salle de l'anneau (étage 2) mène à trois planètes : Akhra, les sables jumeaux ; Vyrn, la nuit de givre ; Oumbé, la forêt géante. Une fois le passage ouvert, franchir l'anneau. Sur chaque planète, le pupitre de l'anneau permet de revenir à Néréide (1) ou de partir vers une autre planète (2 ou 3).
 
 ## Mettre en ligne
 

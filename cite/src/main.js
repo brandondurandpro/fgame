@@ -1,4 +1,5 @@
 // Néréide : une cité sur l'océan. On commence à pied dans le hall de la flèche ; F pour survoler la ville.
+// Dans la salle de l'anneau, trois planètes (src/mondes/).
 import * as THREE from 'three';
 import { clamp } from '../../src/util.js';
 import { creerCiel, HORIZON, SOLEIL } from './ciel.js';
@@ -7,6 +8,11 @@ import { batirCite } from './cite.js';
 import { texturesVitraux, NIVEAUX, BALCONS, indice, distances, NORMALE, EP } from './tour.js';
 import { creerInterieur } from './interieur.js';
 import { creerJoueur } from './joueur.js';
+import { ANNEAU } from './niveaux/portail.js';
+import { creerRelais } from './mondes/physique.js';
+import { creerAnneau } from './mondes/anneau.js';
+import { creerVoyage } from './mondes/voyage.js';
+import { destinationsDepuis } from './mondes/planetes/index.js';
 
 const params = new URLSearchParams(location.search), $ = id => document.getElementById(id);
 const VIEWS = {
@@ -24,7 +30,8 @@ const PHOTOS = {
 const DEPART = { x: 0, y: NIVEAUX[0].y, z: 20, yaw: 0, pitch: -0.06, vue: 'ext' };
 const AIDE = {
   vol: 'Clic : regarder (Échap pour sortir) · <b>ZQSD / WASD / flèches</b> voler · <b>Espace</b> monter · <b>C</b> descendre · <b>Maj</b> vite · molette : vitesse · <b>1</b> vue d\'ensemble <b>2</b> au ras de l\'eau <b>3</b> le centre <b>4</b> jardins et ponts · <b>F</b> retour dans la tour · <b>H</b> masquer',
-  pied: 'Clic : regarder (Échap pour sortir) · <b>ZQSD / WASD / flèches</b> marcher · <b>Maj</b> courir · <b>Espace</b> sauter · <b>V</b> vue subjective / extérieure · <b>E</b> ascenseur · <b>F</b> survoler la cité · <b>H</b> masquer',
+  pied: 'Clic : regarder (Échap pour sortir) · <b>ZQSD / WASD / flèches</b> marcher · <b>Maj</b> courir · <b>Espace</b> sauter · <b>V</b> vue subjective / extérieure · <b>E</b> ascenseur, pupitre de l\'anneau · <b>F</b> survoler la cité · <b>H</b> masquer',
+  planete: 'Clic : regarder (Échap pour sortir) · <b>ZQSD / WASD / flèches</b> marcher · <b>Maj</b> courir · <b>Espace</b> sauter · <b>V</b> vue subjective / extérieure · <b>E</b> pupitre de l\'anneau (retour vers Néréide) · <b>H</b> masquer',
 };
 
 async function start() {
@@ -58,21 +65,34 @@ async function start() {
 
   const vitraux = texturesVitraux();
   await step0('Océan…'); const mer = creerMer(scene, q);
-  await step0('Cité…'); const cite = batirCite(scene, q, Math.min(8, renderer.capabilities.getMaxAnisotropy()), vitraux);
+  const aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  await step0('Cité…'); const cite = batirCite(scene, q, aniso, vitraux);
   await step0('La tour…'); const interieur = creerInterieur(renderer, vitraux, q), monde = interieur.monde;
-  await step0('Personnage…'); const joueur = creerJoueur(interieur.scene, monde);
+  await step0('L’anneau…');
+  const anneau = creerAnneau({ scene: interieur.salle('anneau'), position: new THREE.Vector3(ANNEAU.x, ANNEAU.y, ANNEAU.z), cap: ANNEAU.cap, rayon: ANNEAU.rayon, destinations: destinationsDepuis('nereide'), aniso });
+  monde.brancher('anneau', anneau);
+  // le relais : le personnage reste le même quand le monde sous ses pieds change
+  await step0('Personnage…'); const relais = creerRelais(monde), joueur = creerJoueur(interieur.scene, relais);
 
   // --- état : à pied, en survol, ou cadrage intérieur fixe ---
   const etat = { mode: 'pied', vol: { pos: new THREE.Vector3(), yaw: 0, pitch: 0, vitesse: 140 }, yaw: 0, pitch: 0 }, keys = new Set();
   VIEWS.pres = cite.pres;
+  const aide = () => { $('help').innerHTML = AIDE[etat.mode === 'vol' ? 'vol' : voyage.planete ? 'planete' : 'pied']; };
+  const voyage = creerVoyage({
+    renderer, q, joueur, relais, oeil, origine: { scene: interieur.scene, monde, anneau, exposition: 0.8 },
+    surArrivee: ({ yaw, pitch }) => { etat.yaw = yaw; etat.pitch = pitch; joueur.cadrer(oeil, yaw, pitch); aide(); },
+  });
+  /** Les vues et les mises en place sont celles de Néréide : on y revient d'abord. */
+  const rentrer = () => { if (voyage.planete) voyage.allerImmediat('nereide'); };
   const regard = (de, vers) => { const d = new THREE.Vector3(...vers).sub(new THREE.Vector3(...de)).normalize(); return [Math.atan2(-d.x, -d.z), Math.asin(d.y)]; };
   const ouverture = fov => { oeil.fov = fov; oeil.updateProjectionMatrix(); };
   function mode(m) {
     etat.mode = m; keys.clear();
-    $('help').innerHTML = AIDE[m === 'vol' ? 'vol' : 'pied']; $('invite').hidden = true;
+    aide(); $('invite').hidden = true;
     joueur.corps.visible = m === 'pied'; interieur.tache.visible = m === 'pied';
   }
   function view(name) {
+    rentrer();
     if (PHOTOS[name]) {
       const p = PHOTOS[name]; mode('photo'); ouverture(p.fov);
       oeil.position.set(...p.cam); [etat.yaw, etat.pitch] = regard(p.cam, p.vers); oeil.rotation.set(etat.pitch, etat.yaw, 0, 'YXZ');
@@ -85,6 +105,7 @@ async function start() {
   /** Replace le personnage à pied (départ du hall par défaut). */
   function pied(o = {}) {
     const p = { ...DEPART, ...o };
+    rentrer();
     mode('pied'); etat.yaw = p.yaw; etat.pitch = p.pitch; joueur.etat.vue = p.vue;
     joueur.placer(p.x, p.y, p.z, p.cap ?? p.yaw + Math.PI); joueur.cadrer(oeil, etat.yaw, etat.pitch); ouverture(p.vue === 'subj' ? 72 : 62);
   }
@@ -99,18 +120,21 @@ async function start() {
   addEventListener('keydown', e => {
     if (e.ctrlKey || e.metaKey) return;
     keys.add(e.code); if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
+    // l'anneau d'abord : E au pupitre puis un chiffre (il ne consomme rien ailleurs ; pendant la traversée, il retient E)
+    if (etat.mode === 'pied' && !e.repeat && voyage.touche(e.code)) return;
+    const ici = !voyage.planete;   // ascenseur et survol n'existent qu'à Néréide
     const chiffre = /^(?:Digit|Numpad)([1-9])$/.exec(e.code)?.[1];
     if (chiffre) {
       if (etat.mode === 'vol') { if (chiffre <= 4) view(Object.keys(VIEWS)[chiffre - 1]); }
-      else if (etat.mode === 'pied' && monde.dansCabine(joueur.pos) && chiffre <= NIVEAUX.length) monde.appeler(chiffre - 1);
+      else if (etat.mode === 'pied' && ici && monde.dansCabine(joueur.pos) && chiffre <= NIVEAUX.length) monde.appeler(chiffre - 1);
     }
     if (e.repeat) return;
-    if (e.code === 'KeyF') {
+    if (e.code === 'KeyF' && ici && !voyage.enTransit) {
       if (etat.mode === 'vol') { mode('pied'); ouverture(joueur.etat.vue === 'subj' ? 72 : 62); etat.yaw = etat.retour?.[0] ?? 0; etat.pitch = etat.retour?.[1] ?? 0; }
       else { etat.retour = [etat.yaw, etat.pitch]; if (!etat.vu) { view('reference'); etat.vu = true; } else mode('vol'); }
     }
     if (e.code === 'KeyV' && etat.mode === 'pied') { joueur.etat.vue = joueur.etat.vue === 'subj' ? 'ext' : 'subj'; ouverture(joueur.etat.vue === 'subj' ? 72 : 62); }
-    if (e.code === 'KeyE' && etat.mode === 'pied') ascenseur();
+    if (e.code === 'KeyE' && etat.mode === 'pied' && ici) ascenseur();
     if (e.code === 'KeyH') $('hud').hidden = !$('hud').hidden;
   });
   addEventListener('keyup', e => keys.delete(e.code)); addEventListener('blur', () => keys.clear());
@@ -130,7 +154,8 @@ async function start() {
 
   let t = 0, last = performance.now(), fps = 60;
   const k = (...codes) => codes.some(c => keys.has(c)) ? 1 : 0;
-  const commandes = () => ({ av: k('KeyW', 'ArrowUp') - k('KeyS', 'ArrowDown'), cote: k('KeyD', 'ArrowRight') - k('KeyA', 'ArrowLeft'), course: k('ShiftLeft', 'ShiftRight'), saut: k('Space') });
+  const commandes = () => voyage.fige ? { av: 0, cote: 0, course: 0, saut: 0 }
+    : { av: k('KeyW', 'ArrowUp') - k('KeyS', 'ArrowDown'), cote: k('KeyD', 'ArrowRight') - k('KeyA', 'ArrowLeft'), course: k('ShiftLeft', 'ShiftRight'), saut: k('Space') };
 
   function dehors(cam) { renderer.toneMappingExposure = 1; ciel.position.copy(cam.position); nuages.position.copy(cam.position); mer(t); renderer.render(scene, cam); }
   // dedans, on garde une pénombre chaude
@@ -155,18 +180,13 @@ async function start() {
     return baies.some(b => champ.intersectsBox(b));
   }
 
-  const step = dt => {
-    t += dt; renderer.info.reset();
+  function dessinerNereide() {
     if (etat.mode === 'vol') {
-      const a = etat.vol, { av, cote } = commandes(), haut = k('Space') - k('KeyC');
-      const v = a.vitesse * (k('ShiftLeft', 'ShiftRight') ? 4 : 1) * dt, cp = Math.cos(a.pitch), sy = Math.sin(a.yaw), cy = Math.cos(a.yaw);
-      a.pos.x += (-sy * cp * av + cy * cote) * v; a.pos.z += (-cy * cp * av - sy * cote) * v; a.pos.y += (Math.sin(a.pitch) * av + haut) * v;
-      a.pos.y = clamp(a.pos.y, 4, 2500); a.pos.x = clamp(a.pos.x, -6000, 6000); a.pos.z = clamp(a.pos.z, -6000, 6000);
+      const a = etat.vol;
       camera.layers.enable(2); camera.layers.enable(3); camera.fov = 40; camera.near = 3; camera.updateProjectionMatrix(); camera.position.copy(a.pos); camera.rotation.set(a.pitch, a.yaw, 0, 'YXZ');
       dehors(camera);
       return;
     }
-    if (etat.mode === 'pied') { joueur.avancer(dt, commandes(), etat.yaw); joueur.cadrer(oeil, etat.yaw, etat.pitch); }
     interieur.actualiser(etat.mode === 'pied' ? joueur.pos : oeil.position, oeil.position);
     // salle fermée : ni la ville ni la mer (et son reflet) ne sont calculées
     if (aCielOuvert()) {
@@ -177,15 +197,29 @@ async function start() {
       interieur.scene.background = null; renderer.autoClear = false; renderer.clearDepth();
       dedans(); renderer.autoClear = true;
     } else { interieur.scene.background = interieur.FOND; dedans(); }
+  }
+
+  const step = dt => {
+    t += dt; renderer.info.reset();
+    if (etat.mode === 'vol') {
+      const a = etat.vol, { av, cote } = commandes(), haut = k('Space') - k('KeyC');
+      const v = a.vitesse * (k('ShiftLeft', 'ShiftRight') ? 4 : 1) * dt, cp = Math.cos(a.pitch), sy = Math.sin(a.yaw), cy = Math.cos(a.yaw);
+      a.pos.x += (-sy * cp * av + cy * cote) * v; a.pos.z += (-cy * cp * av - sy * cote) * v; a.pos.y += (Math.sin(a.pitch) * av + haut) * v;
+      a.pos.y = clamp(a.pos.y, 4, 2500); a.pos.x = clamp(a.pos.x, -6000, 6000); a.pos.z = clamp(a.pos.z, -6000, 6000);
+    } else if (etat.mode === 'pied') { joueur.avancer(dt, commandes(), etat.yaw); joueur.cadrer(oeil, etat.yaw, etat.pitch); }
+    voyage.actualiser(dt);                               // l'anneau, la traversée, la planète
+    if (!voyage.rendre(oeil)) dessinerNereide();         // sur une planète, ni la tour ni la ville ne sont calculées
+    voyage.dessinerVoile();
   };
 
   function affichage() {
-    const p = joueur.pos, marche = etat.mode === 'pied';
-    const lieu = etat.mode === 'vol' ? '' : ` · ${NIVEAUX[niveauCourant(marche ? p.y : oeil.position.y)].nom}${marche ? ` (${Math.round(p.y - NIVEAUX[0].y)} m)` : ''}`;
+    const p = joueur.pos, marche = etat.mode === 'pied', planete = voyage.planete;
+    const lieu = planete ? ` · ${planete.nom}` : etat.mode === 'vol' ? '' : ` · ${NIVEAUX[niveauCourant(marche ? p.y : oeil.position.y)].nom}${marche ? ` (${Math.round(p.y - NIVEAUX[0].y)} m)` : ''}`;
     $('status').textContent = `${Math.round(fps)} images/s · qualité ${q}${lieu}`;
     let invite = '';
-    if (marche && monde.dansCabine(p)) invite = `<b>Ascenseur</b> · E : niveau suivant<br>${NIVEAUX.map((n, i) => `<b>${i + 1}</b> ${n.nom}`).join(' · ')}`;
-    else if (marche && monde.devantPorte(p) && !(monde.cab.v === 0 && Math.abs(monde.cab.y - p.y) < 0.6)) invite = monde.cab.v ? 'L’ascenseur arrive…' : '<b>E</b> : appeler l’ascenseur';
+    if (marche && !planete && monde.dansCabine(p)) invite = `<b>Ascenseur</b> · E : niveau suivant<br>${NIVEAUX.map((n, i) => `<b>${i + 1}</b> ${n.nom}`).join(' · ')}`;
+    else if (marche && !planete && monde.devantPorte(p) && !(monde.cab.v === 0 && Math.abs(monde.cab.y - p.y) < 0.6)) invite = monde.cab.v ? 'L’ascenseur arrive…' : '<b>E</b> : appeler l’ascenseur';
+    else if (marche && (planete || Math.abs(p.y - ANNEAU.y) < 3)) invite = voyage.invite();
     if ($('invite').innerHTML !== invite) $('invite').innerHTML = invite;
     $('invite').hidden = !invite;
   }
@@ -202,11 +236,14 @@ async function start() {
   renderer.setAnimationLoop(loop);
 
   window.GAME = {
-    renderer, scene, camera, oeil, view, pied, cite, interieur, monde, joueur, etat,
+    renderer, scene, camera, oeil, view, pied, cite, interieur, monde, joueur, etat, voyage, anneau, relais,
     advance(n, dt = 1 / 30) { for (let i = 0; i < n; i++) step(dt); affichage(); },
     /** Fait avancer la physique sans rien dessiner (parcours automatiques). */
-    simuler(n, dt = 1 / 60) { for (let i = 0; i < n; i++) joueur.avancer(dt, commandes(), etat.yaw); joueur.cadrer(oeil, etat.yaw, etat.pitch); },
-    stats() { return { calls: renderer.info.render.calls, tris: renderer.info.render.triangles, ...cite.stats, quality: q }; },
+    simuler(n, dt = 1 / 60) { for (let i = 0; i < n; i++) { joueur.avancer(dt, commandes(), etat.yaw); voyage.actualiser(dt); } joueur.cadrer(oeil, etat.yaw, etat.pitch); },
+    stats() {
+      const { render, memory, programs } = renderer.info;
+      return { calls: render.calls, tris: render.triangles, geometries: memory.geometries, textures: memory.textures, programmes: programs.length, lieu: voyage.lieu, ...cite.stats, quality: q };
+    },
     stop() { renderer.setAnimationLoop(null); }, start() { last = performance.now(); renderer.setAnimationLoop(loop); },
   };
   if (params.has('view')) view(params.get('view'));
