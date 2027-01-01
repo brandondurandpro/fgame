@@ -9,10 +9,34 @@ export const CAGE = { x0: 0.35, x1: 3.45, z0: 17.0, z1: 23.65, pal: 18.35, mi: 2
 export const BASSIN = { x0: 5.0, x1: 16.4, z0: 3.4, z1: 12.4, fond: 17.62, plage: 18.77, eau: 18.62, bord: 15.4 };
 export const VERRIERE = { x0: 5.6, x1: 15.8, z0: 3.9, z1: 11.9 };
 export const ESCALATOR = { x0: 8.6, x1: 11.4, z0: 8.2, z1: 14.6, bas: 7.4 };
-/** Fenêtres et vitrines : [début, fin, bas, haut] le long de x (nord) ou de z (est). */
-export const BAIES = (() => {
-  const T = TOUR, n = 6, e = 7, pn = T.L / n, pe = T.P / e, h = j => T.RDC + j * T.FH + 0.88, nord = [[[0.5, 6.1667, 0.55, 3.8], [7.1667, 12.8333, 0, 3.8], [13.8333, 19.5, 0.55, 3.8]]], est = [[[0.5, 7.5, 0.55, 3.8], [8.5, 15.5, 0.55, 3.8], [16.5, 23.5, 0.55, 3.8]]];
-  for (let j = 0; j < 4; j++) { nord.push(Array.from({ length: n }, (_, i) => [(i + 0.5) * pn - 0.85, (i + 0.5) * pn + 0.85, h(j), h(j) + 2.2])); est.push(Array.from({ length: e }, (_, i) => [(i + 0.5) * pe - 0.85, (i + 0.5) * pe + 0.85, h(j), h(j) + 2.2])); } return { nord, est };
-})();
-/** Étage (0 à 4, 5 pour le toit) d'un point du monde, ou -1 hors de l'immeuble. */
-export function etageDe(x, y, z, m = 0) { const u = x - TOUR.x, v = z - TOUR.z; if (u < -m || u > TOUR.L + m || v < -m || v > TOUR.P + m || y < -1 || y > 32) return -1; for (let k = 4; k >= 0; k--) if (y >= TOUR.F[k] - 0.35) return y > TOUR.TOIT - 0.35 ? 5 : k; return 0; }
+/**
+ * Fenêtres et vitrines d'un immeuble de L × P : [début, fin, bas, haut] le long de x (nord) ou de z (est).
+ * Mêmes découpes que la façade dessinée par ville.js (travées de 3,3 m, vitrines doubles au rez-de-chaussée, porte dans la 2e vitrine nord).
+ */
+export function baies(L, P) {
+  const T = TOUR, h = j => T.RDC + j * T.FH + 0.88, rive = (l, porte) => { const n = Math.max(1, Math.floor(l / 6.6)), c = l / n; return Array.from({ length: n }, (_, i) => [i * c + 0.5, (i + 1) * c - 0.5, porte && i === 1 ? 0 : 0.55, 3.8]); };
+  const etage = (l, j) => { const n = Math.floor(l / 3.3), p = l / n; return Array.from({ length: n }, (_, i) => [(i + 0.5) * p - 0.85, (i + 0.5) * p + 0.85, h(j), h(j) + 2.2]); };
+  const nord = [rive(L, true)], est = [rive(P, false)]; for (let j = 0; j < 4; j++) { nord.push(etage(L, j)); est.push(etage(P, j)); } return { nord, est };
+}
+export const BAIES = baies(TOUR.L, TOUR.P);
+/** Cage d'escalier, au coin sud-ouest : mêmes cotes que le Sirocco, calées sur le mur sud. */
+export const cageDe = P => ({ x0: CAGE.x0, x1: CAGE.x1, z0: P - 7.0, z1: P - 0.35, pal: P - 5.65, mi: P - 2.0 });
+/**
+ * Les immeubles visitables, en repère monde (coin nord-ouest en x, z). Tous ont les hauteurs d'étage du Sirocco ;
+ * les décors sont dans les modules nommés par `module`, chargés quand on approche.
+ * sons : bruit des pas par étage ('terre' étouffé, 'beton', 'metal', 'bois').
+ */
+const etages = L => L.map(([cle, nom, sur, blanc, son = 'beton']) => ({ cle, nom, sur, blanc, son }));
+export const IMMEUBLES = [
+  { cle: 'sirocco', nom: 'Le Sirocco', x: TOUR.x, z: TOUR.z, L: TOUR.L, P: TOUR.P, lumiere: 'tour', etages: ETAGES.map((e, k) => ({ ...e, son: ['beton', 'terre', 'terre', 'terre', 'beton', 'beton'][k] })) },
+  { cle: 'hopital', nom: 'Hôpital Sainte-Odile', x: 273, z: -29, L: 22, P: 24, module: './hopital.js', ombre: 29.8, lueurs: [0x4c5a48, 0x5a4a26, 0x1c4a40, 0x232c4e, 0x4a2450], enseigne: { titre: 'HÔPITAL SAINTE-ODILE', sous: 'URGENCES  ·  BLOC  ·  LABORATOIRE  ·  HÉLIPORT', fond: '#e4e2d6', bord: '#8c1d18', c: '#8c1d18' }, facade: { c: [0.90, 0.95, 0.90], eca: 0.7 }, etages: etages([['urgences', 'Accueil et urgences', 'Rez-de-chaussée', 0.35], ['chambres', 'Chambres', '1er étage', 0.4], ['bloc', 'Bloc opératoire', '2e étage', 0.3], ['labo', 'Laboratoire', '3e étage', 0.35], ['serre', 'Serre médicinale', '4e étage', 0.3, 'terre'], ['heliport', 'Héliport', 'Sainte-Odile', 0]]) },
+  { cle: 'musee', nom: 'Muséum Sainte-Aubépine', x: 339, z: 13, L: 24, P: 26, module: './musee.js', ombre: 26.5, lueurs: [0x5a3226, 0x2c4426, 0x6a4a14, 0x0c3a5a, 0x1c1646], enseigne: { titre: 'MUSÉUM SAINTE-AUBÉPINE', sous: 'DINOSAURES  ·  ÉGYPTE  ·  FONDS MARINS  ·  PLANÉTARIUM', fond: '#1e2a24', bord: '#c8a048', c: '#e8d8a0' }, facade: { c: [1.0, 0.94, 0.80], eca: 0.25 }, etages: etages([['hall', 'Grand hall', 'Rez-de-chaussée', 0.35], ['dinosaures', 'Dinosaures', '1er étage', 0.4], ['egypte', 'Égypte ancienne', '2e étage', 0.35, 'terre'], ['ocean', 'Fonds marins', '3e étage', 0.4], ['planetarium', 'Planétarium', '4e étage', 0.25, 'terre'], ['observatoire', 'Observatoire', 'Sainte-Aubépine', 0]]) },
+  { cle: 'hotel', nom: 'Grand Hôtel des Brumes', x: 367, z: 10, L: 20, P: 24, module: './hotel.js', ombre: 29.8, lueurs: [0x6a4418, 0x5a1a1c, 0x2c3c1c, 0x1a5a8a, 0x5a2448], enseigne: { titre: 'GRAND HÔTEL DES BRUMES', sous: 'RESTAURANT  ·  BIBLIOTHÈQUE  ·  PATINOIRE  ·  SUITES', fond: '#241018', bord: '#c8a048', c: '#e8d090' }, facade: { c: [1.05, 0.86, 0.80], eca: 0.6 }, etages: etages([['reception', 'Réception', 'Rez-de-chaussée', 0.35], ['restaurant', 'Restaurant', '1er étage', 0.4], ['bibliotheque', 'Bibliothèque', '2e étage', 0.4], ['patinoire', 'Patinoire', '3e étage', 0.25], ['suite', 'Suite royale', '4e étage', 0.4], ['potager', 'Potager', 'Toit des Brumes', 0, 'terre']]) },
+];
+for (const b of IMMEUBLES) { b.cage = cageDe(b.P); b.baies = baies(b.L, b.P); }
+/** Immeuble dont l'emprise (à m près) contient le point, ou null. */
+export function immeubleDe(x, y, z, m = 0) { if (y < -1 || y > 32) return null; for (const b of IMMEUBLES) { const u = x - b.x, v = z - b.z; if (u >= -m && u <= b.L + m && v >= -m && v <= b.P + m) return b; } return null; }
+/** Étage (0 à 4, 5 pour le toit) d'un point du monde, ou -1 hors des immeubles. */
+export function etageDe(x, y, z, m = 0) { if (!immeubleDe(x, y, z, m)) return -1; for (let k = 4; k >= 0; k--) if (y >= TOUR.F[k] - 0.35) return y > TOUR.TOIT - 0.35 ? 5 : k; return 0; }
+/** Distance au sol entre un point et l'emprise d'un immeuble. */
+export const distanceA = (b, x, z) => Math.hypot(Math.max(0, b.x - x, x - b.x - b.L), Math.max(0, b.z - z, z - b.z - b.P));

@@ -4,7 +4,7 @@ import { Rig } from '../../zombie/src/rig.js';
 import { equiper } from './matieres.js';
 import { V, hasard, bruit, clamp, lerp, doux } from './outils.js';
 import { VILLE, bordIlot, enVille } from './relief.js';
-import { etageDe } from './plan.js';
+import { etageDe, immeubleDe } from './plan.js';
 
 const PI = Math.PI, TAU = PI * 2, amorti = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), ecart = (a, b) => { let d = (b - a) % TAU; if (d > PI) d -= TAU; if (d < -PI) d += TAU; return d; };
 /** Habitants : silhouettes contemporaines, décrites comme les KINDS de zombie/src/models/undead.js. */
@@ -35,11 +35,16 @@ export const sculpterMorts = atelier => Promise.all(Object.keys(HABITANTS).flatM
 
 export class Horde {
   constructor(corps, { groupe, monde, son, nb = 14, places = [], visible = () => true }) {
-    this.visible = visible; const T = monde.tour; this.dans = (x, z) => T && x > T.x0 && x < T.x1 && z > T.z0 && z < T.z1; this.haut = (x, z, y) => this.dans(x, z) ? monde.sol(x, z, y) : monde.hauteur(x, z);
+    this.visible = visible; this.dans = (x, z) => !!monde.chez(x, z); this.haut = (x, z, y) => this.dans(x, z) ? monde.sol(x, z, y) : monde.hauteur(x, z);
     this.monde = monde; this.son = son; this.r = hasard(66); this.g = new THREE.Group(); this.g.name = 'morts'; groupe.add(this.g); this.t = 0; this.rale = 2; this.bruit = null; const noms = Object.keys(HABITANTS), G = noms.map((_, i) => [0, 1, 2].map(l => geometrie(corps[i * 3 + l]))), r = this.r; this.L = [];
-    const sol = { floor: (x, z, y) => this.haut(x, z, y), push: (p, d, y0, y1) => monde.pousser(p, d, y0, y1, true) }; this.solRag = sol;
-    for (let i = 0; i < nb + places.length; i++) { const k = i % noms.length, rig = new Rig(G[k], matiere(TENUES[(i * 5 + 1) % TENUES.length], r() * 9)); rig.root.traverse(o => o.layers.enable(1)); for (const m of rig.meshes) m.frustumCulled = true; this.g.add(rig.root); const z = { rig, graine: r() * 50, taille: r.entre(0.95, 1.05) * (noms[k] === 'dame' ? 0.95 : 1), limp: r() < 0.6 ? (r() < 0.5 ? 0 : 1) : -1, lent: r.entre(0.40, 0.78), bras: [r() < 0.5 ? r() : 0, r() < 0.4 ? r() : 0] }; rig.root.scale.setScalar(z.taille); z.costaud = noms[k] === 'costaud'; this.L.push(z); if (i >= nb) { const q = places[i - nb]; z.chez = q; z.niveau = etageDe(q[0], q[1] + 0.2, q[2]); this.rentrer(z); } else this.placer(z, i < PLACES.length ? PLACES[i] : null); }
+    this.G = G; this.noms = noms; const sol = { floor: (x, z, y) => this.haut(x, z, y), push: (p, d, y0, y1) => monde.pousser(p, d, y0, y1, true) }; this.solRag = sol;
+    for (let i = 0; i < nb; i++) this.placer(this.creer(), i < PLACES.length ? PLACES[i] : null); this.habiter(places);
   }
+  creer() {
+    const r = this.r, noms = this.noms, i = this.L.length, k = i % noms.length, rig = new Rig(this.G[k], matiere(TENUES[(i * 5 + 1) % TENUES.length], r() * 9)); rig.root.traverse(o => o.layers.enable(1)); for (const m of rig.meshes) m.frustumCulled = true; this.g.add(rig.root); const z = { rig, graine: r() * 50, taille: r.entre(0.95, 1.05) * (noms[k] === 'dame' ? 0.95 : 1), limp: r() < 0.6 ? (r() < 0.5 ? 0 : 1) : -1, lent: r.entre(0.40, 0.78), bras: [r() < 0.5 ? r() : 0, r() < 0.4 ? r() : 0] }; rig.root.scale.setScalar(z.taille); z.costaud = noms[k] === 'costaud'; this.L.push(z); return z;
+  }
+  /** Installe les habitants d'un immeuble : places [x, y, z, cap] en repère monde. */
+  habiter(places) { for (const q of places) { const z = this.creer(); z.chez = q; z.bat = immeubleDe(q[0], q[1] + 0.2, q[2]); z.niveau = etageDe(q[0], q[1] + 0.2, q[2]); this.rentrer(z); } }
   placer(z, p, loin = null) {
     const r = this.r; for (let i = 0; i < 60; i++) { const u = p ? p[0] : r.entre(-60, 88), v = p ? p[1] : r() < 0.6 ? r.entre(-10, 10) : r.entre(8, 90), x = u + VILLE.x, w = v + VILLE.z; if (!p) { const c = { x, z: w }; if (bordIlot(u, v) < -3.5 || this.monde.pousser(c, 0.4, 0.4, 1.7, true)) continue; if (loin && Math.hypot(x - loin.x, w - loin.z) < 45) continue; } Object.assign(z, { x, z: w, y: this.monde.hauteur(x, w), pv: z.costaud ? 5 : 3, boite: 1, cap: p?.[2] ?? r() * TAU, v: 0, phase: r(), etat: 'erre', tv: 0, but: null, attente: r() * 5, tend: 0, regard: 0, voix: 0, pen: 0, dx: 0, dz: 0, sol: 0, coup: 0, bute: 0 }); z.rig.rag = null; z.rig.frozen = false; z.rig.root.quaternion.identity(); return; }
   }
@@ -52,7 +57,7 @@ export class Horde {
     this.t += dt; const J = o.jeu, P = J.pickup, volant = J.mode === 'volant', cx = o.oeil.x, cz = o.oeil.z, s = Math.sin(P.cap), k = Math.cos(P.cap), actif = J.mode === 'pied' || volant; this.g.visible = cx > 120; if (!this.g.visible) return;
     if (volant && P.moteur && Math.abs(P.v) > 1) this.appel(P.x, P.z, 34 + Math.abs(P.v) * 2); if (this.bruit && this.t - this.bruit.t > 6) this.bruit = null;
     for (const z of this.L) {
-      const dx = J.x - z.x, dz = J.z - z.z, d = z.d = Math.hypot(dx, dz), dc = Math.hypot(cx - z.x, cz - z.z), R = z.rig, tour = !!z.chez, memeNiveau = Math.abs(J.y - z.y) < 2.3; R.root.visible = dc < 150 && (!tour || this.visible(z.niveau)); if (tour && !R.root.visible) continue; R.setLod(dc < 4.2 ? 0 : dc < 15 ? 1 : 2); for (const m of R.meshes) m.castShadow = dc < 45;
+      const dx = J.x - z.x, dz = J.z - z.z, d = z.d = Math.hypot(dx, dz), dc = Math.hypot(cx - z.x, cz - z.z), R = z.rig, tour = !!z.chez, memeNiveau = Math.abs(J.y - z.y) < 2.3; R.root.visible = dc < 150 && (!tour || this.visible(z.bat, z.niveau)); if (tour && !R.root.visible) continue; R.setLod(dc < 4.2 ? 0 : dc < 15 ? 1 : 2); for (const m of R.meshes) m.castShadow = dc < 45;
       if (z.etat === 'mort') { z.sol += dt; R.ragdoll(dt); if (!tour && z.sol > 26) { R.root.position.y -= (z.sol - 26) * 0.12; if (z.sol > 34 || dc > 80) this.placer(z, null, J); } continue; }
       // choc avec le pick-up
       if (!tour) { const a = (z.x - P.x) * k - (z.z - P.z) * s, b = (z.x - P.x) * s + (z.z - P.z) * k, vit = Math.hypot(P.vx, P.vz); if (vit > 1.6 && Math.abs(a) < 1.25 && b > -2.6 && b < 2.75 && Math.sign(P.v) * b > -0.6) { R.root.position.set(z.x, z.y, z.z); z.etat = 'mort'; z.sol = 0; R.startRagdoll(V(P.vx * 1.05 + a * 1.2, 1.2 + vit * 0.16, P.vz * 1.05), this.solRag); P.vx *= 0.93; P.vz *= 0.93; this.son.jouer('corps', dc * 0.3); J.secousse = Math.max(J.secousse, 0.35); J.fauches = (J.fauches || 0) + 1; continue; } }

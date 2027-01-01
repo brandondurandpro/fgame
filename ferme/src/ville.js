@@ -5,6 +5,7 @@ import { MeshoptSimplifier } from 'three/addons/libs/meshopt_simplifier.module.j
 import { equiper } from './matieres.js';
 import { V, Lot, hasard, bruit, fbm, clamp, lerp, doux, suite, teinte, arrondi, regulier } from './outils.js';
 import { VILLE, ILOTS, TROTTOIR, bordIlot } from './relief.js';
+import { IMMEUBLES } from './plan.js';
 
 const PI = Math.PI, PLATRE = 0, BRIQUE = 2;
 
@@ -110,11 +111,13 @@ export async function creerVille(M, T, A, sol, qualite, camion) {
 
   // ---- immeubles : rive nord de la grande rue, puis îlots sud
   const BEIGE = [1.02, 0.98, 0.90], SOMBRE = [0.78, 0.70, 0.62], ROUGE = [1.5, 0.95, 0.75], BRUN = [1.05, 0.82, 0.70];
+  /** Coque creuse d'un immeuble visitable (voir plan.js). */
+  const visitable = b => ({ x: b.x - VILLE.x, z: b.z - VILLE.z, w: b.L, d: b.P, n: 4, fh: 4.2, bay: 3.3, fw: 1.7, fhh: 2.2, faces: 'ne', rdc: 4.7, creux: 1, ...b.facade });
   const L = [
     { x: -62, z: -31, w: 17, d: 20, n: 5, couche: BRIQUE, c: ROUGE, bay: 2.8 }, { x: -44.5, z: -31, w: 20, d: 20, n: 7, couche: BRIQUE, c: BRUN, bay: 2.9, casse: 0.5 }, { x: -24, z: -31, w: 21, d: 20, n: 6, couche: BRIQUE, c: [0.95, 0.78, 0.68], bay: 3.0, casse: 0.5, esc: 1 },
     { x: -2.6, z: -31, w: 19, d: 20, n: 8, c: SOMBRE, eca: 0.35, pil: 1 }, { x: 17, z: -31, w: 17, d: 20, n: 5, couche: BRIQUE, c: ROUGE, bay: 2.8, esc: 1 }, { x: 34.6, z: -31, w: 22, d: 20, n: 11, c: BEIGE, fh: 3.4, bay: 2.7 }, { x: 57.4, z: -31, w: 24, d: 20, n: 15, c: [0.92, 0.90, 0.86], fh: 3.4, bay: 2.6, det: 0 }, { x: 82, z: -31, w: 26, d: 20, n: 9, couche: BRIQUE, c: BRUN, det: 0 },
-    { x: 9, z: 53, w: 24, d: 31, n: 6, c: BEIGE, eca: 0.16, bay: 2.75, faces: 'no', pil: 1, rdc: 4.6 }, { x: 37, z: 50, w: 20, d: 24, n: 7, c: [0.86, 0.78, 0.68], eca: 0.9, bay: 3.2, faces: 'no' }, { x: 9, z: 86, w: 24, d: 30, n: 4, couche: BRIQUE, c: ROUGE, faces: 'no' },
-    { x: -34, z: 11, w: 20, d: 24, n: 4, fh: 4.2, c: [1.0, 0.92, 0.80], eca: 0.85, bay: 3.3, fw: 1.7, fhh: 2.2, faces: 'ne', rdc: 4.7, creux: 1 /* voir immeuble.js */ }, { x: -34, z: 37, w: 20, d: 26, n: 7, couche: BRIQUE, c: BRUN, faces: 'e' }, { x: -34, z: 65, w: 20, d: 40, n: 10, c: BEIGE, faces: 'e', det: 0 }, { x: -58, z: 11, w: 23, d: 24, n: 7, couche: BRIQUE, c: BRUN, faces: 'n' },
+    visitable(IMMEUBLES[2]), visitable(IMMEUBLES[3]), { x: 9, z: 86, w: 24, d: 30, n: 4, couche: BRIQUE, c: ROUGE, faces: 'no' },
+    { x: -34, z: 11, w: 20, d: 24, n: 4, fh: 4.2, c: [1.0, 0.92, 0.80], eca: 0.85, bay: 3.3, fw: 1.7, fhh: 2.2, faces: 'ne', rdc: 4.7, creux: 1 /* voir immeuble.js */ }, { x: -34, z: 37, w: 20, d: 26, n: 7, couche: BRIQUE, c: BRUN, faces: 'e' }, { x: -34, z: 65, w: 20, d: 40, n: 10, c: BEIGE, faces: 'e', det: 0 }, visitable(IMMEUBLES[1]),
     { x: 68, z: 13, w: 22, d: 22, n: 9, c: SOMBRE, faces: 'no', eca: 0.5 }, { x: 62, z: 60, w: 26, d: 30, n: 12, c: [0.9, 0.88, 0.84], det: 0 },
   ];
   for (const o of L) monter(immeuble(o, r), 'immeuble', o);
@@ -162,11 +165,11 @@ export async function creerVille(M, T, A, sol, qualite, camion) {
       if (j < etages - 1) { const s = j % 2 ? 1 : -1, a = V(-s * W * 0.40, y, 0), c = V(s * W * 0.34, y + fh, 0); for (const z of [0.35, 0.95]) { dep(); et.barre(a.clone().setZ(z), c.clone().setZ(z), 0.17, 0.035, { courbe: 0, vrille: 0, ch: 0.004 }); et.barre(a.clone().setZ(z).add(V(0, 0.85, 0)), c.clone().setZ(z).add(V(0, 0.85, 0)), 0.03, 0.03, { courbe: 0, vrille: 0, ch: 0.004 }); } for (let i = 1; i < 14; i++) { const p = a.clone().lerp(c, i / 14); bo(0.20, 0.025, 0.60, p.x, p.y, 0.65); } } }
     // échelle basculante du bas
     const y = rdc + 0.35; dep(); for (const x of [-0.25, 0.25]) et.tube([V(W * 0.3 + x, y, D), V(W * 0.3 + x, y - 2.4, D + 0.1)], 0.018, { seg: 5, pas: 1 }); for (let i = 0; i < 8; i++) bo(0.5, 0.02, 0.02, W * 0.3, y - 0.2 - i * 0.28, D + 0.02 + i * 0.01); });
-  for (const o of L) if (o.esc) secours(o.x + o.w * 0.3, o.z + o.d, 0, o.n, 4.4, 3.5); secours(9, 53 + 13, -PI / 2, 6, 4.6, 3.5); secours(-14, 37 + 9, PI / 2, 7, 4.4, 3.5);
+  for (const o of L) if (o.esc) secours(o.x + o.w * 0.3, o.z + o.d, 0, o.n, 4.4, 3.5); secours(9, 53 + 13, -PI / 2, 6, -40, 3.5) /* enterrés avec l'enseigne et l'auvent : le muséum a pris la place */; secours(-14, 37 + 9, PI / 2, 7, 4.4, 3.5);
 
   // ---- enseignes, climatiseurs, château d'eau
   const enseigne = (px, py, pz, ry, w, h, c) => { et.dans([px, py, pz, ry], () => { et.style({ c: teinte(c), u: [0.34, 0.1, r(), 0], l: [0.2, 0.6, 0.4, 0] }).boite(w, h, 0.12, { ch: 0.02 }); et.style(ACIER(0.6)); for (const y of [-h / 2, h / 2]) et.boite(w + 0.1, 0.07, 0.17, { y }); for (const x of [-w / 2, w / 2]) et.boite(0.07, h + 0.1, 0.17, { x }); }); };
-  enseigne(18, 21.5, 52.6, 0, 6.4, 1.6, '#a5713f'); enseigne(-13.0, 5.6, 14.2, 0, 1.5, 2.3, '#9aa58f'); et.style(ACIER(0.5)).boite(1.4, 0.06, 0.06, { x: -13.3, y: 6.9, z: 14.2 }); enseigne(-46, 4.0, 10.85, 0, 7, 0.7, '#3f6a63'); n.style({ c: [1, 1, 1] }); auvent(20, 24.4, 3.3, 52.8, [0.13, 0.25, 0.24], [0.42, 0.38, 0.30]);
+  enseigne(18, -30, 52.6, 0, 6.4, 1.6, '#a5713f'); enseigne(-13.0, 5.6, 14.2, 0, 1.5, 2.3, '#9aa58f'); et.style(ACIER(0.5)).boite(1.4, 0.06, 0.06, { x: -13.3, y: 6.9, z: 14.2 }); enseigne(-46, -30, 10.85, 0, 7, 0.7, '#3f6a63'); /* enterrée : l'hôpital a pris la place */ n.style({ c: [1, 1, 1] }); auvent(20, 24.4, -30, 52.8, [0.13, 0.25, 0.24], [0.42, 0.38, 0.30]);
   { const x = -34, z = -22, y = 4.4 + 7 * 3.5 + 1; for (const [a, c] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) et.style(ACIER(0.5)).cylindre(V(x + a * 1.4, y, z + c * 1.4), V(x + a * 1.1, y + 3, z + c * 1.1), 0.09, 0.09, 6); b.style({ c: [1, 1, 1], u: [0, 0.3, 0.4, 0.8] }); for (let i = 0; i < 26; i++) { const a = i / 26 * PI * 2; b.barre(V(x + Math.cos(a) * 1.75, y + 3, z + Math.sin(a) * 1.75), V(x + Math.cos(a) * 1.68, y + 6.6, z + Math.sin(a) * 1.68), 0.43, 0.05, { haut: V(-Math.sin(a), 0, Math.cos(a)) }); } et.style({ ...ACIER(0.6) }).entrer(x, y + 6.6, z).tour([[1.95, 0], [0.05, 1.3], [0, 1.32]], 26).sortir(); for (const h of [3.4, 4.6, 5.8]) et.entrer(x, y + h, z).tour([[1.79, 0], [1.80, 0.06]], 26).sortir(); et.entrer(x, y + 3, z).tour([[0, -0.1], [1.9, -0.1], [1.9, 0.02]], 26).sortir(); }
 
   // ---- poteaux de bois et fils au-dessus de la rue

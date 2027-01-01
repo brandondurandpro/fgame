@@ -26,7 +26,11 @@ export class Arme {
     const lire = n => new GLTFLoader().loadAsync(`../assets/models/${n}/${n}.gltf`), [p, b] = await Promise.all([lire('service_pistol'), munitions.length ? lire('ammo_box') : null]), mat = new Map(), hab = m => { if (!mat.has(m)) mat.set(m, this.M.habiller(m, { crasse: 0.25, marque: 0.60 })); return mat.get(m); };
     p.scene.updateMatrixWorld(true); p.scene.traverse(m => { if (!m.isMesh || !/_a$/.test(m.name) && !/_a$/.test(m.parent?.name || '')) return; const x = new THREE.Mesh(m.geometry.clone().applyMatrix4(m.matrixWorld), hab(m.material)); x.castShadow = x.receiveShadow = true; x.name = m.name; (/slide/.test(m.name + m.parent?.name) ? this.gl : this.o).add(x); });
     const bm = []; b?.scene.updateMatrixWorld(true); b?.scene.traverse(m => { if (m.isMesh) bm.push([m.geometry.clone().applyMatrix4(m.matrixWorld), this.M.habiller(m.material, { crasse: 0.35 })]); });
-    for (const q of munitions) { const g = new THREE.Group(); for (const [ge, ma] of bm) { const x = new THREE.Mesh(ge, ma); x.receiveShadow = true; g.add(x); } g.position.set(q.x, q.y, q.z); g.rotation.y = q.ry; g.name = 'munitions'; this.scene.add(g); this.boites.push({ type: 'munitions', o: g, x: q.x, y: q.y, z: q.z, k: q.k, pris: false }); } this.o.traverse(o => o.layers.enable(1));
+    this.modeleMunitions = bm; this.ajouter(munitions); this.o.traverse(o => o.layers.enable(1));
+  }
+  /** Pose des boîtes de munitions supplémentaires (immeuble bâti en cours de route). */
+  ajouter(munitions) {
+    const bm = this.modeleMunitions || []; for (const q of munitions) { const g = new THREE.Group(); for (const [ge, ma] of bm) { const x = new THREE.Mesh(ge, ma); x.receiveShadow = true; g.add(x); } g.position.set(q.x, q.y, q.z); g.rotation.y = q.ry; g.name = 'munitions'; this.scene.add(g); this.boites.push({ type: 'munitions', o: g, x: q.x, y: q.y, z: q.z, k: q.k, bat: q.bat, pris: false }); g.traverse(o => o.layers.enable(1)); }
   }
   degainer(v = !this.sortie) { if (v === this.sortie) return; this.sortie = v; this.rech = 0; this.pret = 0.3; this.son.jouer(v ? 'degaine' : 'rengaine'); }
   recharger() { if (!this.sortie || this.rech > 0 || this.balles >= CHARGEUR || this.reserve <= 0) return; this.rech = DUREE; this.son.jouer('chargeur'); }

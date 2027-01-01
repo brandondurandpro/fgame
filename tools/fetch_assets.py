@@ -41,7 +41,7 @@ FERME_MODELS = ('barrel_03 rusted_wheel_rim_01 Rockingchair_01 industrial_wall_l
                 'steel_frame_shelves_03 CoffeeCart_01 Sofa_01 sofa_02 planter_box_02 pachira_aquatica_01 television_02 boombox vintage_suitcase '
                 'marble_bust_01 WetFloorSign_01 rubber_duck_toy quiver_tree_01 quiver_tree_02 namaqualand_boulder_02 namaqualand_boulder_03 '
                 'namaqualand_boulder_05 wild_rooibos_bush dead_quiver_trunk filmstrip_projector_8mm round_wooden_table_01 dining_chair_02 '
-                'wheelchair_01 modern_arm_chair_01 weed_plant_02').split()
+                'wheelchair_01 modern_arm_chair_01 weed_plant_02 stone_01').split()
 FERME_HDRI = 'drackenstein_quarry_puresky'
 
 def get(url):

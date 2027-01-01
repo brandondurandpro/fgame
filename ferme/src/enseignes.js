@@ -4,11 +4,11 @@ import { hasard } from './outils.js';
 import { ETAGES } from './plan.js';
 
 const SERIF = 'Georgia, "Times New Roman", "Liberation Serif", serif', GRAS = '"Arial Black", Impact, "Liberation Sans", Arial, sans-serif', FIN = '"Arial Narrow", "Roboto Condensed", "Liberation Sans Narrow", Arial, sans-serif', CURS = '"Brush Script MT", "Segoe Script", "URW Chancery L", "Comic Sans MS", cursive';
-const toile = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; };
-const texture = c => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; return t; };
+export const toile = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; };
+export const texture = c => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; return t; };
 /** Texte ajusté à une largeur maximale. */
-function mot(g, s, x, y, taille, max, { police = GRAS, c = '#fff', al = 'center', gras = '', ombre = 0, oc = c, trait = 0, tc = '#000' } = {}) { let t = taille; do { g.font = `${gras} ${t}px ${police}`; t -= 2; } while (g.measureText(s).width > max && t > 8); g.textAlign = al; g.textBaseline = 'middle'; g.shadowBlur = ombre; g.shadowColor = oc; if (trait) { g.lineWidth = trait; g.strokeStyle = tc; g.lineJoin = 'round'; g.strokeText(s, x, y); } g.fillStyle = c; g.fillText(s, x, y); if (ombre) g.fillText(s, x, y); g.shadowBlur = 0; }
-const fond = (g, w, h, c, bord) => { g.fillStyle = c; g.fillRect(0, 0, w, h); if (bord) { g.strokeStyle = bord; g.lineWidth = 6; g.strokeRect(7, 7, w - 14, h - 14); } };
+export function mot(g, s, x, y, taille, max, { police = GRAS, c = '#fff', al = 'center', gras = '', ombre = 0, oc = c, trait = 0, tc = '#000' } = {}) { let t = taille; do { g.font = `${gras} ${t}px ${police}`; t -= 2; } while (g.measureText(s).width > max && t > 8); g.textAlign = al; g.textBaseline = 'middle'; g.shadowBlur = ombre; g.shadowColor = oc; if (trait) { g.lineWidth = trait; g.strokeStyle = tc; g.lineJoin = 'round'; g.strokeText(s, x, y); } g.fillStyle = c; g.fillText(s, x, y); if (ombre) g.fillText(s, x, y); g.shadowBlur = 0; }
+export const fond = (g, w, h, c, bord) => { g.fillStyle = c; g.fillRect(0, 0, w, h); if (bord) { g.strokeStyle = bord; g.lineWidth = 6; g.strokeRect(7, 7, w - 14, h - 14); } };
 const etoile = (g, x, y, R, n = 5, k = 0.45) => { g.beginPath(); for (let i = 0; i < n * 2; i++) { const a = i * Math.PI / n - Math.PI / 2, q = i % 2 ? R * k : R; g.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); } g.closePath(); g.fill(); };
 const SYMB = {
   sept: (g, s) => mot(g, '7', 0, s * 0.03, s * 0.95, s, { c: '#c8201c', trait: s * 0.09, tc: '#f3c14a' }), bar: (g, s) => { g.fillStyle = '#15181f'; g.fillRect(-s * 0.42, -s * 0.18, s * 0.84, s * 0.36); mot(g, 'BAR', 0, 0, s * 0.32, s * 0.76, { c: '#f0d58a' }); },
@@ -56,4 +56,21 @@ export function creerFresque() {
     for (let i = 0; i < 24; i++) acacia(r() * W, hz + r.entre(0, 14), r.entre(24, 64), '#6b5036'); g.fillStyle = g.strokeStyle = '#5a3e28'; for (let i = 0; i < 34; i++) bete.gnou(r() * W, hz + r.entre(8, 26), r.entre(12, 20)); for (const [n, x, s] of b ? [['girafe', 700, 150], ['girafe', 860, 120], ['elephant', 2500, 90], ['girafe', 3300, 175]] : [['elephant', 420, 110], ['elephant', 590, 80], ['elephant', 700, 54], ['girafe', 1900, 180], ['girafe', 2080, 140], ['girafe', 3200, 150]]) { g.fillStyle = g.strokeStyle = '#3e2818'; bete[n](x, hz + 40 + s * 0.12, s); } for (const [x, h] of b ? [[320, 250], [1480, 210], [2100, 270], [3700, 240]] : [[250, 220], [1500, 260], [2500, 280], [3600, 240]]) acacia(x, hz + 92, h, '#2e1e12'); g.restore();
   }
   return texture(c);
+}
+
+/**
+ * Planche d'un immeuble : f(place, g, r) y ajoute ses dessins. Les plaques d'étage n0 à n5, « sortie » et les graffitis graf0 à graf2,
+ * dont le gros œuvre a besoin, y sont d'office.
+ */
+export function planche(bat, couleurs, graffitis, f, { NH = 2048, graine = 9 } = {}) {
+  const N = 2048, [c, g] = toile(N, NH), U = {}, r = hasard(graine); let x = 0, y = 0, h = 0;
+  const place = (nom, w, H, dessin) => { if (x + w > N) { x = 0; y += h + 4; h = 0; } if (y + H > NH) throw new Error('planche pleine : ' + nom); g.save(); g.translate(x, y); g.beginPath(); g.rect(0, 0, w, H); g.clip(); dessin(w, H); g.restore(); U[nom] = [(x + 1) / N, 1 - (y + H - 1) / NH, (x + w - 1) / N, 1 - (y + 1) / NH, w / H]; x += w + 4; h = Math.max(h, H); };
+  bat.etages.forEach((e, k) => place('n' + k, 250, 250, (w, H) => { fond(g, w, H, couleurs[k]); mot(g, ['R', '1', '2', '3', '4', 'T'][k], w / 2, 104, 170, w - 40, { c: '#f4ead2' }); mot(g, e.nom, w / 2, 216, 38, w - 24, { police: FIN, gras: 'bold', c: '#f4ead2' }); }));
+  place('sortie', 300, 110, (w, H) => { fond(g, w, H, '#0c6b3c'); mot(g, 'SORTIE', 118, H / 2 + 3, 54, 200, { c: '#eafff0' }); g.fillStyle = '#eafff0'; g.beginPath(); g.moveTo(236, 28); g.lineTo(282, 55); g.lineTo(236, 82); g.fill(); });
+  graffitis.forEach(([s, q], i) => place('graf' + i, 460, 150, (w, H) => { g.save(); g.translate(w / 2, H / 2); g.rotate(-0.05); mot(g, s, 0, 0, s.length < 5 ? 150 : 78, w - 40, { police: CURS, gras: 'bold', c: q }); g.fillStyle = q; for (let k = 0; k < 9; k++) g.fillRect(-w * 0.4 + r() * w * 0.8, 18, 3, 14 + r() * 44); g.restore(); }));
+  /** Panneau simple : lignes de texte centrées sur un fond. */
+  const ecrit = (nom, w, H, fd, lignes, bord = null, police = GRAS) => place(nom, w, H, () => { fond(g, w, H, fd, bord); const n = lignes.length; lignes.forEach(([s, q, t = H / (n + 0.6)], i) => mot(g, s, w / 2, H * (i + 0.5) / n + 2, t, w - 30, { c: q, police, gras: 'bold' })); });
+  place('neige', 160, 120, (w, H) => { const d = g.createImageData(w, H); for (let i = 0; i < d.data.length; i += 4) { const v = 30 + r() ** 2 * 225; d.data.set([v, v, v * 1.06, 255], i); } const [k, q] = toile(w, H); q.putImageData(d, 0, 0); g.drawImage(k, 0, 0); });
+  f({ place, ecrit, g, r, SERIF, GRAS, FIN, CURS });
+  return { t: texture(c), U };
 }
