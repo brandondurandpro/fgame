@@ -22,7 +22,7 @@ export class Artisanat {
   /** Ouvert, le menu garde toutes les touches. */
   touche(k) {
     const j = this.jeu; if (this.ouvert) { const n = /^(?:Digit|Numpad)(\d)$/.exec(k); if (k === 'Escape' || k === 'KeyC') this.fermer(); else if (n) this.fabriquer(+n[1] - 1); return true; }
-    if (k !== 'KeyC' || j.mode !== 'pied' || j.transition || j.inventaire?.ouvert || j.barricades?.actif || j.construction?.actif) return false; this.ouvrir(); return true;
+    if (k !== 'KeyC' || j.mode !== 'pied' || j.transition || j.inventaire?.ouvert || j.barricades?.actif) return false; this.ouvrir(); return true;
   }
   clic(b) { return this.ouvert; }
   ouvrir() { const j = this.jeu; this.ouvert = true; j.T.clear(); j.arme.vise = false; j.verrou = false; document.exitPointerLock?.(); this.dessiner(); $('atelier').hidden = false; }

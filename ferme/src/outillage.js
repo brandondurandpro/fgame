@@ -7,7 +7,7 @@ import { modeleOutil } from './perso.js';
 import { deMaison } from './relief.js';
 import { clamp } from './outils.js';
 
-const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), DUREE = { hache: 0.8, pelle: 0.9 }, IMPACT = 0.55, PORTEE = 1.15, FEUILLES = [[0.42, 0.20, 0.04], [0.50, 0.30, 0.05], [0.28, 0.10, 0.03]];
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), DUREE = { hache: 0.8, pelle: 0.6 }, IMPACT = 0.55, PORTEE = 1.15, FEUILLES = [[0.42, 0.20, 0.04], [0.50, 0.30, 0.05], [0.28, 0.10, 0.03]];
 /** La hache attend, plantée dans un billot près du tas de bois (repère de la maison). */
 const BILLOT = { u: 5.6, v: -2.2, h: 0.44, lacet: 0.9 };
 
@@ -34,7 +34,7 @@ export class Outillage {
     this.avoir.add(nom); if (nom === 'hache') this.retirerHache(); this.jeu.outil = nom; this.jeu.son.jouer('chargeur'); this.jeu.inventaire?.avis(nom === 'hache' ? 'Hache prise. Clic pour frapper un arbre, 2 pour la ranger' : 'Pelle en main. Clic pour creuser, 3 pour la ranger');
   }
   /** Mains libres de tout menu et de tout mode de construction. */
-  libre() { const j = this.jeu; return j.mode === 'pied' && !j.transition && !j.fenetre && !j.barricades?.actif && !j.construction?.actif; }
+  libre() { const j = this.jeu; return j.mode === 'pied' && !j.transition && !j.pendu && !j.fenetre && !j.barricades?.actif; }
   touche(k) {
     const m = /^(?:Digit|Numpad)([123])$/.exec(k), j = this.jeu; if (!m || !this.libre()) return false; if (m[1] === '1') { j.outil = null; return false; } // le pistolet reprend la main
     const nom = m[1] === '2' ? 'hache' : 'pelle'; if (!this.a(nom)) j.inventaire?.avis(nom === 'hache' ? 'Pas de hache. Il y en a une près du tas de bois' : 'Pas de pelle. C pour la fabriquer'); else j.outil = j.outil === nom ? null : nom; return true;
@@ -42,8 +42,8 @@ export class Outillage {
   /** La pelle laisse passer le clic au terrassement. */
   clic(b) { const o = this.jeu.outil; if (!o || !this.libre()) return false; if (b === 0) this.coup(); return o === 'hache'; }
   coup(suite) {
-    const j = this.jeu, o = j.outil; if (!o || j.mode !== 'pied') return false;
-    if (this.t != null) { if (!suite || this.porte || this.suite) return false; this.suite = suite; return true; }
+    const j = this.jeu, o = j.outil; if (!o || j.mode !== 'pied' || j.pendu) return false;
+    if (this.t != null) { if (!suite) return this.t === 0; if (this.porte || this.suite) return false; this.suite = suite; return true; }
     this.t = 0; this.type = o; this.suite = suite; this.porte = false; const c = this.cible = o === 'hache' ? this.viser() : null; this.visee = c && !j.premiere ? Math.atan2(c.x - j.x, c.z - j.z) : j.cy;
     this.son((s, t, d) => s.bruit(t + 0.28, 0.18, 0.16, d, { f0: 450, f1: 1700, q: 1.4, a: 0.09 })); return true;
   }
@@ -81,8 +81,8 @@ export class Outillage {
     const j = this.jeu; this.nature.animer(dt);
     // un outil sorti range le pistolet ; ressortir le pistolet range l’outil
     if (j.outil !== this.dernier) { this.dernier = j.outil; this.t = null; this.suite = null; if (j.outil) { j.arme.degainer(false); j.arme.vise = false; } } else if (j.outil && j.arme.sortie) j.outil = this.dernier = null;
-    if (this.t != null) { this.t += dt; const u = this.t / DUREE[this.type]; if (!this.porte && u >= IMPACT) { this.porte = true; this.impact(); } if (u >= 1 || j.mode !== 'pied') this.t = null; }
-    j.viseeOutil = this.t == null ? null : this.visee; this.perso.outil = j.outil; this.perso.frappe = this.t == null ? null : this.t / DUREE[this.type];
+    if (this.t != null) { this.t += dt; const u = this.t / DUREE[this.type]; if (!this.porte && u >= IMPACT) { this.porte = true; this.impact(); } if (u >= 1 || j.mode !== 'pied' || j.pendu) this.t = null; }
+    j.viseeOutil = this.t == null ? null : this.visee; this.perso.outil = j.pendu ? null : j.outil; this.perso.frappe = this.t == null ? null : this.t / DUREE[this.type];
   }
   etat() { return { avoir: [...this.avoir], outil: this.jeu.outil, abattus: this.abattus }; }
   restaurer(e) {
