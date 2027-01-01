@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { rng } from '../../src/util.js';
 
 export const HORIZON = new THREE.Color(0xa6c1d3);
-export const SOLEIL = new THREE.Vector3(-0.62, 0.5, 0.36).normalize();
+export const SOLEIL = new THREE.Vector3(-0.76, 0.46, 0.3).normalize();
 
 /** Bruit blanc répétable, lissé par le filtrage de la texture. */
 function grain() {
@@ -14,13 +14,13 @@ function grain() {
 }
 const GRAIN = grain();
 
-export function creerCiel() {
+export function creerCiel(nuages = 1) {
   const m = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { uH: { value: HORIZON }, uMid: { value: new THREE.Color(0x5b8fbd) }, uTop: { value: new THREE.Color(0x24507f) }, uSun: { value: SOLEIL }, tN: { value: GRAIN } },
+    uniforms: { uH: { value: HORIZON }, uMid: { value: new THREE.Color(0x5b8fbd) }, uTop: { value: new THREE.Color(0x24507f) }, uSun: { value: SOLEIL }, tN: { value: GRAIN }, uN: { value: nuages } },
     vertexShader: `varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: `
-      uniform vec3 uH, uMid, uTop, uSun; uniform sampler2D tN; varying vec3 vW;
+      uniform vec3 uH, uMid, uTop, uSun; uniform sampler2D tN; uniform float uN; varying vec3 vW;
       float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return textureLod(tN, (i + f + 0.5) / 256.0, 0.0).r; }
       float fbm(vec2 p){ float s = 0.0, a = 0.5; for (int i = 0; i < 6; i++) { s += a * noise(p); p = p * 2.13 + 3.1; a *= 0.52; } return s; }
       void main(){
@@ -31,7 +31,7 @@ export function creerCiel() {
         vec2 p = d.xz / (h + 0.07);
         float n = fbm(p * 0.75 + vec2(11.0, 4.0)) + (fbm(p * 3.2) - 0.5) * 0.28;
         float nuage = smoothstep(0.55, 0.86, n + d.x * 0.07) * smoothstep(0.02, 0.11, h);
-        c = mix(c, vec3(0.78, 0.82, 0.86), nuage * 0.8);
+        c = mix(c, vec3(0.78, 0.82, 0.86), nuage * 0.8 * uN);
         float s = max(dot(d, uSun), 0.0);
         c += vec3(1.0, 0.9, 0.72) * (pow(s, 900.0) * 3.0 + pow(s, 8.0) * 0.12);
         gl_FragColor = vec4(c, 1.0);

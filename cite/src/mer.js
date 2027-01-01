@@ -13,7 +13,7 @@ export function creerMer(scene, q) {
     return t => normales.offset.set(t * 0.012, t * 0.007);
   }
   const taille = q === 'high' ? 1024 : 768;
-  const eau = new Water(geo, { textureWidth: taille, textureHeight: taille, waterNormals: normales, sunDirection: SOLEIL.clone(), sunColor: 0x6f6a60, waterColor: 0x0d3a5e, distortionScale: 9, fog: true });
+  const eau = new Water(geo, { textureWidth: taille, textureHeight: taille, waterNormals: normales, sunDirection: SOLEIL.clone(), sunColor: 0x5a554c, waterColor: 0x0d3a5e, distortionScale: 9, fog: true });
   eau.rotation.x = -Math.PI / 2;
   eau.material.uniforms.size.value = 3.1;
   // au loin les vaguelettes scintillent : on aplatit la normale avec la distance
