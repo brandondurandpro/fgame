@@ -134,7 +134,7 @@ function cloisons(K, [A, B, C]) {
   vantail(K, 'z', 6.86, 11.8, 13.1, 1.8, B.porte); vantail(K, 'x', 14.0, 9.6, 10.9, 1.8, B.porte); vantail(K, 'x', 14.0, 14.4, 15.7, 1.8, B.porte); vantail(K, 'z', 13.71, 18.6, 19.9, -1.8, B.porte);
   vantail(K, 'x', 11.2, 21.8, 23.1, -1.9, C.porte); vantail(K, 'x', 6.2, 19.6, 20.9, -1.8, C.porte);
   // plaques, paillassons
-  K.panneau('p_' + A.cle, 5.95 + 0.1, F + 1.7, 16.366, 0, 0.26, { sale: 0.4 }); K.panneau('p_' + B.cle, 11.35, F + 1.7, 16.366, 0, 0.26, { sale: 0.4 }); K.panneau('p_' + C.cle, 14.534, F + 1.7, 17.0, -PI / 2, 0.26, { sale: 0.4 });
+  K.panneau('p_' + A.cle, 6.17, F + 1.7, 16.366, 0, 0.22, { sale: 0.4 }); K.panneau('p_' + B.cle, 11.35, F + 1.7, 16.366, 0, 0.26, { sale: 0.4 }); K.panneau('p_' + C.cle, 14.534, F + 1.7, 17.0, -PI / 2, 0.26, { sale: 0.4 });
   for (const [x, z, w, d, t] of [[7.25, 16.75, 0.9, 0.45, A], [12.45, 16.75, 0.9, 0.45, B], [14.2, 18.15, 0.45, 0.9, C]]) bx(tissu(K, t.porte), x - w / 2, x + w / 2, F + 0.002, F + 0.014, z - d / 2, z + d / 2, 0);
 }
 function palier(K, k) {
