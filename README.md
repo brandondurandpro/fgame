@@ -1,4 +1,4 @@
-# Quatre jeux 3D dans le navigateur
+# Cinq jeux 3D dans le navigateur
 
 | Jeu | Dossier | En bref | Ressources à télécharger |
 |---|---|---|---|
@@ -6,8 +6,9 @@
 | **La Crique des Mouettes** | `crique/` | Balade sur une île de pêcheurs, hélicoptère et hydravion | aucune |
 | **Tidewater Rescue** | `tidewater/` | Base de sauvetage en mer à explorer | environ 600 Mo |
 | **Perdition** | `zombie/` | Survie contre les morts au Texas, 1887 : une ville et sa mine, puis une évasion de prison | aucune |
+| **Néréide** | `cite/` | Cité futuriste sur l'océan : survol, et visite à pied de la grande flèche | aucune |
 
-Les quatre jeux utilisent Three.js r188 (WebGL2), dont une copie est dans `vendor/three/` (paquet npm `three` 0.188.0 : `build/` et `examples/jsm/`).
+Les cinq jeux utilisent Three.js r188 (WebGL2), dont une copie est dans `vendor/three/` (paquet npm `three` 0.188.0 : `build/` et `examples/jsm/`).
 
 ## Lancer les jeux
 
@@ -35,6 +36,18 @@ python3 serve.py                # laisser ce terminal ouvert ; Ctrl+C pour arrê
 - **Ouvrir `index.html` par un double-clic ne marche pas** : les navigateurs refusent de charger des modules JavaScript sans serveur.
 - **Qualité** : à choisir sur la page d'accueil, ou avec `?q=low`, `?q=med`, `?q=high` ou `?q=ultra` à la fin de l'adresse.
 - **Page blanche ou erreur** : vérifier que l'accélération matérielle est activée dans le navigateur (dans Chrome : `chrome://gpu`).
+
+## Néréide
+
+Une cité sur l'océan, entièrement générée par code. On commence à pied dans le hall de la flèche ; un ascenseur et un escalier mènent aux salles, jusqu'au belvédère. Adresse : http://localhost:8000/cite/
+
+| Touche | Action |
+|---|---|
+| Souris, ZQSD / WASD | Regarder, marcher |
+| Maj, Espace | Courir, sauter |
+| V | Vue subjective ou extérieure |
+| E, puis 1 à 8 | Appeler l'ascenseur, choisir l'étage |
+| F | Survol de la cité |
 
 ## Mettre en ligne
 
