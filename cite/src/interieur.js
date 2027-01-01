@@ -4,9 +4,18 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { NIVEAUX, EP, SOMMET, NOYAU, VITRAUX, polygone, pan, murs, embrasures, verre, meneaux } from './tour.js';
 import { creerMonde, DEMI, BASE, NB_TOURS, rampe } from './monde.js';
 import { creerBronzes } from './bronze.js';
-import { decorerHall, pilier, gardeCorps } from './hall.js';
+import { decorerHall, gardeCorps } from './hall.js';
+import * as machines from './niveaux/machines.js';
+import * as bibliotheque from './niveaux/bibliotheque.js';
+import * as jardin from './niveaux/jardin.js';
+import * as quartiers from './niveaux/quartiers.js';
+import * as nef from './niveaux/nef.js';
+import * as controle from './niveaux/controle.js';
+import * as belvedere from './niveaux/belvedere.js';
 
 const TAU = Math.PI * 2, { x: CX, z: CZ } = NOYAU;
+// un module par niveau au-dessus du hall (niveau 0)
+const DECORS = [null, machines, bibliotheque, jardin, quartiers, nef, controle, belvedere];
 
 /** Coordonnées de texture en mètres, face par face. */
 export function uvMonde(g, tuile) {
@@ -94,6 +103,7 @@ export function creerInterieur(renderer, vitraux, q) {
 
   // ------------------------------------------------------------ les salles
   const salles = NIVEAUX.map(() => new THREE.Group()); salles.forEach(g => scene.add(g));
+  const animations = [];   // par niveau : fonction (secondes, position) renvoyée par le décor
   const matVerre = vitraux.map(t => new THREE.MeshBasicMaterial({ map: t, side: THREE.DoubleSide, fog: false, color: 0xe8e8e8 }));
   const tableau = M.bronze.clone(); tableau.side = THREE.DoubleSide;
   NIVEAUX.forEach((n, j) => {
@@ -122,12 +132,11 @@ export function creerInterieur(renderer, vitraux, q) {
     for (const [r, x, z] of [[5, 0, 9], [2.2, 12, -4], [2.2, -12, -4]]) { lot.add(M.blanc, new THREE.TorusGeometry(r, 0.07, 6, 48).rotateX(Math.PI / 2).translate(x, h - 0.15, z)); lot.add(M.laiton, new THREE.TorusGeometry(r + 0.35, 0.14, 6, 48).rotateX(Math.PI / 2).translate(x, h - 0.1, z)); }
 
     if (j === 0) decorerHall(lot, monde, M, y, n);
-    else if (dernier) {
+    else {
       // belvédère : loggia à l'air libre, garde-corps au bord du vide
-      for (let k = 0; k < 8; k++) { const f = pan(k, n.ap, 0.55); gardeCorps(lot, monde, j, M, f.point(f.u0 + 0.05, y, 0), f.point(f.u1 - 0.05, y, 0), y); }
-    } else {
-      const R = n.ap - EP - 6;
-      for (const a of j === 5 ? [118, 242] : [62, 118, 242, 298]) pilier(lot, monde, j, M, Math.sin(a * Math.PI / 180) * R, Math.cos(a * Math.PI / 180) * R, y, n.salle, 0.75);
+      if (dernier) for (let k = 0; k < 8; k++) { const f = pan(k, n.ap, 0.55); gardeCorps(lot, monde, j, M, f.point(f.u0 + 0.05, y, 0), f.point(f.u1 - 0.05, y, 0), y); }
+      const anime = DECORS[j].decorer({ lot, monde, M, j, n, y, h, groupe: salles[j], q });
+      if (anime) animations[j] = anime;
     }
     lot.poser(salles[j]);
 
@@ -243,6 +252,7 @@ export function creerInterieur(renderer, vitraux, q) {
     const y = oeil.y, j = NIVEAUX.reduce((b, n, i) => n.y - 1 <= y ? i : b, 0), n = NIVEAUX[j];
     salles.forEach((g, i) => { const m = NIVEAUX[i]; g.visible = y > m.y - 2.5 && y < m.y + m.salle + 2.5; });
     segments.forEach(g => { g.visible = y > g.userData.y - 22 && y < g.userData.y + 30; });
+    animations.forEach((f, i) => { if (salles[i].visible) f(performance.now() / 1000, pos); });
     const cab = monde.cab;
     cabine.position.y = cab.y; cabine.visible = Math.abs(cab.y - y) < 30;
     coulisser(vantauxCab, cab.porte, 0);
