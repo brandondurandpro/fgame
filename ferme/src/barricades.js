@@ -1,4 +1,5 @@
 // Barricades et murs : mode construction (B), pièces qui cèdent sous les coups, et le chemin que suivent les morts jusqu'à la proie.
+import { village } from './relief.js';
 import * as THREE from 'three';
 import { clamp } from './outils.js';
 import { IMMEUBLES } from './plan.js';
@@ -96,6 +97,7 @@ export class Barricades {
   }
   boite({ x, y, z, axe, l }) { const a = l / 2, e = EPAIS / 2, X = axe === 'x'; return { x0: x - (X ? a : e), x1: x + (X ? a : e), z0: z - (X ? e : a), z1: z + (X ? e : a), y0: y - 0.2, y1: y + HAUT, piece: true }; }
   refus(q) {
+    if (village(q.x, q.z, 3)) return 'On ne construit pas chez les autres';
     const J = this.jeu, b = this.boite(q), X = q.axe === 'x', a = q.l / 2 - 0.15, pts = [-1, 0, 1].map(k => [q.x + (X ? k * a : 0), q.z + (X ? 0 : k * a)]), stock = this.inv.compter('planches');
     if (stock < q.cout) return `Il faut ${q.cout} planches (${stock} dans le sac)`;
     if (Math.abs(q.y - J.y) > 0.5 || pts.some(([x, z]) => Math.abs(this.monde.sol(x, z, q.y + 0.1) - q.y) > 0.3)) return 'Le sol n’est pas plat ici';

@@ -2,6 +2,7 @@
 // Contrat commun : constructor({ jeu, scene, M, monde, maison, nature, perso, sol, solV, terrain, renderer, camera }), maj(dt), touche(code) -> vrai si prise,
 // clic(bouton) -> vrai si pris, etat() -> objet JSON, restaurer(etat).
 // S'ajoute au mode construction des barricades (B) : 1 et 2 restent les barricades, 3 à 9 sont les pièces de maison.
+import { village } from './relief.js';
 import * as THREE from 'three';
 import { clamp } from './outils.js';
 import { versMaison } from './relief.js';
@@ -132,6 +133,7 @@ export class Construction {
   }
   tiendrait(q) { return this.soutenues([...this.cases.values(), q]).has(q); }
   refus(q, f) {
+    if (village(this.jeu.x, this.jeu.z, 5)) return 'On ne construit pas chez les autres';
     const J = this.jeu, cout = PIECES[q.sorte].cout, stock = this.inv.compter('planches'), h = (x, z) => this.monde.hauteur(x, z);
     if (q.sorte === 'sol') {
       if (q.etage) return 'En hauteur, c’est le plancher d’étage (8)';

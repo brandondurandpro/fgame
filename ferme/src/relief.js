@@ -25,6 +25,16 @@ export const versMaison = (x, z) => { const dx = x - MAISON.x, dz = z - MAISON.z
 export const deMaison = (u, v) => { const k = Math.cos(MAISON.ry), s = Math.sin(MAISON.ry); return [MAISON.x + u * k + v * s, MAISON.z - u * s + v * k]; };
 const cour = (x, z) => 1 - doux(7.5, 14, Math.hypot(x * 0.82 - 0.5, (z - 1) * 0.95) + (fbm(x * 0.25, z * 0.25, 4) - 0.5) * 7);
 
+/** Les deux villages dans les bois : centre, rayon, sentier depuis la piste. */
+export const VILLAGES = [
+  { cle: 'fort', nom: 'Les Palissades', x: -118, z: -28, r: 30, sentier: [[-70, -30], [-80, -28], [-88, -28]] },
+  { cle: 'perche', nom: 'Les Hautes-Branches', x: 72, z: 96, r: 30, sentier: [[34, 21], [46, 45], [58.4, 69]] },
+];
+/** Le village qui contient le point (à m près), ou null. */
+export const village = (x, z, m = 0) => VILLAGES.find(q => Math.hypot(x - q.x, z - q.z) < q.r + m) || null;
+/** Distance au sentier le plus proche. */
+export const versSentier = (x, z) => Math.min(...VILLAGES.map(q => Math.hypot(x - q.x, z - q.z) > 110 ? 999 : Math.abs(vers(q.sentier, x, z)[0])));
+
 /** [hauteur, humidité, cour (1) ou nature (0), écart signé à la piste, distance le long de la piste] */
 export function relief(x, z) {
   const c = cour(x, z), loin = Math.hypot(x, z), fin = 1 - doux(15, 26, loin); let hum = 0;
@@ -39,6 +49,9 @@ export function relief(x, z) {
   const piste = 1 - doux(1.5, 3.2, ecart + (fbm(x * 0.7, z * 0.7, 5, 2) - 0.5) * 1.2); let mouille = hum * c, terre = Math.max(c, piste);
   // vers l'est, le terrain s'aplanit le long de la route puis se fond dans le sol des rues
   if (x > 130) { const pres = 1 - doux(16, 70, Math.min(rte, horsVille(x, z))); h = lerp(h, 0.01, doux(130, 215, x) * pres); if (x > 205) { const V = reliefVille(x, z), k = doux(205, 230, x) * pres; h = lerp(h, V[0], k); mouille = lerp(mouille, V[1], k); terre = lerp(terre, V[2], k); } }
+  // villages : terrain aplani et terre battue, sentiers depuis la piste
+  for (const q of VILLAGES) { const k = 1 - doux(q.r - 2, q.r + 14, Math.hypot(x - q.x, z - q.z)); if (k > 0) { h = lerp(h, 0.3, k); mouille *= 1 - k; terre = Math.max(terre, k * (q.cle === 'fort' ? 0.75 : 0.35)); } }
+  if (loin > 30) terre = Math.max(terre, 1 - doux(1.1, 2.6, versSentier(x, z)));
   return [h, mouille, terre, surRoute ? -Math.min(rte, 9) : Math.abs(d) < Math.abs(e) || fin <= 0 ? clamp(d, -9, 9) : 99, l];
 }
 /** Lignes de la grille : serrées au centre, lâches au loin. */

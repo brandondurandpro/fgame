@@ -2,6 +2,7 @@
 // creux.delta(x, z) : ce qu’on ajoute à la hauteur du sol (négatif dans un trou).
 // Contrat commun : constructor({ jeu, scene, M, monde, maison, nature, perso, sol, solV, terrain, renderer, camera }), maj(dt), touche(code) -> vrai si prise,
 // clic(bouton) -> vrai si pris, etat() -> objet JSON, restaurer(etat).
+import { village } from './relief.js';
 import * as THREE from 'three';
 import { clamp, lerp, hasard, bruit } from './calcul.js';
 import { EAU, BOUCLE, vers, versRoute, versMaison, enVille } from './relief.js';
@@ -88,6 +89,7 @@ export class Pelle {
   /** Pourquoi on ne peut pas creuser un disque de rayon R, ou ''. */
   interdit(x, z, R, cache) {
     const J = this.jeu, T = this.terrain;
+    if (village(x, z, R + 1)) return 'Pas dans un village : ce sol est à eux';
     if (enVille(x, z, R + 1)) return 'Pas en ville : trottoirs, chaussée et fondations';
     const s = T.qui(x, z), dedans = s && [[-R, -R], [R, -R], [-R, R], [R, R]].every(([a, b]) => T.qui(x + a, z + b) === s) && (s === this.sol ? Math.max(Math.abs(x), Math.abs(z)) + R < 180 : s.name === 'passage' && x + R < 220 && z - R > -86 && z + R < 116);
     if (!dedans) return 'Le sol est trop dur ici';

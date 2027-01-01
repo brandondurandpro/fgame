@@ -40,6 +40,9 @@ import { Construction } from './construction.js';
 import { Histoire } from './histoire.js';
 import { auRefuge } from './refuge.js';
 import { Sauvegarde } from './sauvegarde.js';
+import { creerFort } from './fort.js';
+import { creerPerche } from './perche.js';
+import { Habitants } from './habitants.js';
 
 const PI2 = Math.PI / 2, $ = id => document.getElementById(id), params = new URLSearchParams(location.search), Q = ['low', 'med', 'high', 'ultra'], qualite = Q.includes(params.get('q')) ? params.get('q') : 'high';
 /** La ville est reliée à la ferme par la route et chargée d'office ; ?ville y fait seulement commencer. La cuisson de la cour s'en passe. */
@@ -109,8 +112,9 @@ async function start() {
   // histoire, outils, fabrication, terrassement et construction : chaque module reçoit touches, clics et images, et se sauvegarde
   { const o = { jeu, scene, M, monde, maison, nature, perso, sol, solV, terrain, renderer, camera, quartier }; jeu.quartier = quartier;
     jeu.artisanat = new Artisanat(o); jeu.outillage = new Outillage(o); jeu.pelle = new Pelle(o); jeu.construction = new Construction(o); jeu.histoire = new Histoire(o);
-    jeu.modules = [jeu.histoire, jeu.artisanat, jeu.outillage, jeu.pelle, jeu.construction];
-    jeu.sauvegarde = new Sauvegarde(jeu, { inventaire: jeu.inventaire, outillage: jeu.outillage, pelle: jeu.pelle, construction: jeu.construction, histoire: jeu.histoire }); }
+    jeu.villages = [await creerFort(o), await creerPerche(o)]; for (const v of jeu.villages) scene.add(v.groupe); jeu.habitants = new Habitants({ ...o, villages: jeu.villages });
+    jeu.modules = [jeu.histoire, jeu.habitants, { maj: dt => jeu.villages.forEach(v => v.maj?.(dt)) }, jeu.artisanat, jeu.outillage, jeu.pelle, jeu.construction];
+    jeu.sauvegarde = new Sauvegarde(jeu, { inventaire: jeu.inventaire, outillage: jeu.outillage, pelle: jeu.pelle, construction: jeu.construction, histoire: jeu.histoire, habitants: jeu.habitants }); }
   // au départ de la ferme : la route à prendre, dans le menu et la liste des choses à faire
   const versLaVille = AVEC_VILLE && !DEPART_VILLE; if (versLaVille) { jeu.taches.push(['ville', 'Rejoindre la ville par la route']); $('taches').insertAdjacentHTML('beforeend', '<li id="t-ville">Rejoindre la ville par la route</li>'); document.querySelector('#menu p').append(' Au bout de la piste, une route file vers l’est jusqu’à la ville.'); }
   const faisceau = tour5.kits[2]?.faisceau, p = V(), pl = V();
