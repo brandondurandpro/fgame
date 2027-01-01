@@ -14,7 +14,8 @@ export const OBJETS = {
   essence: { nom: 'Bidon d’essence', pile: 2, verbe: 'Examiner', texte: 'Plein aux deux tiers. Le pick-up boit beaucoup.' },
   batterie: { nom: 'Batterie', pile: 3, verbe: 'Examiner', texte: 'Lourde, les cosses propres. Elle pourrait relancer une machine.' },
   cle: { nom: 'Clé', pile: 10, verbe: 'Examiner', texte: 'Une étiquette effacée pend à l’anneau. Quelle porte ouvre-t-elle ?' },
-  argent: { nom: 'Billets', pile: 9999, unite: ' €', verbe: 'Examiner', texte: 'Des coupures froissées. Personne ne rend plus la monnaie.' }
+  argent: { nom: 'Billets', pile: 9999, unite: ' €', verbe: 'Examiner', texte: 'Des coupures froissées. Personne ne rend plus la monnaie.' },
+  planches: { nom: 'Planches', pile: 50, verbe: 'Construire', texte: 'Du bois et des clous. En ville, B pour barricader une porte ou monter un mur.' }
 };
 /** Butin de la ferme, repère de la maison : [u, hauteur du dessus qui le porte, v, objet, quantité]. */
 const FERME = [
@@ -32,7 +33,8 @@ const ICONES = {
   essence: '<path d="M5 7l4-4h8l2 3v15H5z" fill="#a8301f"/><path d="M8 10l8 8M16 10l-8 8" stroke="#5c150d" stroke-width="1.6"/>',
   batterie: '<rect x="3" y="7" width="18" height="13" rx="1" fill="#3a3a38"/><path d="M6 4h3v3H6zM15 4h3v3h-3z" fill="#b9b6ad"/><rect x="3" y="11" width="18" height="4" fill="#d6a526"/>',
   cle: '<circle cx="7" cy="12" r="4.5" fill="none" stroke="#d6a94a" stroke-width="2.6"/><path d="M11 10.8h11v2.4h-2v4h-2.4v-4H16v3h-2.4v-3H11z" fill="#d6a94a"/>',
-  argent: '<rect x="2" y="6" width="20" height="12" rx="1" fill="#6f8f5a"/><circle cx="12" cy="12" r="3.5" fill="#cfd9b4"/>'
+  argent: '<rect x="2" y="6" width="20" height="12" rx="1" fill="#6f8f5a"/><circle cx="12" cy="12" r="3.5" fill="#cfd9b4"/>',
+  planches: '<path d="M3 5h18v4H3zM3 10h18v4H3zM3 15h18v4H3z" fill="#a47c4c"/><path d="M5 6h2v2H5zM17 11h2v2h-2zM5 16h2v2H5z" fill="#34302a"/>'
 };
 
 /** Petits modèles faits main, la base posée à y = 0 : { objet: [[géométrie, matière]] }. */
@@ -47,6 +49,7 @@ function formes(M) {
   F.batterie = [[B(0.22, 0.14, 0.125, 0, 0.07), noir], [B(0.222, 0.035, 0.127, 0, 0.08), ocre], [C(0.015, 0.015, 0.03, -0.065, 0.155), metal], [C(0.015, 0.015, 0.03, 0.065, 0.155), rouge]];
   F.cle = [[new THREE.TorusGeometry(0.038, 0.011, 8, 20).rotateX(PI / 2).translate(-0.07, 0.012, 0), laiton], [B(0.125, 0.016, 0.018, 0.025, 0.012), laiton], [B(0.016, 0.016, 0.035, 0.08, 0.012, 0.022), laiton], [B(0.016, 0.016, 0.026, 0.045, 0.012, 0.018), laiton]];
   F.argent = [[B(0.16, 0.018, 0.08, 0, 0.009), vert], [B(0.16, 0.018, 0.08, 0.008, 0.027, 0.006).rotateY(0.14), vert], [B(0.032, 0.042, 0.088, 0, 0.022), blanc]];
+  F.planches = [[B(0.46, 0.028, 0.09, 0, 0.014, -0.05), ocre], [B(0.44, 0.028, 0.09, 0.02, 0.014, 0.05), ocre], [B(0.45, 0.028, 0.09, -0.01, 0.043).rotateY(0.12), ocre], [B(0.012, 0.012, 0.012, -0.16, 0.062, 0.02), noir], [B(0.012, 0.012, 0.012, 0.15, 0.062, -0.02), noir]];
   for (const k in F) { const lots = new Map(); for (const [g, m] of F[k]) { if (!lots.has(m)) lots.set(m, []); lots.get(m).push(g); } F[k] = [...lots].map(([m, g]) => [mergeGeometries(g), m]); }
   return F;
 }
@@ -56,7 +59,7 @@ export class Inventaire {
   constructor({ jeu, scene, M, monde }) {
     Object.assign(this, { jeu, scene, M, monde, objets: [], sac: Array(CASES).fill(null), ouvert: false, village: false, t: 0, tAvis: 0 });
     this.formes = formes(M); this.matEclat = new THREE.SpriteMaterial({ map: etoile(), color: new THREE.Color(2.4, 2.0, 1.2), ...VOILE, blending: THREE.CustomBlending, blendDst: THREE.OneFactor });
-    this.ajouter(FERME.map(([u, y, v, objet, n]) => { const [x, z] = deMaison(u, v); return { x, y, z, objet, n }; }));
+    this.mettre('planches', 24); this.ajouter(FERME.map(([u, y, v, objet, n]) => { const [x, z] = deMaison(u, v); return { x, y, z, objet, n }; }));
     const p = $('sac'), choisir = e => e.target.closest?.('button[data-i]'); p.onclick = e => { const b = choisir(e); if (b) this[b.dataset.a](+b.dataset.i); else if (e.target === p) this.fermer(); }; p.oncontextmenu = e => { e.preventDefault(); const b = choisir(e); if (b) this.jeter(+b.dataset.i); };
     document.addEventListener('pointerlockchange', () => { if (this.ouvert && document.pointerLockElement) document.exitPointerLock(); });
   }
@@ -86,6 +89,9 @@ export class Inventaire {
     const max = OBJETS[objet].pile; let reste = n; for (const s of this.sac) if (s?.objet === objet && reste > 0) { const k = Math.min(reste, max - s.n); s.n += k; reste -= k; }
     for (let i = 0; i < CASES && reste > 0; i++) if (!this.sac[i]) { const k = Math.min(reste, max); this.sac[i] = { objet, n: k }; reste -= k; } return n - reste;
   }
+  compter(objet) { return this.sac.reduce((n, s) => n + (s?.objet === objet ? s.n : 0), 0); }
+  /** Ôte n unités, en commençant par les dernières cases. */
+  retirer(objet, n) { for (let i = CASES - 1; i >= 0 && n > 0; i--) { const s = this.sac[i]; if (s?.objet !== objet) continue; const k = Math.min(n, s.n); s.n -= k; n -= k; if (!s.n) this.sac[i] = null; } }
   prendre(it) {
     if (it.pris) return; const d = OBJETS[it.objet], k = this.mettre(it.objet, it.n); if (!k) { this.jeu.son.jouer('vide'); return this.avis('Le sac est plein'); } it.n -= k; this.jeu.son.jouer(it.objet === 'munitions' ? 'munitions' : 'chargeur');
     this.avis(`+ ${k}${d.unite || ' ×'} ${d.unite ? '' : d.nom}${it.n ? ' (le sac est plein)' : ''}`.trim()); if (!it.n) { it.pris = true; this.scene.remove(it.o); this.objets.splice(this.objets.indexOf(it), 1); }
@@ -94,7 +100,7 @@ export class Inventaire {
   utiliser(i) {
     const s = this.sac[i]; if (!s) return; const d = OBJETS[s.objet], j = this.jeu;
     if (d.soin) { if ((j.vie ?? 1) >= 0.995) return this.avis('Tu n’es pas blessé'); j.vie = Math.min(1, (j.vie ?? 1) + d.soin); s.n--; j.son.jouer('chargeur'); this.avis(`${d.nom} : santé à ${Math.round(j.vie * 100)} %`); }
-    else if (s.objet === 'munitions') { j.arme.reserve += s.n; this.avis(`+ ${s.n} cartouches dans la réserve (${j.arme.reserve})`); s.n = 0; j.son.jouer('munitions'); } else return this.avis(d.texte);
+    else if (s.objet === 'munitions') { j.arme.reserve += s.n; this.avis(`+ ${s.n} cartouches dans la réserve (${j.arme.reserve})`); s.n = 0; j.son.jouer('munitions'); } else if (s.objet === 'planches' && j.barricades && j.x > 232) { this.fermer(); j.barricades.ouvrir(); return; } else return this.avis(d.texte);
     if (s.n <= 0) this.sac[i] = null; this.dessiner();
   }
   /** Repose une case entière aux pieds du personnage. */
