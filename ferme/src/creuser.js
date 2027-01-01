@@ -3,8 +3,8 @@
 // Contrat commun : constructor({ jeu, scene, M, monde, maison, nature, perso, sol, solV, terrain, renderer, camera }), maj(dt), touche(code) -> vrai si prise,
 // clic(bouton) -> vrai si pris, etat() -> objet JSON, restaurer(etat).
 import * as THREE from 'three';
-import { clamp, lerp, hasard } from './calcul.js';
-import { EAU, versMaison, enVille } from './relief.js';
+import { clamp, lerp, hasard, bruit } from './calcul.js';
+import { EAU, BOUCLE, vers, versRoute, versMaison, enVille } from './relief.js';
 import { ouvrirSol } from './terrain.js';
 import { OBJETS } from './inventaire.js';
 
@@ -26,13 +26,19 @@ export const creux = {
 /** Exécute f comme si rien n’était creusé. */
 const intact = f => { const m = masque; masque = true; try { return f(); } finally { masque = m; } };
 const distSeg = (x, z, a, b) => { const dx = b[0] - a[0], dz = b[1] - a[1], t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1)); return Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t); };
+/** Décor sans collision, qu’un trou laisserait en l’air : [x, z, rayon] des piquets du barbelé (même tracé que decor.js), d’un pneu et d’un seau. */
+function plantes() {
+  const L = [[5.0, -3.6, 0.35], [-4.75, -4.75, 0.25]]; let s = 0;
+  for (let i = 0; i < BOUCLE.length - 1; i++) { const [x, z] = BOUCLE[i], [X, Z] = BOUCLE[i + 1], d = Math.hypot(X - x, Z - z); s += d; if (Math.hypot(x, z) < 34 || s < 3.4) continue; s = 0; const k = 4.4 + 0.8 * bruit(i * 0.13), px = x + (Z - z) / d * -k, pz = z + (X - x) / d * k; if (Math.abs(vers(BOUCLE, px, pz)[0]) >= 3.4 && Math.abs(versRoute(px, pz)) >= 7) L.push([px, pz, 0.12]); }
+  return L;
+}
 /** Ce qu’on peut trouver en creusant : [objet, quantité]. */
 const BUTIN = [['conserve', 1], ['eau', 1], ['bandage', 1], ['munitions', 8], ['argent', 12], ['cle', 1], ['planches', 2]];
 
 export class Pelle {
   constructor(o) {
     Object.assign(this, o); this.morceaux = new Map(); this.caches = []; this.trouves = new Set(); this.pret = 0; this.refus = ''; this.tRefus = 0; this.r = hasard(Date.now() % 100000);
-    this.buissons = (this.nature?.foret?.A || []).filter(a => a.e === 6);
+    this.buissons = (this.nature?.foret?.A || []).filter(a => a.e === 6); this.plantes = plantes();
     // herbes, feuilles et cailloux : semés comme sur le sol intact (même tirage), puis ôtés des trous et des tas
     for (const t of this.nature?.tapis || []) { const semer = t.semer; t.semer = (r, x, z) => { const q = intact(() => semer(r, x, z)); if (!q) return q; const d = creux.delta(q.x, q.z); if (d < -0.02 || this.caches.some(c => Math.hypot(c.x - q.x, c.z - q.z) < 0.55)) return null; q.y += d; return q; }; }
     // les roues descendent dans les trous (sans cela le pick-up s’arrête au niveau des flaques), et les pas n’y clapotent pas
@@ -49,14 +55,14 @@ export class Pelle {
   /** cacher({ x, z, id, trouver() }) : enfouit quelque chose, que trouver() rend quand on le déterre. */
   cacher({ x, z, id, trouver }) {
     if (this.trouves.has(id) || this.caches.some(c => c.id === id)) return;
-    const y = this.terrain.hauteur(x, z), g = new THREE.Group(), r = hasard(Math.abs(Math.round(x * 31 + z * 17)) + 7), terre = this.M.simple(0x3d2a19, { roughness: 1 }), pierre = this.M.simple(0x77705f, { roughness: 0.9 }), bois = this.M.simple(0x6e5234, { roughness: 0.9 });
+    const y = this.terrain.hauteur(x, z), g = new THREE.Group(), r = hasard(Math.abs(Math.round(x * 31 + z * 17)) + 7), terre = this.M.simple(0x6e4a2c, { roughness: 1 }), pierre = this.M.simple(0x77705f, { roughness: 0.9 }), bois = this.M.simple(0x6e5234, { roughness: 0.9 });
     const dome = new THREE.SphereGeometry(0.44, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2), a = dome.attributes.position; for (let i = 0; i < a.count; i++) { const k = 0.84 + 0.3 * Math.abs(Math.sin(a.getX(i) * 23 + a.getZ(i) * 31)); a.setXYZ(i, a.getX(i) * k, a.getY(i) * 0.3 * k, a.getZ(i) * k); } dome.computeVertexNormals();
     const poser = (geo, m, px, py, pz, ry = 0, rz = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(px, py, pz); o.rotation.set(0, ry, rz); o.castShadow = o.receiveShadow = true; g.add(o); };
-    poser(dome, terre, 0, -0.015, 0);
+    poser(dome, terre, 0, -0.03, 0);
     for (let i = 0; i < 4; i++) { const an = i * 1.7 + r() * 0.8, d = 0.24 + r() * 0.2; poser(new THREE.IcosahedronGeometry(0.035 + r() * 0.03, 0), pierre, Math.cos(an) * d, 0.08 - d * 0.14, Math.sin(an) * d, r() * 6); }
     // un piquet penché et son chiffon rouge : le repère
     poser(new THREE.BoxGeometry(0.045, 0.52, 0.035), bois, 0.02, 0.29, -0.03, 0.4, 0.13); poser(new THREE.BoxGeometry(0.15, 0.075, 0.008), this.M.simple(0x8c2218, { roughness: 0.9 }), 0.03, 0.48, -0.06, 0.4, -0.25);
-    g.position.set(x, y, z); g.name = 'cache'; this.scene.add(g); this.caches.push({ x, z, id, trouver, o: g }); this.ressemer(x, z, 0.8);
+    g.position.set(x, y, z); g.name = 'cache'; { const h = this.terrain.hauteur; g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(h(x - 0.4, z) - h(x + 0.4, z), 0.8, h(x, z - 0.4) - h(x, z + 0.4)).normalize()); } this.scene.add(g); this.caches.push({ x, z, id, trouver, o: g }); this.ressemer(x, z, 0.8);
     if (enVille(x, z, 1)) console.warn('pelle : cache « ' + id + ' » en ville, on la déterre sans pouvoir creuser');
   }
   deterrer(c) {
@@ -74,9 +80,11 @@ export class Pelle {
   /** Ce que donnerait un coup : la visée, plus d (profondeur obtenue), raison (refus) et fond (déjà au plus bas). */
   juger() {
     const q = this.viser(), { x, z } = q, cur = this.profondeur(x, z), brut = this.terrain.brut(x, z), max = Math.min(MAX, brut - PLANCHER); q.d = Math.min(max, cur + PAS);
-    q.raison = this.interdit(x, z, rayon(Math.max(q.d, cur, PAS)), q.cache) || (!q.trou && cur < 0.02 && brut < EAU + 0.02 ? 'Une flaque : la boue se referme aussitôt' : '') || (max < 0.12 ? 'L’eau affleure, impossible de creuser plus bas' : '');
+    q.raison = this.interdit(x, z, rayon(Math.max(q.d, cur, PAS)), q.cache) || (this.flaque(x, z, rayon(Math.max(q.d, cur, PAS)) * 0.8) ? 'Une flaque : la boue se referme aussitôt' : '') || (max < 0.12 ? 'L’eau affleure, impossible de creuser plus bas' : '');
     q.fond = !q.raison && q.d < cur + 0.03; return q;
   }
+  /** Vrai si une flaque touche le disque (on n’en voit qu’à moins de 24 m du centre de la cour). */
+  flaque(x, z, R) { return Math.hypot(x, z) < 24 + R && [[0, 0], ...Array.from({ length: 8 }, (_, i) => [Math.cos(i * Math.PI / 4), Math.sin(i * Math.PI / 4)])].some(([a, b]) => this.terrain.brut(x + a * R, z + b * R) < EAU); }
   /** Pourquoi on ne peut pas creuser un disque de rayon R, ou ''. */
   interdit(x, z, R, cache) {
     const J = this.jeu, T = this.terrain;
@@ -88,11 +96,12 @@ export class Pelle {
     { const m = this.monde.surface, h = this.monde.sol(x, z, J.y + 0.3); this.monde.surface = m; if (h > T.hauteur(x, z) + 0.08) return 'Pas de terre à cet endroit'; }
     { const P = J.pickup, s2 = Math.sin(P.cap), c = Math.cos(P.cap), dx = x - P.x, dz = z - P.z, u = dx * c - dz * s2, v = dx * s2 + dz * c; if (Math.hypot(Math.max(0, Math.abs(u) - 1.1), Math.max(0, -2.7 - v, v - 2.8)) < R) return 'Le pick-up gêne'; }
     const boite = b => Math.hypot(Math.max(0, b.x0 - x, x - b.x1), Math.max(0, b.z0 - z, z - b.z1)) < R;
-    for (const p of [...(J.barricades?.pieces || []), ...(J.construction?.pieces || [])]) { const l = (p.l || 2) / 2, b = p.bloc || (p.x0 !== undefined ? p : p.x !== undefined ? { x0: p.x - l, x1: p.x + l, z0: p.z - l, z1: p.z + l } : null); if (b && boite(b)) return 'Pas sous une construction'; }
+    if ((J.barricades?.pieces || []).some(p => boite(p.bloc)) || [this.monde.poses, this.monde.dalles].some(L => L?.some(boite))) return 'Pas sous une construction'; /* poses, dalles : ce qu’ajoute construction.js */
     if (this.monde.blocs.some(b => !b.off && boite(b))) return 'Un mur occupe la place';
     if (cache) return ''; // au pied d'une cache, ni racines ni ferraille n'arrêtent la pelle
     const y = T.brut(x, z);
     if (this.monde.obstacles.some(o => o.y1 > y - 0.3 && o.y0 < y + 1 && (o.a ? distSeg(x, z, o.a, o.b) : Math.hypot(x - o.x, z - o.z)) < o.r + R * 0.8)) return 'Quelque chose gêne la pelle';
+    if (this.plantes.some(([a, b, r]) => Math.hypot(x - a, z - b) < r + R * 0.8)) return 'Un piquet ou de la ferraille gêne la pelle';
     if (this.monde.troncs.some(o => Math.abs(x - o.x) < 3 && Math.abs(z - o.z) < 3 && Math.hypot(x - o.x, z - o.z) < o.r + R * 0.8)) return 'Trop de racines près de cet arbre';
     if (this.buissons.some(o => Math.abs(x - o.x) < 3 && Math.abs(z - o.z) < 3 && Math.hypot(x - o.x, z - o.z) < 0.4 + R * 0.6)) return 'Un buisson gêne';
     return '';
@@ -144,7 +153,7 @@ export class Pelle {
         const u = a / nu, v = b / nv, x = lerp(ax[i], ax[i + 1], u), z = lerp(az[j], az[j + 1], v), w = [(1 - u) * (1 - v), u * (1 - v), (1 - u) * v, u * v], de = (T, c, q) => w[0] * T[coins[0] * c + q] + w[1] * T[coins[1] * c + q] + w[2] * T[coins[2] * c + q] + w[3] * T[coins[3] * c + q];
         const d = creux.delta(x, z), f = clamp(-d / 0.09), H = de(S, 4, 0), nx = de(N, 3, 0), ny = de(N, 3, 1), nz = de(N, 3, 2), gx = -nx / ny + (creux.delta(x + e, z) - creux.delta(x - e, z)) / (2 * e), gz = -nz / ny + (creux.delta(x, z + e) - creux.delta(x, z - e)) / (2 * e), l = Math.hypot(gx, 1, gz), piste = de(S, 4, 2);
         pos.push(x, lerp(de(P, 3, 1), H, f) + d, z); nor.push(-gx / l, 1 / l, -gz / l);
-        s4.push(lerp(H, Math.max(H, EAU + 0.08), f), lerp(de(S, 4, 1), 0.3, f), lerp(piste, piste < 0 ? -9 : 9, f), lerp(de(S, 4, 3), 1.3 + Math.min(0.7, -d), f));
+        s4.push(lerp(H, Math.max(H, EAU + 0.08), f), lerp(de(S, 4, 1), 0.08, f), lerp(piste, piste < 0 ? -9 : 9, f), lerp(de(S, 4, 3), 1.3 + Math.min(0.7, -d), f));
       }
       for (let b = 0; b < nv; b++) for (let a = 0; a < nu; a++) { const q = b0 + b * (nu + 1) + a; idx.push(q, q + nu + 1, q + 1, q + 1, q + nu + 1, q + nu + 2); }
     }
@@ -172,5 +181,6 @@ export class Pelle {
   restaurer(e) {
     this.trouves = new Set(e?.c || []); for (const c of [...this.caches]) if (this.trouves.has(c.id)) { this.caches.splice(this.caches.indexOf(c), 1); this.scene.remove(c.o); this.ressemer(c.x, c.z, 0.8); }
     trous = (e?.t || []).filter(q => q.slice(0, 3).every(Number.isFinite)).map(([x, z, d, b]) => ({ x, z, d: Math.min(d, MAX), b })); cases.clear(); this.tailler(trous);
+    for (const o of this.jeu.inventaire?.objets || []) if (creux.delta(o.x, o.z) < -0.02 && Math.abs(o.y - this.terrain.brut(o.x, o.z)) < 0.15) o.y = o.o.position.y = this.terrain.hauteur(o.x, o.z);
   }
 }
