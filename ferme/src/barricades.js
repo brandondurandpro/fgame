@@ -148,7 +148,7 @@ export class Barricades {
   /** Pièce contre laquelle le mort se tient, et qu'il pousse de face ou qui le coince depuis un moment : { p, x, z } (point le plus proche). */
   obstacle(z, but) {
     if (!z.ancre || Math.hypot(z.x - z.ancre.x, z.z - z.ancre.z) > 0.15) z.ancre = { x: z.x, z: z.z, t: this.t }; const coince = this.t - z.ancre.t > 1.5, bx = but[0] - z.x, bz = but[1] - z.z, l = Math.hypot(bx, bz) || 1;
-    for (const p of this.tous) { if (Math.abs(p.y - z.y) > 1.2) continue; for (const b of actifs(p, z.y)) { const x = clamp(z.x, b.x0, b.x1), w = clamp(z.z, b.z0, b.z1); if (Math.hypot(x - z.x, w - z.z) >= R + 0.16) continue; let face = coince; for (let s = 0.06; s <= 0.6 && !face; s += 0.06) face = dist(b, z.x + bx / l * s, z.z + bz / l * s) < R - 0.03; if (face) return { p, x, z: w }; } } return null;
+    for (const p of this.tous) { if (Math.abs(p.y - z.y) > 1.2 || p.marge) continue; /* une porte ouverte se franchit, on ne cogne pas son cadre */ for (const b of actifs(p, z.y)) { const x = clamp(z.x, b.x0, b.x1), w = clamp(z.z, b.z0, b.z1); if (Math.hypot(x - z.x, w - z.z) >= R + 0.16) continue; let face = coince; for (let s = 0.06; s <= 0.6 && !face; s += 0.06) face = dist(b, z.x + bx / l * s, z.z + bz / l * s) < R - 0.03; if (face) return { p, x, z: w }; } } return null;
   }
   /** Vrai si une pièce posée est entre les deux points. */
   separe(a, b) { return this.tous.some(p => Math.abs(p.y - a.y) < 1.2 && actifs(p, a.y).some(q => coupe(q, a.x, a.z, b.x, b.z))); }

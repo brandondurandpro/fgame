@@ -48,7 +48,7 @@ function forme({ sorte, i, j, n, o, base, bas = base - 0.3, s = 1 }) {
     else {
       for (const c of [-1, 1]) { pl(0.09, trou[1] - trou[0], 0.16, c * (LARGE + 0.04), (trou[0] + trou[1]) / 2, 0, 6); boite(c < 0 ? -1.5 : LARGE, c < 0 ? -LARGE : 1.5, -0.09, 0.09, -0.08, ETAGE, { mur: true }); }
       pl(2 * LARGE + 0.18, 0.09, 0.18, 0, trou[1] + 0.045, 0, 6); boite(-LARGE, LARGE, -0.09, 0.09, trou[1], ETAGE, { mur: true });
-      if (sorte === 'fenetre') { pl(2 * LARGE + 0.18, 0.07, 0.24, 0, trou[0] - 0.035, 0, 6); pl(0.045, trou[1] - trou[0], 0.045, 0, (trou[0] + trou[1]) / 2, 0, 6); pl(2 * LARGE, 0.045, 0.045, 0, (trou[0] + trou[1]) / 2, 0, 6); boite(-LARGE, LARGE, -0.09, 0.09, -0.08, trou[0], { mur: true }); }
+      if (sorte === 'fenetre') { pl(2 * LARGE + 0.18, 0.07, 0.24, 0, trou[0] - 0.035, 0, 6); pl(0.045, trou[1] - trou[0], 0.045, 0, (trou[0] + trou[1]) / 2, 0, 6); pl(2 * LARGE, 0.045, 0.045, 0, (trou[0] + trou[1]) / 2, 0, 6); /* la caméra ne sort pas par la fenêtre ; les balles, si */ boite(-LARGE, LARGE, -0.09, 0.09, trou[0], trou[1], { plat: true, oeil: true, piece: true }); boite(-LARGE, LARGE, -0.09, 0.09, -0.08, trou[0], { mur: true }); }
       else { for (let k = 0; k < 5; k++) pl(0.232, 2.07, 0.06, -LARGE + 0.02 + (k + 0.5) * 0.232, 1.045, 0, 6, 0, 0, 2); for (const yy of [0.32, 1.72]) for (const c of [-1, 1]) pl(1.08, 0.13, 0.025, 0, yy, c * 0.043, 1, 0, 0, 2); for (const c of [-1, 1]) pl(0.05, 0.14, 0.05, LARGE - 0.17, 1.05, c * 0.058, 3, 0, 0, 2); battant = boite(-LARGE, LARGE, -0.05, 0.05, 0, LINTEAU, { porte: true }); }
     }
   }
@@ -108,11 +108,13 @@ export class Construction {
       else {
         const niveau = d => { let n = d.n >= 1 && !this.get(`p:${d.i},${d.j},${d.n}`) ? d.n : d.n + 1; if (this.get(`e:${d.i},${d.j},${n - 1}`)) n++; if (this.rot & 1) n = n === d.n ? d.n + 1 : Math.max(1, d.n); return Math.min(n, HMAX + 1); };
         const tient = d => d.base !== undefined && !this.get(`p:${d.i},${d.j},${niveau(d)}`) && this.tiendrait({ sorte, i: d.i, j: d.j, n: niveau(d), o: 0 });
-        if (!tient(c) && !this.get(`p:${c.i},${c.j},${niveau(c)}`)) { const ici = viser([J.x, J.z]); if (tient(ici)) c = ici; }
+        // dedans, face à un mur, le point visé tombe dehors : on couvre d’abord la case où l’on est ; le porte-à-faux vient ensuite
+        const ici = viser([J.x, J.z]), fonde = d => !!this.get(`p:${d.i},${d.j},0`);
+        if (tient(ici) && (!fonde(c) && fonde(ici) || !tient(c) && !this.get(`p:${c.i},${c.j},${niveau(c)}`))) c = ici;
         q = { sorte, ...c, o: 0, n: niveau(c), base: c.base ?? this.monde.hauteur((c.i + 0.5) * CASE, (c.j + 0.5) * CASE) + 0.1 };
       }
     }
-    const pris = this.get(cleDe(q)); if (pris) return { piece: pris };
+    const pris = !q.etage && this.get(cleDe(q)); if (pris) return { piece: pris }; /* à l’étage, la fondation sous les pieds n’est pas visée */
     const f = forme(q); f.raison = this.refus(q, f); return f;
   }
   // ------------------------------------------------------------------ soutien
@@ -133,7 +135,8 @@ export class Construction {
     const J = this.jeu, cout = PIECES[q.sorte].cout, stock = this.inv.compter('planches'), h = (x, z) => this.monde.hauteur(x, z);
     if (q.sorte === 'sol') {
       if (q.etage) return 'En hauteur, c’est le plancher d’étage (8)';
-      if (q.haut > q.base - 0.02) return 'Le sol remonte trop ici'; if (q.base - q.bas > 1.7) return 'Le terrain est trop pentu';
+      if (q.haut > q.base - 0.02) return 'Le sol remonte trop ici : commence par la case la plus haute';
+      if (this.inv.objets.some(o => o.y < q.base - 0.1 && o.y > q.bas - 0.6 && o.x > q.i * CASE && o.x < (q.i + 1) * CASE && o.z > q.j * CASE && o.z < (q.j + 1) * CASE)) return 'Ramasse d’abord ce qui est posé là'; if (q.base - q.bas > 1.7) return 'Le terrain est trop pentu';
       if (q.base - J.y > 1.2) return 'Trop haut pour toi';
     } else if (!this.tiendrait(q)) return paroi(q.sorte) || q.sorte === 'escalier' ? 'Pose d’abord un plancher (3)' : 'Il faut un mur dessous pour le porter';
     if (q.n > HMAX || (q.n === HMAX && q.sorte !== 'toit' && q.sorte !== 'etage')) return 'Trop haut';
