@@ -47,7 +47,7 @@ export function creerBourg({ M, Murs, F, g, t, b, n, et, solide, pose, plaque })
   };
   /** Vitre sale : rectangle vertical entre deux points du sol. */
   const vitre = (x0, z0, x1, z1, y0, y1) => { const nr = V(z1 - z0, 0, x0 - x1).normalize(), l = Math.hypot(x1 - x0, z1 - z0), a = r() * 7, q = [[x0, y0, z0, a, 0], [x1, y0, z1, a + l, 0], [x1, y1, z1, a + l, y1 - y0], [x0, y1, z0, a, y1 - y0]].map(([x, y, z, u, v]) => vit.sommet(V(x, y, z), nr, u, v)); vit.tri(q[0], q[1], q[2]); vit.tri(q[0], q[2], q[3]); };
-  const panneau = (i, x, y, z, ry, w, { lumiere = 0, sale = 0.4, ecaille = 0.05 } = {}) => {
+  const panneau = (i, x, y, z, ry, w, { lumiere = 0, sale = 0.4, ecaille = 0 } = {}) => {
     const h = w / 8, v0 = 1 - (i + 1) / 8, v1 = 1 - i / 8; aff.style({ c: [1, 1, 1], u: [lumiere, sale, r(), ecaille], l: [0, 0, 0, 0] }).entrer(x, y, z, ry); const N = V(0, 0, 1), q = [aff.sommet(V(-w / 2, -h / 2, 0), N, 0, v0), aff.sommet(V(w / 2, -h / 2, 0), N, 1, v0), aff.sommet(V(w / 2, h / 2, 0), N, 1, v1), aff.sommet(V(-w / 2, h / 2, 0), N, 0, v1)]; aff.tri(q[0], q[1], q[2]); aff.tri(q[0], q[2], q[3]); aff.sortir();
     et.style(peint('#2c2620', 0.4)).boite(w + 0.1, h + 0.1, 0.05, { x: x - Math.sin(ry) * 0.035, y, z: z - Math.cos(ry) * 0.035, ry, ch: 0.01 });
   };
