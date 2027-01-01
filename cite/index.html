@@ -10,6 +10,7 @@
   #loading{position:fixed;inset:0;display:grid;place-content:center;text-align:center;gap:10px}
   .panel{position:fixed;background:rgba(10,20,28,.55);border-radius:6px;padding:8px 12px}
   #title{left:14px;top:14px} #title a{color:inherit;font-size:12px;opacity:.75} #title a:hover{opacity:1} #help{left:14px;bottom:14px;font-size:12px;max-width:calc(100vw - 52px)}
+  #invite{left:50%;bottom:56px;transform:translateX(-50%);text-align:center;width:max-content;max-width:min(720px,calc(100vw - 52px))}
 </style>
 <script type="importmap">{"imports":{"three":"../vendor/three/build/three.module.js","three/addons/":"../vendor/three/jsm/"}}</script>
 </head>
@@ -17,7 +18,8 @@
 <div id="loading"><h1>Néréide</h1><div id="label">Génération…</div></div>
 <div id="hud" hidden>
   <div id="title" class="panel"><b>Néréide, la cité sur l'océan</b><div id="status"></div><a href="../">← Tous les jeux</a></div>
-  <div id="help" class="panel">Clic : regarder (Échap pour sortir) · <b>ZQSD / WASD / flèches</b> voler · <b>Espace</b> monter · <b>C</b> descendre · <b>Maj</b> vite · molette : vitesse · <b>1</b> vue d'ensemble <b>2</b> au ras de l'eau <b>3</b> le centre <b>4</b> jardins et ponts · <b>H</b> masquer</div>
+  <div id="help" class="panel"></div>
+  <div id="invite" class="panel" hidden></div>
 </div>
 <script type="module" src="./src/main.js"></script>
 </body>

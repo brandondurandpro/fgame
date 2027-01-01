@@ -5,7 +5,7 @@ import { rng } from '../../src/util.js';
 const N = 512;
 
 /** Quatre toiles peintes ensemble : couleur, hauteur, rugosité (vert) + métal (bleu), lumière. */
-function atelier(base) {
+export function atelier(base) {
   const toile = () => { const c = document.createElement('canvas'); c.width = c.height = N; return c.getContext('2d', { willReadFrequently: true }); };
   const [a, h, m, e] = [toile(), toile(), toile(), toile()];
   const etat = { c: '#808080', h: 128, r: 0.6, m: 0.1, ...base };
@@ -113,6 +113,16 @@ const FACADES = {
     }
     for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++) if (r() < 0.22) p.rect(i * 64 + 40, j * 64 + 12, 8, 40, verre('#ffb45e', { c: '#3a2a1c' }));
     for (const y of [120, 376]) { p.rect(0, y, N, 16, { c: '#7d878f', h: 235, r: 0.35, m: 0.55 }); p.rect(0, y + 16, N, 5, { c: '#151a20', h: 40 }); }
+  },
+  // la flèche : hautes nervures serrées, peu de contraste, pour une silhouette lisible de loin sans damier
+  fleche(r, p) {
+    for (let i = 0; i < 8; i++) {
+      p.rect(i * 64, 0, 64, N, { c: i % 2 ? '#56636f' : '#5b6875', h: 120, r: 0.42, m: 0.45 });
+      p.rect(i * 64 + 6, 0, 14, N, { c: '#73808d', h: 210, r: 0.34, m: 0.55 });
+      p.rect(i * 64 + 40, 0, 10, N, { c: '#34404c', h: 60, r: 0.3, m: 0.6 });
+      for (let y = 20 + (i % 2) * 32; y < N; y += 128) if (r() < 0.5) p.rect(i * 64 + 26, y, 8, 40, verre(lueur(r)));
+    }
+    for (let y = 0; y < N; y += 256) { p.rect(0, y, N, 8, { c: '#8b97a4', h: 235, r: 0.35, m: 0.5 }); p.rect(0, y + 8, N, 5, { c: '#27313b', h: 40 }); }
   },
   // coque des quais : virures, membrures, trappes et rares hublots (tuile de 40 m)
   quai(r, p) {

@@ -1,4 +1,4 @@
-// Volumes de base : profils extrudés par sections, silhouettes de tours et flèche centrale.
+// Volumes de base : profils extrudés par sections et silhouettes de tours (la flèche est dans tour.js).
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -38,23 +38,3 @@ export function archetypes() {
 }
 /** Silhouettes à noyau plein et sans vide au centre : elles peuvent recevoir une passerelle. */
 export const PORTEUSES = new Set([0, 2, 6, 7]);
-
-/** La flèche : trois contreforts effilés autour d'un fût, une couronne en losange et une longue antenne. */
-export function fleche() {
-  const fut = [
-    profil([S(46, 124), S(62, 116), S(74, 84)]),
-    profil([S(70, 66, { c: 0.29 }), S(190, 40, { c: 0.29 }), S(286, 24, { c: 0.29 })]),
-  ];
-  const clair = [
-    profil([S(150, 48), S(160, 48), S(164, 34)]),
-    profil([S(276, 22), S(312, 52, { c: 0.29 }), S(322, 52, { c: 0.29 }), S(352, 20)]),
-    profil([S(352, 13), S(378, 10)]), profil([S(378, 20), S(384, 18), S(392, 5)]), profil([S(388, 4), S(452, 0.8)]),
-  ];
-  const lames = [];
-  for (let i = 0; i < 3; i++) {
-    const tour = new THREE.Matrix4().makeRotationY(i * Math.PI * 2 / 3 + 0.5);
-    lames.push(profil([S(46, 40, { d: 13, x: 62, c: 0.1 }), S(130, 26, { d: 11, x: 42, c: 0.1 }), S(228, 13, { d: 8, x: 24, c: 0.1 }), S(262, 2, { d: 3, x: 20, c: 0.1 })]).applyMatrix4(tour));
-    lames.push(profil([S(314, 9, { d: 5, x: 21 }), S(350, 5, { d: 4, x: 28 }), S(372, 0.6, { x: 30 })]).applyMatrix4(tour));
-  }
-  return { fut: mergeGeometries(fut), clair: mergeGeometries(clair), lames: mergeGeometries(lames), feu: profil([S(313, 53.5, { c: 0.29 }), S(318, 53.5, { c: 0.29 })]) };
-}

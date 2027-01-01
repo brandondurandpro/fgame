@@ -146,7 +146,7 @@ export function batirPonts(scene, tours, autres, imposees, M) {
       const bas = Math.max(A.y, B.y), y = bas + Math.max(17, k * Math.min(A.h, B.h));
       if (y - A.y > A.h * 0.66 || y - B.y > B.h * 0.66) continue;
       const p = ancrer(A, B, y, tous, rayon, force ? GRANDE : LARGE) || (force ? ancrer(A, B, y, tous, rayon, LARGE) : null);
-      if (!p || verifier([p]).dehors || ponts.some(o => secroisent(o, p))) continue;
+      if (!p || verifier([p]).dehors || ponts.some(o => secroisent(o, p)) || p.A.refus?.(p)) continue;
       construire(p, (ponts.length % 2) === 0, lots); ponts.push(p);
       usage.set(A, (usage.get(A) || 0) + 1); usage.set(B, (usage.get(B) || 0) + 1);
       return true;

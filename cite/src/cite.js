@@ -4,7 +4,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rng, lerp } from '../../src/util.js';
 import { BRAS, LIENS, PLATEFORMES, TERRASSES, TOUR, pol, decale, dedans, bord } from './plan.js';
 import { creerMatieres } from './matieres.js';
-import { profil, S, archetypes, PORTEUSES, fleche } from './formes.js';
+import { profil, S, archetypes, PORTEUSES } from './formes.js';
+import { coque, dansLaFleche, surUnVitrail } from './tour.js';
 import { batirPonts, sousPont, verifier } from './ponts.js';
 import { batirJardins } from './jardins.js';
 
@@ -23,7 +24,7 @@ const JARDINS = [
   [320, 680, 5, 32], [262, 585, 0, 34, { h: 70, type: 2, fam: 'panneaux' }],
 ];
 
-export function batirCite(scene, q, aniso) {
+export function batirCite(scene, q, aniso, vitraux) {
   const r = rng(2042), rf = rng(71), rd = rng(5), groupe = new THREE.Group(); scene.add(groupe);
   const M = creerMatieres(q, aniso);
   const ajoute = (geo, mat, calque = 0) => { const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = true; m.layers.set(calque); groupe.add(m); return m; };
@@ -147,6 +148,9 @@ export function batirCite(scene, q, aniso) {
   amas(...pol(262, 500), 100, 22, 130, 50, { axe: 262 });
   amas(...pol(153, 690), 70, 8, 62, 25, { axe: 153 });
 
+  // rien ne doit mordre sur la flèche, plus large qu'avant
+  for (let i = tours.length - 1; i >= 0; i--) if (dansLaFleche(tours[i].x, tours[i].z, tours[i].w * 0.62)) tours.splice(i, 1);
+
   // un maillage instancié par couple silhouette × matière ; un maillage témoin par tour pour les lancers de rayons
   const o = new THREE.Object3D(), couleur = new THREE.Color();
   const temoin = (geo, t) => { const m = new THREE.Mesh(geo); m.matrixAutoUpdate = false; m.matrixWorld.copy(t.matrice); return m; };
@@ -246,11 +250,9 @@ export function batirCite(scene, q, aniso) {
   aileron(153, 790, 5, 52, 22, 8); aileron(320, 765, 25, 80, 24, 9);
   inst(lame, M.facades.sombre, ailerons[0]); inst(lame, M.facades.panneaux, ailerons[1]);
 
-  const F = fleche();
-  const foncer = (mat, teinte) => { const m = mat.clone(); m.color.set(teinte); m.onBeforeCompile = mat.onBeforeCompile; m.customProgramCacheKey = mat.customProgramCacheKey; return m; };
-  for (const [geo, mat] of [[F.fut, foncer(M.facades.nervures, 0xa9b9cc)], [F.clair, foncer(M.facades.panneaux, 0xb4c2d2)], [F.lames, foncer(M.facades.panneaux, 0x7e8c9f)], [F.feu, M.cyan]]) ajoute(geo, mat);
-  const corps = new THREE.Mesh(mergeGeometries([F.fut, F.lames])); corps.updateMatrixWorld();
-  obstacles.push({ x: 0, y: 30, z: 0, h: 260, w: 62, mesh: corps, fleche: true });
+  // la flèche : même profil que l'intérieur (tour.js)
+  const fleche = coque(M, vitraux); groupe.add(fleche.groupe);
+  obstacles.push({ x: 0, y: 46, z: 0, h: 265, w: 66, mesh: fleche.temoin, fleche: true, refus: surUnVitrail });
 
   // héliports et bassins techniques : anneaux posés sur les plateformes
   const anneau = (a, rr, R, h, mat) => { const [x, z] = pol(a, rr), y = sol(x, z); const m = ajoute(new THREE.TorusGeometry(R, h, 6, 40), mat); m.rotation.x = -Math.PI / 2; m.position.set(x, y + 0.6, z); };
@@ -262,6 +264,7 @@ export function batirCite(scene, q, aniso) {
   const ponts = batirPonts(groupe, tours, obstacles, imposees, M);
   // --- petit bâti : posé maintenant, raccourci ou retiré là où passe un pont ---
   const degager = e => {
+    if (dansLaFleche(e.x, e.z, Math.hypot(e.sx, e.sz) / 2 + 1)) return false;
     const ray = Math.hypot(e.sx, e.sz) / 2;
     for (const p of ponts) if (sousPont([p], e.x, e.z, e.y, e.y + e.sy, ray)) e.sy = Math.min(e.sy, p.y - 6.4 - e.y);
     return e.sy > 0.8;
