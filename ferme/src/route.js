@@ -16,7 +16,9 @@ export function creerPassage(T, N, sol, solV) {
 /** Hauteur et nature du sol partout : la ville, la cour, le passage entre les deux, et les collines autour. */
 export function terrainEnsemble(sol, passage, solV) {
   const { x0, x1, z0, z1 } = PASSAGE, qui = (x, z) => solV && enVille(x, z) ? solV : Math.abs(x) <= DEMI && Math.abs(z) <= DEMI ? sol : x > x0 && x <= x1 && z >= z0 && z <= z1 ? passage : null;
-  return { hauteur: (x, z) => { const s = qui(x, z); return s ? s.userData.hauteur(x, z) : colline(x, z); }, nature: (x, z) => (qui(x, z) || sol).userData.nature(x, z) };
+  const hauteur = (x, z) => { const s = qui(x, z); return s ? s.userData.hauteur(x, z) : colline(x, z); };
+  /* brut reste le sol intact quand main.js ajoute les trous à hauteur ; qui : la grille affichée en ce point */
+  return { hauteur, brut: hauteur, qui, nature: (x, z) => (qui(x, z) || sol).userData.nature(x, z) };
 }
 
 // Le pick-up reste dans la cour, sur la route ou dans les rues.

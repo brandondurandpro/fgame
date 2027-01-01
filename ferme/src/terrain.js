@@ -8,6 +8,15 @@ const N = { low: 260, med: 340, high: 460, ultra: 600 };
 /** Lance le calcul du relief ; renvoie { N, ax, d } avec 5 valeurs par sommet. */
 export async function calculerRelief(atelier, quality, type = 'relief') { const n = type === 'ville' ? { low: 200, med: 260, high: 340, ultra: 460 }[quality] : N[quality], k = atelier.nb, pas = Math.ceil((n + 1) / (k * 3)), L = []; for (let j = 0; j <= n; j += pas) L.push(atelier.faire({ type, N: n, j0: j, j1: Math.min(n + 1, j + pas) }).then(o => [j, o.v])); const d = new Float32Array((n + 1) ** 2 * 5); for (const [j, v] of await Promise.all(L)) d.set(v, j * (n + 1) * 5); return type === 'ville' ? { N: n, ax: grilleVille(n)[0].map(x => x + VILLE.x), az: grilleVille(n)[1].map(x => x + VILLE.z), d } : { N: n, ax: axe(n), d }; }
 
+/** Rang de la cellule de grille qui contient x. */
+const cel = (x, ax) => { let a = 0, b = ax.length - 2; while (a < b) { const m = a + b + 1 >> 1; if (ax[m] <= x) a = m; else b = m - 1; } return a; };
+/** Retire de la grille les cellules qui touchent le rectangle (creuser.js les remplace par une maille fine) : { neuves, touchees }, en [i, j]. */
+export function ouvrirSol(o, x0, x1, z0, z1) {
+  const { ax, az, ouvertes } = o.userData.grille, idx = o.geometry.index, neuves = [], touchees = [];
+  for (let j = cel(z0, az); j <= cel(z1, az); j++) for (let i = cel(x0, ax); i <= cel(x1, ax); i++) { const c = j * (ax.length - 1) + i; if (ouvertes.has(c)) { touchees.push([i, j]); continue; } ouvertes.add(c); idx.array.fill(0, c * 6, c * 6 + 6); idx.addUpdateRange(c * 6, 6); idx.needsUpdate = true; neuves.push([i, j]); }
+  return { neuves, touchees };
+}
+
 /** uniCommun : uniformes d'un premier sol, à partager (reflet) ; il s'agit alors des rues de la ville. */
 export function creerSol(T, R, uniCommun = null) {
   const { ax, d } = R, az = R.az || ax, ville = !!R.az && !R.passage, n = ax.length, nz_ = az.length, N2 = n * nz_, pos = new Float32Array(N2 * 3), nor = new Float32Array(N2 * 3), s4 = new Float32Array(N2 * 4), idx = [], H = new Float32Array(N2);
@@ -40,13 +49,13 @@ export function creerSol(T, R, uniCommun = null) {
       col *= mix(1.0, 0.40, mou); float ru = mix(0.94, mix(0.55, 0.20, smoothstep(0.35, 0.95, mou)), mou);
       vec3 vase = vec3(0.105, 0.066, 0.034); col = mix(col, mix(col, vase, 1.0 - exp(-max(prof, 0.0) * 55.0)), eau); ru = mix(ru, 0.03, eau);
       vec3 N = normalize(vNo); nt.xy *= (1.0 - 0.35 * mou) * (1.0 - 0.5 * loin); vec3 wn = normalize(N + vec3(nt.x, 0.0, -nt.y) * 0.95); vec2 on = vec2(texture2D(gBruit, p * 0.6 + gTemps * 0.012).r, texture2D(gBruit, p * 0.6 - gTemps * 0.010).g) - 0.5; wn = normalize(mix(wn, normalize(vec3(on.x * 0.020, 1.0, on.y * 0.020)), eau));
+      col *= mix(vec3(1.0), vec3(0.54, 0.42, 0.33), clamp((vS.w - 1.0) * 1.4, 0.0, 1.0)); /* terre remuée à la pelle */
       normal = normalize((viewMatrix * vec4(wn, 0.0)).xyz); diffuseColor.rgb = col; roughnessFactor = ru; metalnessFactor = 0.0;
     }`,
     fin: /* glsl */`if (uReflet > 0.0 && gMouille > 0.05) { vec4 rm = uRefM * vec4(vPw.x, ${f(EAU)}, vPw.z, 1.0); vec2 s = rm.xy / rm.w; vec3 nW = normalize((vec4(normal, 0.0) * viewMatrix).xyz); s += vec2(-nW.x, nW.z) * mix(0.10, 0.035, gEau); vec3 rf = textureLod(tReflet, clamp(s, 0.002, 0.998), mix(4.5, 0.4, gEau)).rgb; float f = 0.02 + 0.98 * pow(1.0 - clamp(dot(normal, geometryViewDir), 0.0, 1.0), 5.0); gl_FragColor.rgb = mix(gl_FragColor.rgb, totalDiffuse + reflectedLight.directSpecular + rf * f * mix(0.45 * gMouille, 1.0, gEau), uReflet * max(gEau, gMouille * 0.8)); }`,
   });
-  const o = new THREE.Mesh(g, mat); o.receiveShadow = true; o.name = 'sol'; o.userData.uni = uni;
+  const o = new THREE.Mesh(g, mat); o.receiveShadow = true; o.name = 'sol'; o.userData.uni = uni; o.userData.grille = { ax, az, ouvertes: new Set() };
   // hauteur interpolée dans la grille affichée
-  const cel = (x, ax) => { let a = 0, b = ax.length - 2; while (a < b) { const m = a + b + 1 >> 1; if (ax[m] <= x) a = m; else b = m - 1; } return a; };
   o.userData.hauteur = (x, z) => { const i = cel(x, ax), j = cel(z, az), u = Math.min(1, Math.max(0, (x - ax[i]) / (ax[i + 1] - ax[i]))), v = Math.min(1, Math.max(0, (z - az[j]) / (az[j + 1] - az[j]))), k = j * n + i; return (H[k] * (1 - u) + H[k + 1] * u) * (1 - v) + (H[k + n] * (1 - u) + H[k + n + 1] * u) * v; };
   if (ville) { const h = o.userData.hauteur; o.userData.hauteur = (x, z) => { const b = bordIlot(x - VILLE.x, z - VILLE.z); return b < 0 ? TROTTOIR : h(x, z); }; }
   o.userData.nature = (x, z) => { const i = cel(x, ax), j = cel(z, az), k = (j * n + i) * 5; return { hum: d[k + 1], cour: d[k + 2], piste: d[k + 3] }; }; return o;
