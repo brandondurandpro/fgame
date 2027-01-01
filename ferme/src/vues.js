@@ -32,4 +32,14 @@ export const VUES = {
   patinoire: { cam: [372.6, 16.0, 25.2], cible: [378.4, 13.8, 16.0], fov: 74 },
   suite: { cam: [375.4, 20.5, 25.6], cible: [382.0, 18.8, 15.0], fov: 72 },
   potager: { cam: [372.4, 25.0, 31.0], cible: [379.0, 22.8, 18.0], fov: 74 },
+  // le bourg : constructions basses et rez-de-chaussée visitables
+  bourg: { cam: [384.0, 24.0, -22.0], cible: [338.0, 0.0, -60.0], fov: 66 },
+  station: { cam: [264.0, 3.4, -41.0], cible: [250.0, 2.6, -60.0], fov: 65 },
+  chapelle: { cam: [328.0, 3.0, -39.0], cible: [335.0, 4.5, -62.0], fov: 65 },
+  epicerie: { cam: [354.0, 2.6, -41.0], cible: [347.0, 2.0, -56.0], fov: 65 },
+  place: { cam: [354.0, 4.0, -44.0], cible: [365.0, 1.0, -62.0], fov: 65 },
+  snack: { cam: [370.0, 2.8, -42.0], cible: [380.0, 2.5, -58.0], fov: 65 },
+  nef: { cam: [334.0, 2.3, -54.6], cible: [334.0, 1.2, -66.0], fov: 75 },
+  garage: { cam: [342.0, 2.6, -25.0], cible: [356.0, 0.8, -8.0], fov: 80 },
+  vasseur: { cam: [312.5, 2.1, 9.0], cible: [305.0, 0.6, 1.0], fov: 80 },
 };
