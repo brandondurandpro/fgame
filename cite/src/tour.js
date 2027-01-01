@@ -10,16 +10,19 @@ export const NOYAU = { x: 0, z: -10, rMur: 5.7, rEsc: 5.4, rMin: 2.6, rCage: 2.3
 const ECART = [0, 0, 0, 1, 2, 1, 3, 0];    // chaque pan a son recul propre : la tour n'est pas symétrique
 
 // y : plancher ; salle : hauteur sous plafond ; ap : distance de l'axe à la façade ; les niveaux tombent sur des multiples de 12 m
+// `id` désigne le niveau partout ailleurs (décor, thème, vitraux) : on peut en intercaler sans renuméroter
 export const NIVEAUX = [
-  { nom: 'Hall d’accueil', y: 47, salle: 10, ap: 31 },
-  { nom: 'Salle des machines', y: 71, salle: 23, ap: 31 },
-  { nom: 'Bibliothèque', y: 95, salle: 35, ap: 28 },
-  { nom: 'Jardin intérieur', y: 131, salle: 35, ap: 28 },
-  { nom: 'Quartiers', y: 167, salle: 23, ap: 28 },
-  { nom: 'Nef des vitraux', y: 191, salle: 71, ap: 26 },
-  { nom: 'Salle de contrôle', y: 263, salle: 35, ap: 23 },
-  { nom: 'Belvédère', y: 299, salle: 12, ap: 24.5 },     // en encorbellement : on voit la cité à ses pieds
+  { id: 'hall', nom: 'Hall d’accueil', y: 47, salle: 10, ap: 31 },
+  { id: 'anneau', nom: 'Salle de l’anneau', y: 59, salle: 11, ap: 31 },
+  { id: 'machines', nom: 'Salle des machines', y: 71, salle: 23, ap: 31 },
+  { id: 'bibliotheque', nom: 'Bibliothèque', y: 95, salle: 35, ap: 28 },
+  { id: 'jardin', nom: 'Jardin intérieur', y: 131, salle: 35, ap: 28 },
+  { id: 'quartiers', nom: 'Quartiers', y: 167, salle: 23, ap: 28 },
+  { id: 'nef', nom: 'Nef des vitraux', y: 191, salle: 71, ap: 26 },
+  { id: 'controle', nom: 'Salle de contrôle', y: 263, salle: 35, ap: 23 },
+  { id: 'belvedere', nom: 'Belvédère', y: 299, salle: 12, ap: 24.5 },     // en encorbellement : on voit la cité à ses pieds
 ];
+export const indice = id => NIVEAUX.findIndex(n => n.id === id);
 export const SOMMET = 311;
 export const hautDe = j => (NIVEAUX[j + 1]?.y ?? SOMMET);
 
@@ -42,18 +45,30 @@ export function pan(k, ap, retrait = 0) {
 
 // --- vitraux : pan, centre en u, bas, haut, largeur, style ---
 export const VITRAUX = [
-  { face: 0, u: 0, y0: 194, y1: 252, w: 16.5, style: 'maree', niveau: 5 },
-  { face: 1, u: 0, y0: 198, y1: 240, w: 11, style: 'braise', niveau: 5 },
-  { face: 7, u: 0, y0: 194, y1: 228, w: 11, style: 'algue', niveau: 5 },
-  { face: 3, u: 0, y0: 200, y1: 236, w: 10, style: 'braise', niveau: 5 },
-  { face: 0, u: 0, y0: 270, y1: 292, w: 15, style: 'rose', niveau: 6, forme: 'rose' },
-  { face: 1, u: 0, y0: 137, y1: 161, w: 11, style: 'algue', niveau: 3 },
-  { face: 1, u: 0, y0: 48.2, y1: 56, w: 6, style: 'aube', niveau: 0 },
-  { face: 7, u: 0, y0: 48.2, y1: 56, w: 6, style: 'aube', niveau: 0 },
+  { face: 0, u: 0, y0: 194, y1: 252, w: 16.5, style: 'maree' },
+  { face: 1, u: 0, y0: 198, y1: 240, w: 11, style: 'braise' },
+  { face: 7, u: 0, y0: 194, y1: 228, w: 11, style: 'algue' },
+  { face: 3, u: 0, y0: 200, y1: 236, w: 10, style: 'braise' },
+  { face: 0, u: 0, y0: 270, y1: 292, w: 15, style: 'rose', forme: 'rose' },
+  { face: 1, u: 0, y0: 137, y1: 161, w: 11, style: 'algue' },
+  { face: 1, u: 0, y0: 48.2, y1: 56, w: 6, style: 'aube' },
+  { face: 7, u: 0, y0: 48.2, y1: 56, w: 6, style: 'aube' },
 ];
 
-// les centres sont donnés par rapport au milieu du pan
-for (const v of VITRAUX) { const f = pan(v.face, NIVEAUX[v.niveau].ap); v.u += (f.u0 + f.u1) / 2; }
+// les centres sont donnés par rapport au milieu du pan ; `niveau` est la salle où le vitrail commence
+for (const v of VITRAUX) {
+  v.niveau = NIVEAUX.reduce((j, n, i) => n.y <= v.y0 ? i : j, 0);
+  const f = pan(v.face, NIVEAUX[v.niveau].ap); v.u += (f.u0 + f.u1) / 2;
+}
+
+// --- les balcons de la salle de contrôle : deux baies dans les pans qui encadrent la rosace ---
+// w, haut, biais : la baie (coins hauts coupés) ; large, prof : le plateau en avant de la façade
+export const BALCONS = [1, 7].map(face => {
+  const { y, ap } = NIVEAUX[indice('controle')], f = pan(face, ap);
+  return { face, y, ap, u: (f.u0 + f.u1) / 2, w: 9, haut: 6.4, biais: 1.4, large: 13, prof: 4.5 };
+});
+/** Contour de la baie dans le plan (u, y), de gauche à droite, pied compris. */
+export const baie = b => [[-b.w / 2, 0], [-b.w / 2, b.haut - b.biais], [-b.w / 2 + b.biais, b.haut], [b.w / 2 - b.biais, b.haut], [b.w / 2, b.haut - b.biais], [b.w / 2, 0]].map(([u, y]) => [b.u + u, b.y + y]);
 
 /** Contour d'un vitrail dans le plan (u, y) : lancette à arc brisé ou rosace. */
 export function contour(v) {
@@ -134,8 +149,9 @@ function geometrie(pos, uv) {
 const aire = (a, b, c) => (b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y);
 
 /** Surface plane d'un pan entre y0 et y1, percée des contours donnés ; `dedans` retourne la face. */
-function paroi(pos, f, y0, y1, trous, dedans) {
-  const bord = [[f.u0, y0], [f.u1, y0], [f.u1, y1], [f.u0, y1]].map(([u, y]) => new THREE.Vector2(u, y));
+function paroi(pos, f, y0, y1, trous, dedans, portes = []) {
+  // les baies ouvertes jusqu'au sol entaillent le bord du bas (ce ne sont pas des trous)
+  const bord = [[f.u0, y0], ...portes.flat(), [f.u1, y0], [f.u1, y1], [f.u0, y1]].map(([u, y]) => new THREE.Vector2(u, y));
   const T = trous.map(t => t.map(([u, y]) => new THREE.Vector2(u, y))), tout = [...bord, ...T.flat()];
   for (const tri of THREE.ShapeUtils.triangulateShape(bord.slice(), T.map(t => t.slice()))) {
     let [i, j, k] = tri;
@@ -147,7 +163,8 @@ function paroi(pos, f, y0, y1, trous, dedans) {
 /** Les murs d'une tranche (y0..y1) vus de dehors, ou de dedans (en retrait de l'épaisseur). */
 export function murs(y0, y1, ap, dedans, trous = VITRAUX) {
   const pos = [];
-  for (let k = 0; k < 8; k++) paroi(pos, pan(k, ap, dedans ? EP : 0), y0, y1, trous.filter(v => v.face === k && v.y0 >= y0 && v.y1 <= y1).map(contour), dedans);
+  for (let k = 0; k < 8; k++) paroi(pos, pan(k, ap, dedans ? EP : 0), y0, y1, trous.filter(v => v.face === k && v.y0 >= y0 && v.y1 <= y1).map(contour), dedans,
+    BALCONS.filter(b => b.face === k && b.y === y0 && b.ap === ap).map(baie));
   return geometrie(pos);
 }
 
@@ -160,6 +177,43 @@ export function embrasures(v, dedans) {
     ligne(pos, null, a, b, c); ligne(pos, null, a, c, d);
   });
   return geometrie(pos);
+}
+
+/** Un balcon en pièces détachées, le même vu du dedans et de la ville : plateau, tableaux de la baie, encadrement, garde-corps. */
+export function balcon(b) {
+  const f = pan(b.face, b.ap), ry = Math.atan2(f.nx, f.nz);
+  // prof compte vers l'intérieur à partir de la façade
+  const bloc = (u0, u1, y0, y1, p0, p1) => { const c = f.point(b.u + (u0 + u1) / 2, b.y + (y0 + y1) / 2, (p0 + p1) / 2); return new THREE.BoxGeometry(u1 - u0, y1 - y0, Math.abs(p1 - p0)).rotateY(ry).translate(c.x, c.y, c.z); };
+  const L = b.large / 2, W = b.w / 2;
+  const plateau = [bloc(-W, W, -0.4, 0, 0, EP), bloc(-L, L, -0.5, 0, -b.prof, 0)];
+  const consoles = [-L + 0.6, -W / 2, W / 2, L - 0.6].map(u => bloc(u - 0.25, u + 0.25, -1.3, -0.5, -b.prof * 0.75, 0));
+  // tableaux et voussure de la baie, à travers l'épaisseur du mur
+  const pos = [], pts = baie(b);
+  pts.slice(0, -1).forEach((p, i) => {
+    const q = pts[i + 1], A = f.point(p[0], p[1], 0), B = f.point(q[0], q[1], 0), C = f.point(q[0], q[1], EP), D = f.point(p[0], p[1], EP);
+    ligne(pos, null, A, B, C); ligne(pos, null, A, C, D);
+  });
+  const tableaux = geometrie(pos);
+  const forme = new THREE.Shape([...pts.map(([u, y]) => [u - b.u, y - b.y]), [L, 0], [L, b.haut + 1.2], [-L, b.haut + 1.2], [-L, 0]].map(p => new THREE.Vector2(...p)));
+  const o = f.point(b.u, b.y, 0);
+  const encadrement = new THREE.ExtrudeGeometry(forme, { depth: 0.12, bevelEnabled: false }).rotateY(ry).translate(o.x, o.y, o.z);
+  const liseres = pts.slice(0, -1).map((p, i) => {
+    const q = pts[i + 1], du = q[0] - p[0], dy = q[1] - p[1], m = f.point((p[0] + q[0]) / 2, (p[1] + q[1]) / 2, -0.14);
+    return new THREE.BoxGeometry(Math.hypot(du, dy), 0.08, 0.06).rotateZ(Math.atan2(dy, du)).rotateY(ry).translate(m.x, m.y, m.z);
+  });
+  // garde-corps sur les trois bords libres : montants, main courante et panneaux de verre
+  const montants = [], rampes = [], verres = [], bord = -b.prof + 0.15, cote = L - 0.15;
+  for (const [a, c] of [[[-cote, -0.15], [-cote, bord]], [[-cote, bord], [cote, bord]], [[cote, bord], [cote, -0.15]]]) {
+    const long = Math.hypot(c[0] - a[0], c[1] - a[1]), n = Math.round(long / 1.5), travers = a[1] === c[1];
+    for (let i = 0; i <= n; i++) { const u = a[0] + (c[0] - a[0]) * i / n, p = a[1] + (c[1] - a[1]) * i / n; montants.push(bloc(u - 0.05, u + 0.05, 0, 1.15, p - 0.05, p + 0.05)); }
+    const u0 = Math.min(a[0], c[0]), u1 = Math.max(a[0], c[0]), p0 = Math.min(a[1], c[1]), p1 = Math.max(a[1], c[1]), e = travers ? [0, 0.045] : [0.045, 0];
+    rampes.push(bloc(u0 - e[0], u1 + e[0], 1.1, 1.16, p0 - e[1], p1 + e[1]), bloc(u0 - e[0] / 2, u1 + e[0] / 2, 0.08, 0.14, p0 - e[1] / 2, p1 + e[1] / 2));
+    verres.push(travers ? bloc(u0, u1, 0.16, 1.08, p0, p0 + 0.02) : bloc(u0, u0 + 0.02, 0.16, 1.08, p0, p1));
+  }
+  const m = l => mergeGeometries(l.map(g => g.index ? g.toNonIndexed() : g));
+  // fond sombre de la baie : vu en survol seulement, pour ne pas voir à travers la tour
+  const fond = bloc(-W, W, 0, b.haut, EP + 0.05, EP + 0.15);
+  return { plateau: m(plateau), consoles: m(consoles), tableaux, encadrement, liseres: m(liseres), montants: m(montants), rampes: m(rampes), verre: m(verres), fond, bloc, ry, point: (u, y, prof) => f.point(b.u + u, b.y + y, prof) };
 }
 
 /** Le verre d'un vitrail (un seul plan, vu des deux côtés) et ses meneaux de pierre et de bronze. */
@@ -230,8 +284,8 @@ export function coque(M, textures) {
   for (const t of TRANCHES) {
     // le belvédère est une loggia ouverte : ni murs ni vitres, seulement les poteaux d'angle
     if (t.y1 !== SOMMET) parois.push(murs(t.y0, t.y1, t.ap, false));
-    if (t.y1 !== NIVEAUX[7].y && t.y1 !== SOMMET) parois.push(couvercle(t.ap, t.y1));   // le belvédère a son plancher, la couronne son fond
-    const depasse = t.y1 === NIVEAUX[7].y ? 0 : 1.6;   // rien ne doit percer le plancher du belvédère
+    if (t.y1 !== NIVEAUX.at(-1).y && t.y1 !== SOMMET) parois.push(couvercle(t.ap, t.y1));   // le belvédère a son plancher, la couronne son fond
+    const depasse = t.y1 === NIVEAUX.at(-1).y ? 0 : 1.6;   // rien ne doit percer le plancher du belvédère
     for (const [x, z] of polygone(t.ap)) bandeaux.push(new THREE.BoxGeometry(1.5, t.y1 - t.y0 + depasse, 1.5).rotateY(Math.atan2(x, z)).translate(x, (t.y0 + t.y1 + depasse) / 2, z));
     temoins.push(prisme(t.ap, t.y0, t.y1));
   }
@@ -239,7 +293,10 @@ export function coque(M, textures) {
   ajoute(mergeGeometries(bandeaux), sombre);
   // corniches aux retraits, sans jamais couper un vitrail
   const corniches = [];
-  for (const t of TRANCHES.slice(0, -2)) for (let k = 0; k < 8; k++) { const f = pan(k, t.ap), p = f.point((f.u0 + f.u1) / 2, t.y1 + 0.4, -0.4); corniches.push(new THREE.BoxGeometry(f.u1 - f.u0 + 0.8, 1.6, 1.6).rotateY(Math.atan2(f.nx, f.nz)).translate(p.x, p.y, p.z)); }
+  for (const t of TRANCHES.slice(0, -2)) for (let k = 0; k < 8; k++) {
+    if (BALCONS.some(b => b.face === k && b.y === t.y1)) continue;   // elle dépasserait au milieu du balcon
+    const f = pan(k, t.ap), p = f.point((f.u0 + f.u1) / 2, t.y1 + 0.4, -0.4); corniches.push(new THREE.BoxGeometry(f.u1 - f.u0 + 0.8, 1.6, 1.6).rotateY(Math.atan2(f.nx, f.nz)).translate(p.x, p.y, p.z));
+  }
   ajoute(mergeGeometries(corniches), clair);
   const A = annexes();
   ajoute(mergeGeometries(A.plein), F); ajoute(mergeGeometries(A.sombre), sombre); ajoute(mergeGeometries(A.clair), clair);
@@ -259,7 +316,7 @@ export function coque(M, textures) {
   ajoute(mergeGeometries([profil([S(362.5, 8.6, { x: -6, z: 4 }), S(365.5, 8.6, { x: -6, z: 4 })]), halo]), feu, false);
 
   // le plancher du belvédère et le noyau qui le traverse
-  const n7 = NIVEAUX[7];
+  const n7 = NIVEAUX.at(-1);
   ajoute(couvercle(n7.ap, n7.y), new THREE.MeshStandardMaterial({ color: 0x4a3826, roughness: 0.4, metalness: 0.6, side: THREE.DoubleSide }), false);
   const noyau = new THREE.CylinderGeometry(NOYAU.rMur, NOYAU.rMur, SOMMET - n7.y, 24, 1, true).translate(NOYAU.x, (SOMMET + n7.y) / 2, NOYAU.z);
   ajoute(noyau, new THREE.MeshStandardMaterial({ color: 0x4a3a28, roughness: 0.5, metalness: 0.6 }), false);
@@ -276,6 +333,17 @@ export function coque(M, textures) {
     for (let i = 0; i <= nb; i++) a(f.u0 + L * i / nb, n7.y + 0.55, 0.18, 1.1);
   }
   ajoute(mergeGeometries(rambarde), clair, false).layers.set(2);
+
+  // les balcons vus de la ville ; calque 3 : en survol et depuis le belvédère (à la salle de contrôle, c'est l'intérieur
+  // qui les dessine)
+  const acier = new THREE.MeshStandardMaterial({ color: 0x93a6b8, roughness: 0.35, metalness: 0.8, side: THREE.DoubleSide });
+  const ombreBaie = new THREE.MeshStandardMaterial({ color: 0x101820, emissive: 0x2a6a88, emissiveIntensity: 0.5, roughness: 0.6 });
+  const lueurBaie = new THREE.MeshStandardMaterial({ color: 0x0a1418, emissive: 0x58d6ff, emissiveIntensity: 1.6 });
+  const vitre = new THREE.MeshStandardMaterial({ color: 0x9fd0e8, transparent: true, opacity: 0.28, roughness: 0.08, metalness: 0.4, depthWrite: false });
+  for (const b of BALCONS) {
+    const p = balcon(b); p.plateau.translate(0, 0.02, 0);   // juste au-dessus du toit de la nef
+    for (const [geo, mat] of [[p.plateau, acier], [p.consoles, sombre], [p.tableaux, acier], [p.encadrement, acier], [p.liseres, lueurBaie], [p.montants, acier], [p.rampes, acier], [p.verre, vitre], [p.fond, ombreBaie]]) ajoute(geo, mat, false).layers.set(3);
+  }
 
   // vitraux : le verre éclairé de l'intérieur, ses embrasures et ses meneaux
   VITRAUX.forEach((v, i) => ajoute(verre(v), new THREE.MeshStandardMaterial({ color: 0x0a0a0a, roughness: 0.3, metalness: 0.1, emissive: 0xffffff, emissiveMap: textures[i], emissiveIntensity: 1.5, side: THREE.DoubleSide }), false));

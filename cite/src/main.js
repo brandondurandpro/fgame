@@ -4,7 +4,7 @@ import { clamp } from '../../src/util.js';
 import { creerCiel, HORIZON, SOLEIL } from './ciel.js';
 import { creerMer } from './mer.js';
 import { batirCite } from './cite.js';
-import { texturesVitraux, NIVEAUX } from './tour.js';
+import { texturesVitraux, NIVEAUX, BALCONS, indice, distances, NORMALE, EP } from './tour.js';
 import { creerInterieur } from './interieur.js';
 import { creerJoueur } from './joueur.js';
 
@@ -136,6 +136,25 @@ async function start() {
   // dedans, on garde une pénombre chaude
   function dedans() { renderer.toneMappingExposure = 0.8; renderer.render(interieur.scene, oeil); }
 
+  // Quand faut-il dessiner la ville derrière l'intérieur ? Au belvédère (à l'air libre), et sur la salle de contrôle
+  // dès qu'on est sorti sur un balcon ou qu'une baie est dans le champ.
+  const CONTROLE = NIVEAUX[indice('controle')], BELVEDERE = NIVEAUX[indice('belvedere')];
+  const baies = BALCONS.map(b => {
+    const [nx, nz] = NORMALE[b.face], d = distances(b.ap)[b.face], boite = new THREE.Box3();
+    for (const s of [-1, 1]) for (const [prof, alt] of [[-EP, 0], [0, b.haut]]) boite.expandByPoint(new THREE.Vector3(nx * (d + prof) + nz * (b.u + s * b.w / 2), b.y + alt, nz * (d + prof) - nx * (b.u + s * b.w / 2)));
+    return boite;
+  });
+  const champ = new THREE.Frustum(), projection = new THREE.Matrix4(), murInterieur = distances(CONTROLE.ap, EP);
+  function aCielOuvert() {
+    const p = oeil.position;
+    if (p.y > BELVEDERE.y - 1) return true;
+    if (p.y < CONTROLE.y - 1) return false;
+    if (NORMALE.some(([nx, nz], k) => nx * p.x + nz * p.z > murInterieur[k] - 0.2)) return true;   // dans la baie ou dehors
+    oeil.updateMatrixWorld();
+    champ.setFromProjectionMatrix(projection.multiplyMatrices(oeil.projectionMatrix, oeil.matrixWorldInverse));
+    return baies.some(b => champ.intersectsBox(b));
+  }
+
   const step = dt => {
     t += dt; renderer.info.reset();
     if (etat.mode === 'vol') {
@@ -143,15 +162,17 @@ async function start() {
       const v = a.vitesse * (k('ShiftLeft', 'ShiftRight') ? 4 : 1) * dt, cp = Math.cos(a.pitch), sy = Math.sin(a.yaw), cy = Math.cos(a.yaw);
       a.pos.x += (-sy * cp * av + cy * cote) * v; a.pos.z += (-cy * cp * av - sy * cote) * v; a.pos.y += (Math.sin(a.pitch) * av + haut) * v;
       a.pos.y = clamp(a.pos.y, 4, 2500); a.pos.x = clamp(a.pos.x, -6000, 6000); a.pos.z = clamp(a.pos.z, -6000, 6000);
-      camera.layers.enable(2); camera.fov = 40; camera.near = 3; camera.updateProjectionMatrix(); camera.position.copy(a.pos); camera.rotation.set(a.pitch, a.yaw, 0, 'YXZ');
+      camera.layers.enable(2); camera.layers.enable(3); camera.fov = 40; camera.near = 3; camera.updateProjectionMatrix(); camera.position.copy(a.pos); camera.rotation.set(a.pitch, a.yaw, 0, 'YXZ');
       dehors(camera);
       return;
     }
     if (etat.mode === 'pied') { joueur.avancer(dt, commandes(), etat.yaw); joueur.cadrer(oeil, etat.yaw, etat.pitch); }
     interieur.actualiser(etat.mode === 'pied' ? joueur.pos : oeil.position, oeil.position);
-    // seul le belvédère est ouvert : ailleurs ni la ville ni la mer (et son reflet) ne sont calculées
-    if (oeil.position.y > NIVEAUX.at(-1).y - 1) {
-      camera.layers.disable(2); camera.fov = oeil.fov; camera.near = 1.2; camera.updateProjectionMatrix(); camera.position.copy(oeil.position); camera.quaternion.copy(oeil.quaternion);
+    // salle fermée : ni la ville ni la mer (et son reflet) ne sont calculées
+    if (aCielOuvert()) {
+      camera.layers.disable(2);
+      if (oeil.position.y > BELVEDERE.y - 1) camera.layers.enable(3); else camera.layers.disable(3);   // les balcons, vus d'en haut
+      camera.fov = oeil.fov; camera.near = 1.2; camera.updateProjectionMatrix(); camera.position.copy(oeil.position); camera.quaternion.copy(oeil.quaternion);
       dehors(camera); camera.near = 3;
       interieur.scene.background = null; renderer.autoClear = false; renderer.clearDepth();
       dedans(); renderer.autoClear = true;
