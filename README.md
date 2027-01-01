@@ -46,6 +46,12 @@ Une ferme abandonnée un soir d'automne. On incarne un personnage qui explore la
 
 **La ville** est reliée à la ferme : de l'est de la piste, une route de terre file jusqu'à la grande rue, à pied ou en pick-up. Elle est chargée d'office (environ 215 Mo de plus que la cour seule) ; `?ville`, ou le lien du menu, fait commencer directement sur place. **Contenu violent.** Dans la ville, l'immeuble « Le Sirocco » se visite de la rue au toit, par l'escalier ou l'escalator : centre commercial, casino, cinéma, savane, piscine, toit-terrasse. `?ville&etage=casino` démarre à un étage (`commerces`, `casino`, `cinema`, `savane`, `piscine`, `toit`). Les morts-vivants sont lents mais attirés par le bruit, donc par les coups de feu ; une balle dans la tête suffit.
 
+**Le bourg.** Autour des immeubles : station-service, chapelle, épicerie, snack, maisons, garage et place du marché, dont plusieurs rez-de-chaussée visitables.
+
+**Les toits.** Deux passerelles de fortune (hôpital–Sirocco, muséum–hôtel) et une tyrolienne entre le Sirocco et le muséum (**E** sur l’estrade).
+
+**Butin et inventaire.** Des objets traînent dans la maison, le bunker et la ville ; un éclat les signale. **E** les ramasse, **I** ou **Tab** ouvre le sac (dix cases, **Échap** pour fermer). Les touches **1** à **0** ou la souris utilisent une case : bandages, conserves et eau soignent, les cartouches remplissent la réserve, le reste se garde. « Jeter » repose une pile à vos pieds.
+
 | Touche | Action |
 |---|---|
 | Souris, ZQSD / WASD / flèches | Regarder, marcher ou conduire |

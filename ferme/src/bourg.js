@@ -181,7 +181,7 @@ export function creerBourg({ M, Murs, F, g, t, b, n, et, solide, pose, plaque })
     for (let i = 0; i < 5; i++) for (const [x, k] of [[1.35, 0], [6.65, 1]]) banc(x + r.pm(0.06), -22.6 + i * 1.5 + r.pm(0.08) + k * 0.05, 2.6);
     comptoir(cx - 1.2, cx + 1.2, -26.2, -25.4, '#7a6248', '#d8d0bc', 0.95); bx(b, bois('#4a2e1a'), cx - 0.09, cx + 0.09, 1.5, 3.9, z0 + E, z0 + E + 0.1); bx(b, bois('#4a2e1a'), cx - 0.7, cx + 0.7, 2.95, 3.13, z0 + E, z0 + E + 0.1);
     for (const x of [cx - 1, cx + 1]) { meuble('vintage_oil_lamp', x, -25.8, 0, undefined, { y: SOL + 0.95, e: 0.75 }); lu.style(lueur('#ffb45e', 7)).entrer(x, SOL + 1.38, -25.8).tour([[0, 0], [0.018, 0.02], [0, 0.07]], 8).sortir(); }
-    loot(cx, -25.75, 'argent', SOL + 0.95, 8); loot(1.9, -19.6, 'bandage', SOL + 0.48); loot(1.2, -27, 'cle'); ampoule(cx, 3.6, -20, h - 0.1);
+    loot(cx, -25.75, 'argent', SOL + 0.95, 8); loot(1.9, -19.6, 'bandage', SOL + 0.92); loot(1.2, -27, 'cle'); ampoule(cx, 3.6, -20, h - 0.1);
     for (const x of [-1.5, 9.6]) { bx(b, bois('#6a5038'), x - 0.6, x + 0.6, TROTTOIR, 0.55, -12.62, -12.18, true); bx(de, sty('dalle', '#3a2c1c', { sale: 1 }).style, x - 0.54, x + 0.54, 0.55, 0.57, -12.56, -12.24); }
   }
 
@@ -209,7 +209,7 @@ export function creerBourg({ M, Murs, F, g, t, b, n, et, solide, pose, plaque })
     for (const [u, w] of [[28.6, -12.6], [39.4, -12.6], [28.6, -25], [39.4, -25]]) { bx(b, bois('#6a5038'), u - 0.55, u + 0.55, TROTTOIR, 0.62, w - 0.55, w + 0.55, true); pose('potted_plant_02', u, w, r() * 6, { y: 0.58, e: 1.5, teinte: '#b0a078' }); }
     bx(et, peint('#4a4c48', 0.6), 27.9, 28.0, TROTTOIR, 2.6, -11.75, -11.65, true); panneau(7, 27.95, 2.75, -11.7, 0, 2.6);
     for (const u of [31.4, 36.6]) { bx(b, bois(null), u - 0.9, u + 0.9, 0.86, 0.92, -25.4, -24.6, true); for (const i of [-0.85, 0.85]) bx(b, bois(null), u + i - 0.04, u + i + 0.04, TROTTOIR, 2.3, -25.4, -25.32); bx(n, toile(u < 34 ? '#8a3a28' : '#2c4a5a'), u - 1.1, u + 1.1, 2.28, 2.34, -25.7, -24.2); }
-    caisse(32, -24.1, 0.5, 0.35, 0.5); loot(29.6, -15.2, 'eau', SOL + 0.48);
+    caisse(32, -24.1, 0.5, 0.35, 0.5); loot(29.6, -15.2, 'eau', SOL + 0.92);
     maison(28, 40, -35, -28, 6.3, [1.2, 0.98, 0.72], 's', { enseigne: 6 });
   }
 
@@ -261,7 +261,7 @@ export function creerBourg({ M, Murs, F, g, t, b, n, et, solide, pose, plaque })
     meuble('wooden_bookshelf_worn', -26.4, 44.5, PI / 2, [0.29, 0.69, 2.06]);
     meuble('old_bed_frame', -26.1, 47.8, PI / 2, [1.0, 0.46, 0.5]); bx(n, toile('#6a7488'), -27 + E + 0.1, -25.2, SOL + 0.34, SOL + 0.5, 47.4, 48.2, false, 0.05);
     table(-20, 47.6, 1.3, 0.8); meuble('painted_wooden_chair_01', -20, 46.6, 0.2, [0.22, 0.27, 0.9]); ampoule(-22, 2.4, 44.5, h - 0.1);
-    loot(-24.2, 42.3, 'cle', SOL + 0.55); loot(-24, 40.8, 'bandage', SOL + 0.4); loot(-20, 47.6, 'eau', SOL + 0.76, 2); loot(-26, 46.4, 'munitions', SOL, 2);
+    loot(-24.2, 42.3, 'cle', SOL + 0.55); loot(-24, 40.8, 'bandage', SOL + 0.96); loot(-20, 47.6, 'eau', SOL + 0.76, 2); loot(-26, 46.4, 'munitions', SOL, 2);
     cloture('z', -13.4, 39, 44); cloture('z', -13.4, 46, 50.5);
     maison(-27, -17.5, 55, 63, 6.3, [1.08, 0.92, 0.72], 'e'); maison(-26, -17, 68, 76, 3.4, [0.82, 0.94, 0.76], 'e'); maison(-27, -17, 82, 92, 6.3, [1.1, 0.80, 0.66], 'e', { couche: BRIQUE });
     cloture('z', -13.4, 54, 58); cloture('z', -13.4, 61, 64); cloture('z', -13.4, 81, 86); cloture('z', -13.4, 89, 93);
