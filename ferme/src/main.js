@@ -32,6 +32,7 @@ import { Jeu } from './jeu.js';
 import { Arme } from './arme.js';
 import { creerPasserelles } from './passerelles.js';
 import { Inventaire } from './inventaire.js';
+import { Barricades } from './barricades.js';
 
 const PI2 = Math.PI / 2, $ = id => document.getElementById(id), params = new URLSearchParams(location.search), Q = ['low', 'med', 'high', 'ultra'], qualite = Q.includes(params.get('q')) ? params.get('q') : 'high';
 /** La ville est reliée à la ferme par la route et chargée d'office ; ?ville y fait seulement commencer. La cuisson de la cour s'en passe. */
@@ -97,6 +98,7 @@ async function start() {
   // passerelles et tyrolienne entre les toits, puis ce qu'on peut ramasser
   const passerelles = AVEC_VILLE ? creerPasserelles({ scene, M, monde, quartier }) : null; jeu.passerelles = passerelles; if (passerelles) jeu.actions.push(...passerelles.actions);
   jeu.inventaire = new Inventaire({ jeu, scene, M, monde }); if (AVEC_VILLE) jeu.inventaire.semer([...(ville.butin || []), ...passerelles.butin]);
+  if (AVEC_VILLE) jeu.barricades = new Barricades({ jeu, scene, M, monde, entrees: ville.entrees });
   // au départ de la ferme : la route à prendre, dans le menu et la liste des choses à faire
   const versLaVille = AVEC_VILLE && !DEPART_VILLE; if (versLaVille) { jeu.taches.push(['ville', 'Rejoindre la ville par la route']); $('taches').insertAdjacentHTML('beforeend', '<li id="t-ville">Rejoindre la ville par la route</li>'); document.querySelector('#menu p').append(' Au bout de la piste, une route file vers l’est jusqu’à la ville.'); }
   const faisceau = tour5.kits[2]?.faisceau, p = V(), pl = V();
