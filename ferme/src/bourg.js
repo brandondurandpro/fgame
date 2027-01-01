@@ -108,11 +108,11 @@ export function creerBourg({ M, Murs, F, g, t, b, n, et, solide, pose, plaque })
     if (plafond) bx(b, bois(null), x0 + E, x1 - E, h - 0.1, h - 0.02, z0 + E, z1 - E);
     solide(x0, x1, z0, z1, f, h - 0.1);
   }
-  /** Pierre d'appui, linteau et volets autour des fenêtres que dessine la matière des façades (travées de 2,5 m). sauf : [face, abscisse] de la porte. */
+  /** Pierre d'appui, linteau et volets autour des fenêtres que dessine la matière des façades (travées de 2,45 m). sauf : [face, abscisse] de la porte. */
   function habiller(x0, x1, z0, z1, y0, H, { fh = 2.85, sauf = null, volet = '#4a5a4a' } = {}) {
     const pierre = sty('dalle', '#b4ac9a', { sale: 0.8 }).style, nf = Math.floor((H - 0.5) / fh), se = (fh - 1.35) * 0.44;
     for (const [face, a0, a1] of [['n', x0, x1], ['s', x0, x1], ['o', z0, z1], ['e', z0, z1]]) {
-      const l = a1 - a0, nb = Math.max(1, Math.floor(l / 2.5));
+      const l = a1 - a0, nb = Math.max(1, Math.floor(l / 2.45));
       for (let j = 0; j < nf; j++) for (let i = 0; i < nb; i++) {
         const c = a0 + (i + 0.5) * l / nb, y = y0 + j * fh + se - SOL; if (sauf && j === 0 && sauf[0] === face && Math.abs(c - sauf[1]) < 0.9) continue;
         const f = face === 'n' ? repere(c, z0, PI) : face === 's' ? repere(c, z1, 0) : face === 'o' ? repere(x0, c, -PI / 2) : repere(x1, c, PI / 2);
@@ -129,10 +129,10 @@ export function creerBourg({ M, Murs, F, g, t, b, n, et, solide, pose, plaque })
   }
   /** Maison close : fenêtres creusées par la matière des façades, porte, toit à deux pans, cheminée. face : côté de la porte. deco : façades habillées. */
   function maison(x0, x1, z0, z1, h, c, face, { couche = PLATRE, rouge = r() < 0.6, axe = x1 - x0 >= z1 - z0 ? 'x' : 'z', deco = true } = {}) {
-    const s = { c, couche, graine: r(), casse: r.entre(0.25, 0.55), rdc: 0, g: [2.5, 2.85, 1.05, 1.35], d: [0, 0, 0, r.entre(0.2, 0.5)] }, plein = { ...s, g: null };
+    const s = { c, couche, graine: r(), casse: r.entre(0.25, 0.55), rdc: 0, g: [2.45, 2.85, 1.05, 1.35], d: [0, 0, 0, r.entre(0.2, 0.5)] }, plein = { ...s, g: null };
     m.boite(x0, x1, 0, h, z0, z1, s, 'nseo'); m.boite(x0 - 0.07, x1 + 0.07, h - 0.14, h, z0 - 0.07, z1 + 0.07, plein, 'nseohb'); m.boite(x0 - 0.04, x1 + 0.04, 0, 0.42, z0 - 0.04, z1 + 0.04, { ...plein, d: [0, 0, 0.5, 0.5] }, 'nseoh'); solide(x0, x1, z0, z1, h);
     toitPente(x0, x1, z0, z1, h, h + Math.min(x1 - x0, z1 - z0) * 0.27, axe, plein, rouge);
-    const porte = face === 'n' || face === 's', l = porte ? x1 - x0 : z1 - z0, nb = Math.max(1, Math.floor(l / 2.5)), a = (porte ? x0 : z0) + (Math.floor(r() * nb) + 0.5) * l / nb, d = face === 'n' ? z0 : face === 's' ? z1 : face === 'o' ? x0 : x1, sg = face === 'n' || face === 'o' ? -1 : 1;
+    const porte = face === 'n' || face === 's', l = porte ? x1 - x0 : z1 - z0, nb = Math.max(1, Math.floor(l / 2.45)), a = (porte ? x0 : z0) + (Math.floor(r() * nb) + 0.5) * l / nb, d = face === 'n' ? z0 : face === 's' ? z1 : face === 'o' ? x0 : x1, sg = face === 'n' || face === 'o' ? -1 : 1;
     const plat = (lot, st, w, y0, y1, ep, da = 0) => porte ? bx(lot, st, a + da - w / 2, a + da + w / 2, y0, y1, d - ep, d + ep) : bx(lot, st, d - ep, d + ep, y0, y1, a + da - w / 2, a + da + w / 2);
     plat(b, bois('#d8d0b8', 0.6), 1.32, 0.14, 2.42, 0.07); plat(b, bois(r.choix(['#5a2a22', '#2f4a4a', '#6a5a3a', '#3a3a4a']), 0.75), 1.05, 0.15, 2.3, 0.1); plat(et, peint('#b8a878', 0.2, 0.3, 0.8), 0.07, 1.14, 1.19, 0.13, 0.34);
     if (porte) bx(b, bois('#6a5038'), a - 0.9, a + 0.9, 2.5, 2.6, Math.min(d, d + sg * 0.6), Math.max(d, d + sg * 0.6)); else bx(b, bois('#6a5038'), Math.min(d, d + sg * 0.6), Math.max(d, d + sg * 0.6), 2.5, 2.6, a - 0.9, a + 0.9);
@@ -182,20 +182,20 @@ export function creerBourg({ M, Murs, F, g, t, b, n, et, solide, pose, plaque })
   const armoire = (f, w = 1.1, c = '#5a3c26') => { f(b, bois(c, 0.7), -w / 2, w / 2, 0.04, 1.94, -0.28, 0.26); f(b, bois(c, 0.5), -w / 2 - 0.03, w / 2 + 0.03, 1.94, 2, -0.3, 0.3); for (const g2 of [-1, 1]) { f(b, bois(c, 0.85), g2 < 0 ? -w / 2 + 0.04 : 0.015, g2 < 0 ? -0.015 : w / 2 - 0.04, 0.12, 1.86, 0.26, 0.285); f(et, peint('#b8a878', 0.2, 0.3, 0.8), g2 * 0.07 - 0.012, g2 * 0.07 + 0.012, 0.95, 1.12, 0.285, 0.31); } f.dur(-w / 2, w / 2, -0.28, 0.29, 2); };
   const commode = (f, w = 0.95, c = '#6a4a2c') => { f(b, bois(c, 0.7), -w / 2, w / 2, 0.06, 0.84, -0.23, 0.21); f(b, bois(c, 0.5), -w / 2 - 0.02, w / 2 + 0.02, 0.84, 0.88, -0.25, 0.25); for (let i = 0; i < 3; i++) { f(b, bois(c, 0.9), -w / 2 + 0.04, w / 2 - 0.04, 0.12 + i * 0.235, 0.32 + i * 0.235, 0.21, 0.23); f(et, peint('#b8a878', 0.2, 0.3, 0.8), -0.07, 0.07, 0.21 + i * 0.235, 0.235 + i * 0.235, 0.23, 0.25); } f.dur(-w / 2, w / 2, -0.25, 0.25, 0.88); };
   /** Meubles bas, évier, plaques et four ; éléments hauts sur le mur. */
-  const cuisine = (f, w = 2.4, c = '#8a9a8a') => { const inox = peint('#b8bcb4', 0.2, 0.3, 0.8), noir = peint('#151412', 0, 0.4, 0.3);
+  const cuisine = (f, w = 2.4, c = '#8a9a8a', haut = true) => { const inox = peint('#b8bcb4', 0.2, 0.3, 0.8), noir = peint('#151412', 0, 0.4, 0.3);
     f(b, bois('#2a221c'), -w / 2, w / 2, 0, 0.09, -0.3, 0.22); f(b, bois(c, 0.75), -w / 2, w / 2, 0.09, 0.86, -0.31, 0.27); f(b, bois('#3a3430', 0.4), -w / 2 - 0.02, w / 2 + 0.02, 0.86, 0.92, -0.33, 0.32);
     const nb = Math.round(w / 0.6); for (let i = 0; i < nb; i++) { const x = -w / 2 + i * w / nb; f(b, bois(c, 0.9), x + 0.02, x + w / nb - 0.02, 0.13, 0.82, 0.27, 0.29); f(et, inox, x + w / nb / 2 - 0.08, x + w / nb / 2 + 0.08, 0.7, 0.72, 0.29, 0.31); }
     f(et, inox, -w / 2 + 0.15, -w / 2 + 0.75, 0.92, 0.928, -0.24, 0.2); f(et, noir, -w / 2 + 0.22, -w / 2 + 0.68, 0.928, 0.932, -0.18, 0.15); f(et, inox, -w / 2 + 0.43, -w / 2 + 0.47, 0.92, 1.14, -0.3, -0.26); f(et, inox, -w / 2 + 0.43, -w / 2 + 0.47, 1.1, 1.14, -0.3, -0.1);
     for (const [x, z] of [[0.18, -0.13], [0.44, -0.13], [0.18, 0.13], [0.44, 0.13]]) f(et, noir, w / 2 - x - 0.09, w / 2 - x + 0.09, 0.92, 0.935, z - 0.09, z + 0.09); f(et, noir, w / 2 - 0.55, w / 2 - 0.07, 0.25, 0.68, 0.29, 0.3);
-    for (let i = 0; i < nb; i++) { const x = -w / 2 + i * w / nb; f(b, bois(c, 0.75), x + 0.015, x + w / nb - 0.015, 1.55, 2.2, -0.33, -0.04); } f.dur(-w / 2, w / 2, -0.33, 0.32, 0.92); };
-  const frigo = f => { const e = peint('#d8d6cc', 0.3, 0.35, 0.3), inox = peint('#8a8f86', 0.2, 0.3, 0.8); f(et, e, -0.34, 0.34, 0.03, 1.75, -0.32, 0.3); f(et, peint('#5a5c56', 0.3), -0.34, 0.34, 1.2, 1.215, 0.3, 0.305); for (const [y0, y1] of [[0.75, 1.1], [1.32, 1.6]]) f(et, inox, -0.27, -0.23, y0, y1, 0.3, 0.35); f.dur(-0.34, 0.34, -0.32, 0.33, 1.75); };
+    for (let i = 0; haut && i < nb; i++) { const x = -w / 2 + i * w / nb; f(b, bois(c, 0.75), x + 0.015, x + w / nb - 0.015, 1.55, 2.2, -0.33, -0.04); } f.dur(-w / 2, w / 2, -0.33, 0.32, 0.92); };
+  const frigo = f => { const e = peint('#d8d6cc', 0.06, 0.35, 0.3), inox = peint('#8a8f86', 0.2, 0.3, 0.8); f(et, e, -0.34, 0.34, 0.03, 1.75, -0.32, 0.3); f(et, peint('#5a5c56', 0.3), -0.34, 0.34, 1.2, 1.215, 0.3, 0.305); for (const [y0, y1] of [[0.75, 1.1], [1.32, 1.6]]) f(et, inox, -0.27, -0.23, y0, y1, 0.3, 0.35); f.dur(-0.34, 0.34, -0.32, 0.33, 1.75); };
   /** Étagère garnie de livres, boîtes et bocaux. */
   const etagere = (f, w = 1.2, h = 1.8, c = '#5a4028') => { for (const x of [-w / 2, w / 2 - 0.035]) f(b, bois(c), x, x + 0.035, 0, h, -0.17, 0.17); f(b, bois(c, 0.5), -w / 2, w / 2, 0, h, -0.18, -0.165);
     for (let i = 0; i < 4; i++) { const y = 0.06 + i * (h - 0.1) / 3; f(b, bois(c), -w / 2, w / 2, y, y + 0.035, -0.17, 0.17); if (i < 3) for (let x = -w / 2 + 0.07; x < w / 2 - 0.16; x += r.entre(0.06, 0.17)) if (r() < 0.6) { const q = r.entre(0.04, 0.09); f(b, bois(r.choix(['#8a2a1c', '#c8b070', '#3a5a34', '#a8a294', '#2c4a6a']), 0.6), x, x + q, y + 0.035, y + 0.035 + r.entre(0.16, 0.3), -0.12, 0.08); x += q; } } f.dur(-w / 2, w / 2, -0.18, 0.18, h); };
   const tele = f => { f(b, bois('#3a2a1c', 0.6), -0.6, 0.6, 0.05, 0.48, -0.22, 0.2); for (const g2 of [-1, 1]) f(b, bois('#4a3a28', 0.8), g2 < 0 ? -0.56 : 0.02, g2 < 0 ? -0.02 : 0.56, 0.1, 0.43, 0.2, 0.215); f(et, peint('#1a1a18', 0, 0.4, 0.3), -0.09, 0.09, 0.48, 0.56, -0.08, 0.06); tissu(f, '#1c1c1a', -0.45, 0.45, 0.56, 1.08, -0.06, 0); tissu(f, '#0c100e', -0.41, 0.41, 0.6, 1.04, 0, 0.006); f.dur(-0.6, 0.6, -0.22, 0.22, 0.5); };
-  const baignoire = f => { const e = peint('#dcdad0', 0.25, 0.25, 0.2); f(et, e, -0.8, 0.8, 0.06, 0.55, -0.38, -0.3); f(et, e, -0.8, 0.8, 0.06, 0.55, 0.3, 0.38); for (const x of [-0.8, 0.72]) f(et, e, x, x + 0.08, 0.06, 0.55, -0.3, 0.3); f(et, peint('#9a9488', 0.5, 0.2), -0.72, 0.72, 0.1, 0.18, -0.3, 0.3); for (const x of [-0.7, 0.7]) f(et, peint('#b8a878', 0.3, 0.3, 0.8), x - 0.04, x + 0.04, 0, 0.06, -0.3, 0.3); f(et, peint('#b8bcb4', 0.2, 0.3, 0.8), -0.72, -0.68, 0.55, 0.72, -0.34, -0.3); f.dur(-0.8, 0.8, -0.38, 0.38, 0.55); };
-  const wc = f => { const e = peint('#dcdad0', 0.25, 0.25, 0.2); f(et, e, -0.13, 0.13, 0, 0.28, -0.1, 0.14); f(et, e, -0.19, 0.19, 0.28, 0.42, -0.12, 0.26, 0.04); f(et, e, -0.22, 0.22, 0.42, 0.82, -0.28, -0.12); f.dur(-0.22, 0.22, -0.28, 0.26, 0.8); };
-  const lavabo = f => { const e = peint('#dcdad0', 0.25, 0.25, 0.2); f(et, e, -0.08, 0.08, 0, 0.75, -0.16, -0.02); f(et, e, -0.3, 0.3, 0.75, 0.88, -0.22, 0.22, 0.03); f(et, peint('#b8bcb4', 0.2, 0.3, 0.8), -0.02, 0.02, 0.88, 1.02, -0.18, -0.12); f(b, bois('#4a3a28'), -0.28, 0.28, 1.15, 1.85, -0.24, -0.21); f(et, peint('#8a9a9e', 0.1, 0.05, 0.9), -0.24, 0.24, 1.19, 1.81, -0.21, -0.2); f.dur(-0.3, 0.3, -0.22, 0.22, 0.88); };
+  const baignoire = f => { const e = peint('#dcdad0', 0.04, 0.25, 0.2); f(et, e, -0.8, 0.8, 0.06, 0.55, -0.38, -0.3); f(et, e, -0.8, 0.8, 0.06, 0.55, 0.3, 0.38); for (const x of [-0.8, 0.72]) f(et, e, x, x + 0.08, 0.06, 0.55, -0.3, 0.3); f(et, peint('#9a9488', 0.5, 0.2), -0.72, 0.72, 0.1, 0.18, -0.3, 0.3); for (const x of [-0.7, 0.7]) f(et, peint('#b8a878', 0.3, 0.3, 0.8), x - 0.04, x + 0.04, 0, 0.06, -0.3, 0.3); f(et, peint('#b8bcb4', 0.2, 0.3, 0.8), -0.72, -0.68, 0.55, 0.72, -0.34, -0.3); f.dur(-0.8, 0.8, -0.38, 0.38, 0.55); };
+  const wc = f => { const e = peint('#dcdad0', 0.04, 0.25, 0.2); f(et, e, -0.13, 0.13, 0, 0.28, -0.1, 0.14); f(et, e, -0.19, 0.19, 0.28, 0.42, -0.12, 0.26, 0.04); f(et, e, -0.22, 0.22, 0.42, 0.82, -0.28, -0.12); f.dur(-0.22, 0.22, -0.28, 0.26, 0.8); };
+  const lavabo = f => { const e = peint('#dcdad0', 0.04, 0.25, 0.2); f(et, e, -0.08, 0.08, 0, 0.75, -0.16, -0.02); f(et, e, -0.3, 0.3, 0.75, 0.88, -0.22, 0.22, 0.03); f(et, peint('#b8bcb4', 0.2, 0.3, 0.8), -0.02, 0.02, 0.88, 1.02, -0.18, -0.12); f(b, bois('#4a3a28'), -0.28, 0.28, 1.15, 1.85, -0.24, -0.21); f(et, peint('#8a9a9e', 0.1, 0.05, 0.9), -0.24, 0.24, 1.19, 1.81, -0.21, -0.2); f.dur(-0.3, 0.3, -0.22, 0.22, 0.88); };
   const tapis = (f, w, d, c = '#6a2a22') => { tissu(f, c, -w / 2, w / 2, 0.002, 0.012, -d / 2, d / 2); tissu(f, '#a89870', -w / 2 + 0.14, w / 2 - 0.14, 0.012, 0.015, -d / 2 + 0.14, d / 2 - 0.14); };
   /** Tas de planches : ce qu'il faut pour barricader. Le dessus est à 0,27 m. */
   const planches = (f, l = 1.5) => { for (let j = 0; j < 3; j++) { for (const k of [-0.2, 0, 0.2]) { const d = r.pm(0.07); f(b, bois(r.choix([null, '#8a6a44', '#a8845a']), 0.35), -l / 2 + d, l / 2 + d, j * 0.09, j * 0.09 + 0.06, k - 0.085, k + 0.085); } } for (const x of [-l / 3, l / 3]) f(et, peint('#3a3029', 0.4), x - 0.02, x + 0.02, 0, 0.255, -0.305, -0.29); f.dur(-l / 2, l / 2, -0.3, 0.3, 0.26); };
@@ -228,8 +228,8 @@ export function creerBourg({ M, Murs, F, g, t, b, n, et, solide, pose, plaque })
     for (const [a0, a1, d0, d1] of [[-0.04, porte - 0.72, -0.04, 0], [porte + 0.72, W + 0.04, -0.04, 0], [-0.04, W + 0.04, D, D + 0.04], [-0.04, 0, 0, D], [W, W + 0.04, 0, D]]) { const [u0, u1, v0, v1] = Q(a0, a1, d0, d1); m.boite(u0, u1, 0, 0.42, v0, v1, noir, 'nseoh'); }
     const htot = etage ? 6.2 : h, axe = x1 - x0 >= z1 - z0 ? 'x' : 'z', faite = htot + Math.min(x1 - x0, z1 - z0) * 0.27;
     if (etage) {
-      const s = { ...ext, casse: r.entre(0.25, 0.55), g: [2.5, 2.6, 1.05, 1.35], d: [0, 0, 0, r.entre(0.2, 0.5)] };
-      m.boite(x0, x1, h, htot, z0, z1, s, 'nseo'); m.boite(x0 - 0.06, x1 + 0.06, h, h + 0.16, z0 - 0.06, z1 + 0.06, { ...ext, d: [0, 0, 0.2, 0.3] }, 'nseohb'); solide(x0, x1, z0, z1, htot, h - 0.1); habiller(x0, x1, z0, z1, h, htot - h, { fh: 2.6, volet });
+      const s = { ...ext, casse: r.entre(0.25, 0.55), g: [2.45, 2.5, 1.05, 1.35], d: [0, 0, 0, r.entre(0.2, 0.5)] };
+      m.boite(x0, x1, h, htot, z0, z1, s, 'nseo'); m.boite(x0 - 0.06, x1 + 0.06, h, h + 0.16, z0 - 0.06, z1 + 0.06, { ...ext, d: [0, 0, 0.2, 0.3] }, 'nseohb'); solide(x0, x1, z0, z1, htot, h - 0.1); habiller(x0, x1, z0, z1, h, htot - h, { fh: 2.5, volet });
       bx(b, bois(null), x0 + E, x1 - E, h - 0.1, h - 0.02, z0 + E, z1 - E, false, 0);
     }
     toitPente(x0, x1, z0, z1, htot, faite, axe, ext, rouge, !etage); gouttieres(x0, x1, z0, z1, htot, axe);
@@ -255,11 +255,11 @@ export function creerBourg({ M, Murs, F, g, t, b, n, et, solide, pose, plaque })
 
   // ---- les plans
   /** Séjour sur la rue, chambre et cuisine au fond. */
-  const enfilade = couv => ({ W, D, E: e, W1, D1, at, cloison, L, lampe }) => {
+  const enfilade = (couv, haut) => ({ W, D, E: e, W1, D1, at, cloison, L, lampe }) => {
     const dc = D * 0.52, ac = W * 0.52; cloison('a', dc, e, W1, [[1, 2.3], [W - 2.3, W - 1]]); cloison('d', ac, dc + 0.06, D1);
     canape(at(e + 0.47, dc * 0.55, 1)); tapis(at(e + 1.8, dc * 0.55), 2, 2.4); plateau(at(e + 1.75, dc * 0.55), 0.6, 1.05, 0.46); tele(at(W1 - 0.24, dc * 0.52, 3)); etagere(at(W / 2, dc - 0.25), 1.3); planches(at(W1 - 0.33, 1.15, 1)); cadre(at(e, dc * 0.55, 1), 0.9, '#6a7a8a'); chaise(at(W1 - 1.2, dc - 0.6, 3));
     lit(at(e + 0.58, D1 - 1.08), 1, couv); armoire(at(ac - 0.36, dc + 1.6, 3)); commode(at(2.35, D1 - 0.27)); cadre(at(e + 0.6, D1, 0), 0.7, '#8a6a5a');
-    cuisine(at(W1 - 0.34, dc + 1.75, 3), 2.4); frigo(at(W1 - 0.37, D1 - 0.38, 3)); plateau(at(ac + 1.05, D1 - 1.25), 0.9, 0.9, 0.76, '#b8a888'); chaise(at(ac + 1.05, D1 - 0.5, 0)); chaise(at(ac + 0.35, D1 - 1.25, 1));
+    cuisine(at(W1 - 0.34, dc + 1.75, 3), 2.4, undefined, haut); frigo(at(W1 - 0.37, D1 - 0.38, 3)); plateau(at(ac + 1.05, D1 - 1.25), 0.9, 0.9, 0.76, '#b8a888'); chaise(at(ac + 1.05, D1 - 0.5, 0)); chaise(at(ac + 0.35, D1 - 1.25, 1));
     lampe(W / 2, dc / 2); lampe(ac / 2, (dc + D) / 2); lampe((ac + W) / 2, (dc + D) / 2);
     L(e + 1.75, dc * 0.55, 'cle', 0.46); L(2.35, D1 - 0.27, 'bandage', 0.88); L(W1 - 0.34, dc + 1.6, 'conserve', 0.92, 2); L(ac + 1.05, D1 - 1.25, 'eau', 0.76); L(W1 - 0.33, 1.15, 'planches', 0.27, 3);
   };
@@ -278,10 +278,10 @@ export function creerBourg({ M, Murs, F, g, t, b, n, et, solide, pose, plaque })
     canape(at(e + 0.47, 2.5, 1), 1.8, '#5a3a4a'); plateau(at(e + 1.65, 2.5), 0.55, 0.95, 0.46); tapis(at(e + 1.7, 2.5), 1.7, 2.2); tele(at(e + 1.6, dm - 0.29));
     cuisine(at(e + 0.34, dm + 2, 1), 2.2, '#a8846a'); frigo(at(e + 0.37, D1 - 0.4, 1)); plateau(at(am - 1, D1 - 0.9), 0.85, 0.85); chaise(at(am - 1, D1 - 0.3));
     lit(at(W1 - 1.08, dm - 0.65, 3), 1, '#4a6a5a'); armoire(at(W1 - 0.31, 0.95, 3)); cadre(at(W1, 2.6, 3), 0.8, '#5a6a8a');
-    baignoire(at(W1 - 0.42, D1 - 0.85, 3)); lavabo(at(ap + 0.9, D1 - 0.23)); wc(at(W1 - 0.3, dm + 0.75, 3)); etagere(at(ap + 1.3, dm + 0.25), 1.1);
+    baignoire(at(W1 - 0.42, D1 - 0.85, 3)); lavabo(at(ap + 0.45, D1 - 0.23)); wc(at(W1 - 0.3, dm + 0.75, 3)); etagere(at(ap + 1.3, dm + 0.25, 2), 1.1);
     commode(at(W / 2, D1 - 0.26)); cadre(at(W / 2, D1), 0.6, '#8a5a4a'); planches(at(W1 - 0.33, dm + 2.2, 1), 1.4); tapis(at(W / 2, D / 2), 1, D - 2.5, '#5a4a2a');
     lampe(W / 2, 2.2); lampe(W / 2, D - 2.4); lampe(am / 2, dm / 2); lampe(am / 2, dm + 2); lampe((ap + W) / 2, dm / 2); lampe((ap + W) / 2, dm + 2);
-    L(W / 2, D1 - 0.26, 'cle', 0.88); L(e + 1.65, 2.5, 'argent', 0.46, 7); L(e + 0.34, dm + 2, 'conserve', 0.92, 2); L(ap + 0.9, D1 - 0.23, 'bandage', 0.88); L(W1 - 1.1, dm - 0.65, 'munitions', 0.52); L(W1 - 0.33, dm + 2.2, 'planches', 0.27, 3);
+    L(W / 2, D1 - 0.26, 'cle', 0.88); L(e + 1.65, 2.5, 'argent', 0.46, 7); L(e + 0.34, dm + 2, 'conserve', 0.92, 2); L(ap + 0.45, D1 - 0.23, 'bandage', 0.88); L(W1 - 1.1, dm - 0.65, 'munitions', 0.52); L(W1 - 0.33, dm + 2.2, 'planches', 0.27, 3);
   };
   /** Cabinet du médecin : salle d'attente en équerre autour du cabinet de consultation. */
   const cabinet = ({ W, D, E: e, W1, D1, at, cloison, L, lampe }) => {
@@ -289,7 +289,7 @@ export function creerBourg({ M, Murs, F, g, t, b, n, et, solide, pose, plaque })
     for (const d of [0.8, 1.55, 2.3, 3.05]) chaise(at(e + 0.28, d, 1)); plateau(at(4.4, 2.1), 0.7, 0.7, 0.46); tapis(at(4.4, 2.1), 1.8, 1.8, '#3a5a4a');
     { const f = at(7.5, 2.9); f(b, bois('#5a7a72', 0.7), -1.2, 1.2, 0, 1, -0.3, 0.3); f(b, bois('#d8d4c4', 0.6), -1.26, 1.26, 1, 1.05, -0.36, 0.36); f.dur(-1.26, 1.26, -0.36, 0.36, 1.05); } chaise(at(7.5, 3.7));
     etagere(at(W1 - 0.2, dc + 2, 3), 1.6, 1.9, '#8a8f86'); planches(at(ac + 1.5, D1 - 0.33)); carton(at(ac + 0.45, dc + 0.8)); carton(at(ac + 0.45, dc + 0.8), 0.4, 0.32, 0.4);
-    lit(at(e + 0.46, D1 - 1.1), 0.8, '#d8d8d0'); plateau(at(3.6, D1 - 0.4), 1.4, 0.7, 0.76, '#8a6a48'); chaise(at(3.6, D1 - 1.15, 2)); armoire(at(ac - 0.35, dc + 1.75, 3), 1.2, '#b8bcb4'); lavabo(at(4.5, dc + 0.3)); cadre(at(e, dc + 1.6, 1), 0.7, '#c8c4b0');
+    lit(at(e + 0.46, D1 - 1.1), 0.8, '#d8d8d0'); plateau(at(3.6, D1 - 0.4), 1.4, 0.7, 0.76, '#8a6a48'); chaise(at(3.6, D1 - 1.15, 2)); armoire(at(ac - 0.35, dc + 1.75, 3), 1.2, '#b8bcb4'); lavabo(at(4.5, dc + 0.3, 2)); cadre(at(e, dc + 0.65, 1), 0.7, '#c8c4b0');
     lampe(W / 2, dc / 2); lampe(ac / 2, (dc + D) / 2); lampe(ac + 1.7, (dc + D) / 2);
     L(3.6, D1 - 0.4, 'bandage', 0.76, 2); L(e + 0.46, D1 - 1.1, 'bandage', 0.52); L(4.4, 2.1, 'eau', 0.46); L(7.9, 2.9, 'argent', 1.05, 14); L(3.1, D1 - 0.4, 'batterie', 0.76); L(ac + 1.5, D1 - 0.33, 'planches', 0.27, 2);
   };
@@ -307,7 +307,7 @@ export function creerBourg({ M, Murs, F, g, t, b, n, et, solide, pose, plaque })
   const menuiserie = ({ W, D, E: e, W1, D1, at, L, lampe }) => {
     etabli(at(2.3, D1 - 0.37), 2.6);
     { const f = at(4.2, 3.9); for (const x of [-0.7, 0.7]) { f(b, bois('#6a4a2c'), x - 0.04, x + 0.04, 0.7, 0.78, -0.35, 0.35); for (const z of [-0.3, 0.3]) f(b, bois('#6a4a2c'), x - 0.03, x + 0.03, 0, 0.7, z - 0.03, z + 0.03); } for (const z of [-0.2, 0.02, 0.22]) f(b, bois(r.choix([null, '#a8845a'])), -0.95 + r.pm(0.06), 0.95, 0.78, 0.83, z - 0.09, z + 0.09); f.dur(-0.95, 0.95, -0.35, 0.35, 0.83); }
-    { const f = at(e, 4.4, 1); for (let x = -0.9; x < 0.9; x += 0.21) f(b, bois(r.choix([null, '#8a6a44', '#a8845a']), 0.35), x, x + 0.17, 0, r.entre(1.9, 2.4), 0.02 + r.pm(0.015), 0.09); f.dur(-0.9, 0.9, 0, 0.1, 2.1); }
+    { const f = at(e, 4.65, 1); for (let x = -0.9; x < 0.9; x += 0.21) f(b, bois(r.choix([null, '#8a6a44', '#a8845a']), 0.35), x, x + 0.17, 0, r.entre(1.9, 2.4), 0.02 + r.pm(0.015), 0.09); f.dur(-0.9, 0.9, 0, 0.1, 2.1); }
     etagere(at(W1 - 0.2, 2.2, 3), 1.4); planches(at(W1 - 0.33, D1 - 1.1, 1)); planches(at(e + 0.33, 1.2, 1)); chaise(at(1.2, D1 - 1.15, 2));
     lampe(W / 2, D / 2);
     L(W1 - 0.33, D1 - 1.1, 'planches', 0.27, 4); L(e + 0.33, 1.2, 'planches', 0.27, 4); L(4.3, 3.9, 'planches', 0.83, 2); L(1.5, D1 - 0.37, 'cle', 0.93); L(3.2, D1 - 0.37, 'batterie', 0.93);
@@ -315,12 +315,12 @@ export function creerBourg({ M, Murs, F, g, t, b, n, et, solide, pose, plaque })
   /** Maison de famille : grande pièce devant, chambre des parents et chambre d'enfant derrière. */
   const famille = ({ W, D, E: e, W1, D1, at, cloison, L, lampe }) => {
     const dc = D * 0.55, am = W / 2; cloison('a', dc, e, W1, [[1.1, 2.4], [W - 2.4, W - 1.1]]); cloison('d', am, dc + 0.06, D1);
-    cuisine(at(e + 0.34, 2.4, 1), 2.2); frigo(at(e + 0.37, 4, 1)); plateau(at(2.5, 2.7), 1.1, 0.8); chaise(at(2.5, 2.05, 2)); chaise(at(2.5, 3.35)); chaise(at(3.3, 2.7, 3));
+    cuisine(at(e + 0.34, 2.4, 1), 2.2, undefined, false); frigo(at(e + 0.37, 4, 1)); plateau(at(2.5, 2.7), 1.1, 0.8); chaise(at(2.5, 2.05, 2)); chaise(at(2.5, 3.35)); chaise(at(3.3, 2.7, 3));
     canape(at(W1 - 0.46, 2.7, 3)); plateau(at(W1 - 1.7, 2.7), 0.55, 1, 0.46); tapis(at(W1 - 1.7, 2.7), 1.9, 2.4); tele(at(am, dc - 0.29));
     lit(at(am - 1.1, D1 - 1.08), 1.5, '#8a3a2a'); armoire(at(e + 0.32, dc + 1.7, 1)); commode(at(e + 0.6, D1 - 0.27));
     lit(at(W1 - 0.54, D1 - 1.08), 0.9, '#3a6a8a'); plateau(at(am + 0.75, D1 - 0.35), 1, 0.6, 0.7, '#b8a888'); chaise(at(am + 0.75, D1 - 0.95, 2)); etagere(at(W1 - 0.2, dc + 1.3, 3), 1.1, 1.3); planches(at(am + 0.38, dc + 2, 1), 1.4);
     for (const [a, d, c] of [[am + 1.2, dc + 1.9, '#b8301c'], [am + 1.5, dc + 1.7, '#c8a020'], [am + 1.35, dc + 2.2, '#2a5a9a']]) at(a, d)(b, bois(c, 0.85), -0.07, 0.07, 0, 0.14, -0.07, 0.07);
-    cadre(at(W1, 2.7, 3), 1, '#7a6a4a'); lampe(W / 2, dc / 2); lampe(am / 2, (dc + D) / 2); lampe((am + W) / 2, (dc + D) / 2);
+    cadre(at(am, dc - 0.06), 1, '#7a6a4a'); lampe(W / 2, dc / 2); lampe(am / 2, (dc + D) / 2); lampe((am + W) / 2, (dc + D) / 2);
     L(e + 0.34, 2.4, 'conserve', 0.92, 2); L(2.5, 2.7, 'eau', 0.76, 2); L(W1 - 1.7, 2.7, 'argent', 0.46, 11); L(e + 0.6, D1 - 0.27, 'bandage', 0.88); L(am + 0.75, D1 - 0.35, 'cle', 0.7); L(am + 0.38, dc + 2, 'planches', 0.27, 3);
   };
   /** Boulangerie : la boutique sur la place, le fournil derrière. */
@@ -331,7 +331,7 @@ export function creerBourg({ M, Murs, F, g, t, b, n, et, solide, pose, plaque })
     for (const a of [2.9, 5.6]) { const f = at(a, dc - 0.23); for (const x of [-1, 0.96]) f(b, bois('#6a4a2c'), x, x + 0.04, 0, 1.9, -0.17, 0.15); for (const y of [0.5, 1, 1.5]) { f(b, bois('#6a4a2c'), -1, 1, y, y + 0.035, -0.17, 0.15); for (let x = -0.75; x < 0.8; x += r.entre(0.36, 0.6)) if (r() < 0.65) pain(f, x, y + 0.035, 0); } f.dur(-1, 1, -0.17, 0.17, 1.9); }
     plateau(at(W1 - 0.9, 1.7), 0.7, 0.7); chaise(at(W1 - 0.9, 2.4)); chaise(at(W1 - 0.9, 1, 2)); cadre(at(W1, 2.4, 3), 1.2, '#c8a060');
     // le fournil : four de brique, pétrin, sacs de farine
-    { const f = at(1.9, D1 - 0.65), [u0, u1, v0, v1] = f.B(-1.1, 1.1, -0.65, 0.65); bloc(u0, u1, 0, 1.65, v0, v1, mac([1.35, 0.8, 0.6], { couche: BRIQUE, noir: 0.25 })); f(et, peint('#14110e', 0), -0.45, 0.45, 0.75, 1.2, -0.665, -0.65); f(et, peint('#2c2620', 0.5), -0.55, 0.55, 0.68, 0.75, -0.74, -0.65); }
+    { const f = at(1.9, D1 - 0.65), [u0, u1, v0, v1] = f.B(-1.1, 1.1, -0.65, 0.65); bloc(u0, u1, 0, 1.65, v0, v1, mac([1.35, 0.8, 0.6], { couche: BRIQUE, noir: 0.25 })); f(et, peint('#14110e', 0), -0.45, 0.45, 0.75, 1.2, 0.65, 0.665); f(et, peint('#2c2620', 0.5), -0.55, 0.55, 0.68, 0.75, 0.65, 0.74); }
     plateau(at(5.3, D1 - 0.9), 1.7, 0.75, 0.86, '#b8986a'); { const f = at(5.3, D1 - 0.9); for (const x of [-0.5, -0.1, 0.45]) pain(f, x, 0.86, r.pm(0.15)); }
     for (const [a, d, y] of [[7.4, D1 - 0.3, 0], [8.05, D1 - 0.3, 0], [7.7, D1 - 0.3, 0.3]]) { const f = at(a, d); tissu(f, '#c8bca0', -0.3, 0.3, y, y + 0.3, -0.24, 0.24, 0.08); if (!y) f.dur(-0.3, 0.3, -0.24, 0.24, 0.6); }
     etagere(at(e + 0.2, dc + 0.9, 1), 1.1); planches(at(W1 - 0.33, D1 - 0.85, 1), 1.4);
@@ -417,7 +417,7 @@ export function creerBourg({ M, Murs, F, g, t, b, n, et, solide, pose, plaque })
     for (const u of [31.4, 36.6]) { bx(b, bois(null), u - 0.9, u + 0.9, 0.86, 0.92, -25.4, -24.6, true); for (const i of [-0.85, 0.85]) bx(b, bois(null), u + i - 0.04, u + i + 0.04, TROTTOIR, 2.3, -25.4, -25.32); bx(n, toile(u < 34 ? '#8a3a28' : '#2c4a5a'), u - 1.1, u + 1.1, 2.28, 2.34, -25.7, -24.2); }
     caisse(32, -24.1, 0.5, 0.35, 0.5); loot(29.6, -15.2, 'eau', SOL + 0.92);
     quartier('place');
-    logis({ x0: 28, x1: 40, z0: -35, z1: -28, face: 's', porte: 6.4, etage: true, auvent: false, ext: mac([1.2, 0.98, 0.72], { eca: 0.4 }), int: '#d8c49a', sol: ['damier', '#c4b494'], battant: '#5a3a22', volet: '#6a4a2a', rouge: true, fen: { devant: [[0.9, 4.9, 'vitrine'], [7.8, 11.1, 'vitrine']], droite: [2.2] }, plan: boulangerie });
+    logis({ x0: 28, x1: 40, z0: -35, z1: -28, face: 's', porte: 6.4, etage: true, auvent: false, ext: mac([1.2, 0.98, 0.72], { eca: 0.4 }), int: '#d8c49a', sol: ['damier', '#c4b494'], battant: '#5a3a22', volet: '#6a4a2a', rouge: true, fen: { devant: [[0.9, 4.9, 'vitrine'], [7.8, 11.1, 'vitrine']], droite: [5.6] }, plan: boulangerie });
     panneau(6, 34.4, 2.98, -27.9, 0, 4);
     for (const [a, c] of [[28.8, 32.8], [35.7, 39.1]]) n.nappe(suite(a, c, 14), suite(0, 1, 3), (u, v) => V(u, 2.84 - v * 0.34, -28 + v * 0.8), { usure: (u, v) => [0, 0, null, (Math.floor((u - a) / 0.4) % 2 ? [0.4, 0.14, 0.08] : [0.6, 0.55, 0.4]).map(k => k * (0.75 + 0.3 * v))], uv: (u, v) => [u, v] });
     retour();
@@ -444,7 +444,7 @@ export function creerBourg({ M, Murs, F, g, t, b, n, et, solide, pose, plaque })
   // ------------------------------------------------------------ maisons de la rive nord
   quartier('nord');
   logis({ x0: 61, x1: 69, z0: -23, z1: -13, face: 's', porte: 4, etage: true, ext: mac([1.06, 0.80, 0.62], { couche: BRIQUE, eca: 0.4 }), int: '#b8c0a8', battant: '#2f4a4a', volet: '#3a5a4a', fen: { devant: [1.45, 6.55], gauche: [6.6], fond: [2.3, 6.2] }, plan: enfilade('#6a7488') }); cloture('x', -11.4, 61, 64); cloture('x', -11.4, 66, 69);
-  logis({ x0: 72.5, x1: 81.5, z0: -22, z1: -13.5, face: 's', porte: 2.4, ext: mac([0.76, 0.86, 0.96], { eca: 0.5 }), int: '#c8b496', volet: '#2a4a6a', fen: { devant: [5, 7.4], gauche: [6.5], fond: [4.8] }, plan: studio });
+  logis({ x0: 72.5, x1: 81.5, z0: -22, z1: -13.5, face: 's', porte: 2.4, ext: mac([0.76, 0.86, 0.96], { eca: 0.5 }), int: '#c8b496', volet: '#2a4a6a', fen: { devant: [5, 7.4], gauche: [6.5], fond: [1.6] }, plan: studio });
   logis({ x0: 85, x1: 94, z0: -23, z1: -13, face: 's', porte: 4.5, etage: true, ext: mac([1.1, 0.96, 0.70], { eca: 0.35 }), int: '#a8b4bc', battant: '#6a5a3a', volet: '#6a2a22', fen: { devant: [1.6, 7.4], fond: [2.2, 6.8], gauche: [2.5], droite: [6.5] }, plan: couloir }); cloture('x', -11.4, 84.5, 88); cloture('x', -11.4, 91, 94.5);
   logis({ x0: 98, x1: 108, z0: -22, z1: -13.5, face: 's', porte: 3, ext: mac([1.02, 0.76, 0.66], { eca: 0.45 }), int: '#c4d0c4', sol: ['damier', '#c4c8bc'], battant: '#3a5a52', volet: '#8a7a58', fen: { devant: [5.6, 8.3], gauche: [6.3], droite: [2] }, plan: cabinet });
   retour();
@@ -490,7 +490,7 @@ export function creerBourg({ M, Murs, F, g, t, b, n, et, solide, pose, plaque })
   // ------------------------------------------------------------ à l'est de la tour et au sud des grands musées
   // (u 68 à 90, v 12 à 36 : réservé à l’immeuble d’habitation, voir plan.js)
   quartier('est');
-  logis({ x0: 65, x1: 74, z0: 60, z1: 69, face: 'o', porte: 4.5, etage: true, ext: mac([1.1, 0.94, 0.68], { eca: 0.45 }), int: '#bca890', battant: '#5a2a22', fen: { devant: [1.45, 7.55], fond: [2.2, 6.8], gauche: [6.1], droite: [6.1] }, plan: enfilade('#8a5a4a') });
+  logis({ x0: 65, x1: 74, z0: 60, z1: 69, face: 'o', porte: 4.5, etage: true, ext: mac([1.1, 0.94, 0.68], { eca: 0.45 }), int: '#bca890', battant: '#5a2a22', fen: { devant: [1.45, 7.55], fond: [2.2, 6.8], gauche: [6.1], droite: [6.1] }, plan: enfilade('#8a5a4a', false) });
   logis({ x0: 81, x1: 91, z0: 61, z1: 70, face: 'o', porte: 4.5, ext: mac([1.06, 0.82, 0.74], { eca: 0.55 }), int: '#a8b8a4', battant: '#3a3a4a', volet: '#3a4a5a', fen: { devant: [1.5, 7.5], fond: [2.2, 6.8], gauche: [2.7], droite: [2.7] }, plan: famille });
   retour();
   maison(65, 74, 74, 82, 3.4, [0.78, 0.9, 0.86], 'o');
