@@ -17,7 +17,7 @@ export class Jeu {
     this.perso.pas = c => { const s = this.surface === 'terre' && this.sol.userData.hauteur(this.x, this.z) < EAU + 0.012 ? 'eau' : this.surface; this.son.pas(s, 0.7 + 0.5 * c); }; this.entrees(); this.hudInit();
   }
   /** Un panneau est ouvert : le personnage n’écoute plus les commandes de marche. */
-  get fenetre() { return !!(this.inventaire?.ouvert || this.artisanat?.ouvert || this.histoire?.ouvert); }
+  get fenetre() { return !!(this.inventaire?.ouvert || this.artisanat?.ouvert || this.histoire?.ouvert || this.habitants?.ouvert); }
   // ------------------------------------------------------------------ entrées
   entrees() {
     const c = this.renderer.domElement; let tire = false; addEventListener('keydown', e => { if (e.repeat) { if (ROUTE.includes(e.code) && this.mode !== 'menu') e.preventDefault(); return; } if (ROUTE.includes(e.code) && this.mode !== 'menu') e.preventDefault(); if (!this.fenetre) this.T.add(e.code); this.touche(e.code); }); addEventListener('keyup', e => this.T.delete(e.code)); addEventListener('blur', () => this.T.clear());
