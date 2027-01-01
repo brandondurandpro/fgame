@@ -47,7 +47,7 @@ export function creerBourg({ M, Murs, F, g, t, b, n, et, solide, pose, plaque })
   };
   /** Vitre sale : rectangle vertical entre deux points du sol. */
   const vitre = (x0, z0, x1, z1, y0, y1) => { const nr = V(z1 - z0, 0, x0 - x1).normalize(), l = Math.hypot(x1 - x0, z1 - z0), a = r() * 7, q = [[x0, y0, z0, a, 0], [x1, y0, z1, a + l, 0], [x1, y1, z1, a + l, y1 - y0], [x0, y1, z0, a, y1 - y0]].map(([x, y, z, u, v]) => vit.sommet(V(x, y, z), nr, u, v)); vit.tri(q[0], q[1], q[2]); vit.tri(q[0], q[2], q[3]); };
-  const panneau = (i, x, y, z, ry, w, { lumiere = 0, sale = 0.5, ecaille = 0.25 } = {}) => {
+  const panneau = (i, x, y, z, ry, w, { lumiere = 0, sale = 0.4, ecaille = 0.05 } = {}) => {
     const h = w / 8, v0 = 1 - (i + 1) / 8, v1 = 1 - i / 8; aff.style({ c: [1, 1, 1], u: [lumiere, sale, r(), ecaille], l: [0, 0, 0, 0] }).entrer(x, y, z, ry); const N = V(0, 0, 1), q = [aff.sommet(V(-w / 2, -h / 2, 0), N, 0, v0), aff.sommet(V(w / 2, -h / 2, 0), N, 1, v0), aff.sommet(V(w / 2, h / 2, 0), N, 1, v1), aff.sommet(V(-w / 2, h / 2, 0), N, 0, v1)]; aff.tri(q[0], q[1], q[2]); aff.tri(q[0], q[2], q[3]); aff.sortir();
     et.style(peint('#2c2620', 0.4)).boite(w + 0.1, h + 0.1, 0.05, { x: x - Math.sin(ry) * 0.035, y, z: z - Math.cos(ry) * 0.035, ry, ch: 0.01 });
   };
@@ -159,7 +159,7 @@ export function creerBourg({ M, Murs, F, g, t, b, n, et, solide, pose, plaque })
     rayon(-85, -81.5, -28.2); rayon(-85, -81.5, -30.2, 0.5, 1.7, 0.3); rayon(-79.5, -76.5, -31.4, 0.46, 1.9, 0.3);
     for (const x of [-85.4, -84.5]) { bx(et, peint('#c8ccc4', 0.3), x - 0.4, x + 0.4, SOL, SOL + 1.9, -26.6, -25.8, true); bx(et, peint('#1c2628', 0, 0.15, 0.5), x - 0.32, x + 0.32, SOL + 0.5, SOL + 1.75, -25.8, -25.78); }
     meuble('metal_jerrycan', -74.9, -30.6, 0.4); meuble('wooden_crate_02', -75.2, -29.5, 0.1, [0.3, 0.6, 0.46]); caisse(-75.2, -28.4, 0.45, 0.35, 0.45); ampoule(-80, 2.75, -27.8, 3.4);
-    loot(-76.9, -26.05, 'argent', SOL + 1.05, 12); loot(-82.4, -29.2, 'eau', SOL, 2); loot(-77.35, -26.05, 'batterie', SOL + 1.05); loot(-74.9, -31.1, 'essence'); loot(-81, -15.8, 'essence', TROTTOIR);
+    loot(-76.9, -26.05, 'argent', SOL + 1.05, 12); loot(-82.4, -29.2, 'eau', SOL, 2); loot(-77.35, -26.05, 'batterie', SOL + 1.05); loot(-74.9, -31.1, 'essence'); loot(-80.4, -15.2, 'essence', TROTTOIR);
     // cour de la station
     meuble('Barrel_02', -87.2, -22.6, 1, [0.26, 0.26, 0.88], { y: TROTTOIR, teinte: '#a08a78' }); for (const [x, z, y] of [[-72.6, -24.4, 0], [-72.5, -24.5, 0.16], [-73.1, -25.6, 0]]) pose('old_tyre', x, z, r() * 6, { y: TROTTOIR + 0.09 + y, rx: PI / 2 });
     pose('trashbag', -73, -23, 2, { y: TROTTOIR }); emprises.push([-86, -72, -21, -12]);
@@ -261,7 +261,7 @@ export function creerBourg({ M, Murs, F, g, t, b, n, et, solide, pose, plaque })
     meuble('wooden_bookshelf_worn', -26.4, 44.5, PI / 2, [0.29, 0.69, 2.06]);
     meuble('old_bed_frame', -26.1, 47.8, PI / 2, [1.0, 0.46, 0.5]); bx(n, toile('#6a7488'), -27 + E + 0.1, -25.2, SOL + 0.34, SOL + 0.5, 47.4, 48.2, false, 0.05);
     table(-20, 47.6, 1.3, 0.8); meuble('painted_wooden_chair_01', -20, 46.6, 0.2, [0.22, 0.27, 0.9]); ampoule(-22, 2.4, 44.5, h - 0.1);
-    loot(-24.2, 42.3, 'cle', SOL + 0.55); loot(-24, 40.8, 'bandage', SOL + 0.45); loot(-20, 47.6, 'eau', SOL + 0.76, 2); loot(-26, 46.4, 'munitions', SOL, 2);
+    loot(-24.2, 42.3, 'cle', SOL + 0.55); loot(-24, 40.8, 'bandage', SOL + 0.4); loot(-20, 47.6, 'eau', SOL + 0.76, 2); loot(-26, 46.4, 'munitions', SOL, 2);
     cloture('z', -13.4, 39, 44); cloture('z', -13.4, 46, 50.5);
     maison(-27, -17.5, 55, 63, 6.3, [1.08, 0.92, 0.72], 'e'); maison(-26, -17, 68, 76, 3.4, [0.82, 0.94, 0.76], 'e'); maison(-27, -17, 82, 92, 6.3, [1.1, 0.80, 0.66], 'e', { couche: BRIQUE });
     cloture('z', -13.4, 54, 58); cloture('z', -13.4, 61, 64); cloture('z', -13.4, 81, 86); cloture('z', -13.4, 89, 93);
@@ -298,7 +298,7 @@ export function creerBourg({ M, Murs, F, g, t, b, n, et, solide, pose, plaque })
     for (const [x, z] of [[12, 36.4], [12.1, 35], [30.6, 36.6]]) solide(x - 0.32, x + 0.32, z - 0.32, z + 0.32, SOL + 0.7);
     meuble('Barrel_02', 31.6, 15.4, 1, [0.28, 0.28, 0.88]); meuble('Barrel_01', 32.5, 15.6, 2, [0.28, 0.28, 0.88]); caisse(13, 31, 0.52, 0.46, 1.24); meuble('metal_jerrycan', 31, 16, 0.3);
     for (const [x, z] of [[17, 21], [27, 21], [17, 31], [27, 31]]) { bx(et, peint('#2f2a24', 0.4), x - 0.7, x + 0.7, 4.05, 4.14, z - 0.1, z + 0.1); bx(lu, lueur('#e8f0d8', 2.5), x - 0.62, x + 0.62, 4.02, 4.05, z - 0.06, z + 0.06); bx(et, peint('#2f2a24', 0.4), x - 0.01, x + 0.01, 4.14, 5.2, z - 0.01, z + 0.01); }
-    loot(30.4, 15.4, 'essence'); loot(15.9, 36.95, 'batterie', SOL + 0.93); loot(19.4, 36.95, 'batterie', SOL + 0.93); loot(23.4, 37.15, 'cle', SOL + 0.65); loot(13, 31, 'munitions', SOL + 0.46, 3); loot(24, 22, 'essence');
+    loot(30.4, 15.4, 'essence'); loot(15.9, 36.95, 'batterie', SOL + 0.93); loot(19.4, 36.95, 'batterie', SOL + 0.93); loot(18.4, 36.85, 'cle', SOL + 0.93); loot(13, 31, 'munitions', SOL + 0.46, 3); loot(24, 22, 'essence');
   }
 
   // ------------------------------------------------------------ le bord nord : terrain vague, murs de fond, remises

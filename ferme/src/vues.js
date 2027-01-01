@@ -33,7 +33,7 @@ export const VUES = {
   suite: { cam: [375.4, 20.5, 25.6], cible: [382.0, 18.8, 15.0], fov: 72 },
   potager: { cam: [372.4, 25.0, 31.0], cible: [379.0, 22.8, 18.0], fov: 74 },
   // le bourg : constructions basses et rez-de-chaussée visitables
-  bourg: { cam: [384.0, 24.0, -22.0], cible: [338.0, 0.0, -60.0], fov: 66 },
+  bourg: { cam: [354.0, 28.0, -26.0], cible: [360.0, 0.0, -62.0], fov: 75 },
   station: { cam: [264.0, 3.4, -41.0], cible: [250.0, 2.6, -60.0], fov: 65 },
   chapelle: { cam: [328.0, 3.0, -39.0], cible: [335.0, 4.5, -62.0], fov: 65 },
   epicerie: { cam: [354.0, 2.6, -41.0], cible: [347.0, 2.0, -56.0], fov: 65 },
