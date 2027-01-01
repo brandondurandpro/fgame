@@ -95,7 +95,7 @@ export class Histoire {
     if (!this.actif || this.trouves.has(id) || !this.objets.has(id)) return false; this.trouves.add(id); this.relibeller(id); this.jeu.son?.jouer('relais', 2); this.jeu.sauvegarde?.ecrire(); return true;
   }
   relibeller(id) { const q = this.objets.get(id); q.a.libelle = 'Relire : ' + q.I.titre[0].toLowerCase() + q.I.titre.slice(1); }
-  lire(id) { const neuf = this.trouver(id), I = this.objets.get(id).I; this.afficher('indice', `<em>${neuf ? 'Nouvel indice · ' : ''}${I.ou}</em><h2>${I.titre}</h2>${I.texte.map(t => `<p>${t}</p>`).join('')}<h3>Ce que je retiens</h3><p>${I.savoir}</p><p><em>Et maintenant : ${this.objectif()}</em></p><footer><kbd>E</kbd> fermer &nbsp; <kbd>J</kbd> journal</footer>`); }
+  lire(id) { const neuf = this.trouver(id), I = this.objets.get(id).I; const c = this.jeu.pelle?.caches?.find(c => c.id === id); if (c) this.jeu.pelle.deterrer(c); this.afficher('indice', `<em>${neuf ? 'Nouvel indice · ' : ''}${I.ou}</em><h2>${I.titre}</h2>${I.texte.map(t => `<p>${t}</p>`).join('')}<h3>Ce que je retiens</h3><p>${I.savoir}</p><p><em>Et maintenant : ${this.objectif()}</em></p><footer><kbd>E</kbd> fermer &nbsp; <kbd>J</kbd> journal</footer>`); }
 
   pret() { return REQUIS.every(i => this.trouves.has(i.id)); }
   objectif() {
@@ -114,7 +114,7 @@ export class Histoire {
   touche(k) {
     if (!this.actif) return false; const J = this.jeu;
     if (this.genre === 'fin') { if (k === 'Enter' || k === 'Escape') this.continuer(); return true; }
-    if (this.ouvert) { if (k === 'KeyE' || k === 'KeyJ' || k === 'Escape' || k === 'Enter') this.fermer(); else if (k === 'KeyS' || k === 'ArrowDown') this.page.firstChild.scrollTop += 140; else if (k === 'KeyW' || k === 'ArrowUp') this.page.firstChild.scrollTop -= 140; return true; }
+    if (this.ouvert) { if (k === 'KeyE' || k === 'KeyJ' || k === 'Escape' || k === 'Enter') { this.fermer(); if (k !== 'Escape' && !document.pointerLockElement) J.verrouiller(); } else if (k === 'KeyS' || k === 'ArrowDown') this.page.firstChild.scrollTop += 140; else if (k === 'KeyW' || k === 'ArrowUp') this.page.firstChild.scrollTop -= 140; return true; }
     if (J.mode === 'recit') { if (k === 'Escape') return false; if (this.intro && this.intro.t > 0.4 && (k === 'Space' || k === 'Enter' || k === 'KeyE')) this.lever(); return true; }
     if (k === 'KeyJ' && (J.mode === 'pied' || J.mode === 'volant') && !J.inventaire?.ouvert) { this.journal(); return true; }
     if (k === 'KeyE' && this.auRefuge && J.mode === 'pied' && J.cible?.type === 'camion') { this.repartir(); return true; }
@@ -182,7 +182,7 @@ export class Histoire {
     // la boîte enterrée : la pelle la déterre aussi (les mains suffisent, l'histoire ne bloque jamais)
     if (!this.cache && J.sauvegarde?.prete && J.pelle?.cacher) { this.cache = true; if (!this.trouves.has('boite')) { const p = this.objets.get('boite').p; this.objets.get('boite').o.visible = false; this.repereDonne = true; J.pelle.cacher({ x: p.x, z: p.z, id: 'boite', trouver: () => { if (!this.trouves.has('boite')) this.lire('boite'); } }); } }
     const cam = this.camera.position, q = this.quartier;
-    for (const [id, o] of this.objets) { const la = id === 'dessin' ? !!q?.tours.has('residence') : id !== 'boite' || !this.repereDonne; o.o.visible = la; o.h.visible = (la || id === 'boite') && !this.trouves.has(id) && o.h.position.distanceToSquared(cam) < 900; if (o.h.visible) o.h.scale.setScalar(0.12 + Math.sin(this.t * 3) * 0.035); }
+    for (const [id, o] of this.objets) { const la = id === 'dessin' ? !!q?.tours.has('residence') : id !== 'boite' || !this.repereDonne || this.trouves.has(id); o.o.visible = la; o.h.visible = (la || id === 'boite') && !this.trouves.has(id) && o.h.position.distanceToSquared(cam) < 900; if (o.h.visible) o.h.scale.setScalar(0.12 + Math.sin(this.t * 3) * 0.035); }
     if (this.auRefuge) {
       const P = J.pickup; this.garerPickup(REFUGE.x - 24, REFUGE.z - 0.6, PI / 2); this.lieuRefuge.maj(dt, J, !!this.scenario);
       const dx = J.x - REFUGE.x, dz = J.z - REFUGE.z, d = Math.hypot(dx, dz); if (d > 42) { J.x = REFUGE.x + dx / d * 42; J.z = REFUGE.z + dz / d * 42; }

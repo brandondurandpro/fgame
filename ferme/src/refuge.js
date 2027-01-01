@@ -1,6 +1,6 @@
 // Le refuge de Saint-Aubin, loin à l’est : clairière, chalet au toit rouge, feu de camp, et la famille.
 import * as THREE from 'three';
-import { Field, mesh, cap, ell, cut } from '../../zombie/src/sdf.js';
+import { Field, mesh, cap, ell, cut, box } from '../../zombie/src/sdf.js';
 import { equiper } from './matieres.js';
 import { hasard, bruit } from './outils.js';
 
@@ -22,11 +22,11 @@ const deux = f => [f(1), f(-1)].flat();
 /** Une personne debout, pieds en 0, face à +z. taille : échelle du corps ; tete : échelle de la tête (plus grosse chez l’enfant). */
 export function personne({ taille = 1, tete = taille, peau = '#c98f70', cheveux = '#4a2a14', haut = '#6a7a8a', bas = '#3a4558', chaussures = '#3a2a1c', coiffure = 'court', robe = false, carrure = 1 }) {
   const P = new THREE.Group(), corps = new THREE.Group(), c = carrure; corps.scale.setScalar(taille); P.add(corps);
-  const jambes = sculpte(deux(s => [cap([s * 0.082, 0.92, -0.005], [s * 0.095, 0.50, 0.002], 0.078 * c, 0.052 * c, 0.02), cap([s * 0.095, 0.50, 0.002], [s * 0.102, 0.10, -0.012], 0.052 * c, 0.038 * c, 0.02)]).concat(ell([0, 0.95, -0.005], [0.14 * c, 0.11, 0.10 * c], 0.05)), 0.014);
+  const jambes = sculpte(deux(s => [cap([s * (robe ? 0.092 : 0.082), robe ? 0.66 : 0.92, -0.003], [s * 0.095, 0.50, 0.002], (robe ? 0.052 : 0.078) * c, 0.050 * c, 0.02), cap([s * 0.095, 0.50, 0.002], [s * 0.102, 0.10, -0.012], 0.050 * c, 0.038 * c, 0.02)]).concat(robe ? [] : ell([0, 0.95, -0.005], [0.14 * c, 0.11, 0.10 * c], 0.05)), 0.012);
   pose(corps, jambes, bas);
   for (const s of [-1, 1]) pose(corps, sculpte([ell([s * 0.103, 0.045, 0.035], [0.054, 0.046, 0.11], 0.02), cap([s * 0.102, 0.12, -0.012], [s * 0.103, 0.05, -0.01], 0.044, 0.05, 0.02)], 0.01), chaussures);
   const buste = sculpte([ell([0, 1.25, -0.008], [0.14 * c, 0.185, 0.098 * c], 0.04), ell([0, 1.09, 0], [0.118 * c, 0.13, 0.085 * c], 0.06), cap([-0.125 * c, 1.38, -0.018], [0.125 * c, 1.38, -0.018], 0.058, 0.058, 0.05), cap([0, 1.40, -0.02], [0, 1.47, -0.012], 0.06, 0.046, 0.03),
-    ...(robe ? [cap([0, 1.08, 0], [0, 0.66, 0], 0.112 * c, 0.19 * c, 0.05)] : [ell([0, 0.99, -0.004], [0.142 * c, 0.09, 0.104 * c], 0.04)])], 0.013);
+    ...(robe ? [cap([0, 1.08, 0], [0, 0.66, 0], 0.112 * c, 0.19 * c, 0.05), cut(box([0, 0.34, 0], [0.4, 0.28, 0.4], 0.004, 0.006))] : [ell([0, 0.99, -0.004], [0.142 * c, 0.09, 0.104 * c], 0.04)])], 0.013);
   pose(corps, buste, haut);
   const bras = [-1, 1].map(s => { const b = new THREE.Group(); b.position.set(s * 0.17 * c, 1.385, -0.018); corps.add(b);
     pose(b, sculpte([cap([0, 0, 0], [s * 0.045, -0.27, 0], 0.050 * c, 0.036 * c, 0.02), cap([s * 0.045, -0.27, 0], [s * 0.06, -0.50, 0.025], 0.036 * c, 0.028, 0.015)], 0.01), haut);
@@ -103,9 +103,12 @@ export class Refuge {
     this.flammes.forEach((f, k) => f.scale.set(1 + Math.sin(t * 9 + k * 2) * 0.12, 1 + Math.sin(t * 13 + k) * 0.18 + Math.sin(t * 5.3) * 0.1, 1 + Math.cos(t * 11 + k) * 0.12));
     this.fumee.forEach((f, k) => { const u = (t * 0.13 + k / 14) % 1; f.position.set(Math.sin(k * 7 + t * 0.4) * 0.3 * u + u * 0.9, 1.0 + u * 5, Math.cos(k * 5 + t * 0.3) * 0.3 * u); f.scale.setScalar(0.4 + u * 2.2); f.visible = u < 0.92; });
     const lx = joueur.x - this.o.position.x, lz = joueur.z - this.o.position.z;
+    if (!elan) this.axe = null; else if (!this.axe) { const dx = -1.6 - lx, dz = 1.4 - lz, n = Math.hypot(dx, dz) || 1; this.axe = [dx / n, dz / n]; } if (this.axe) this.dernier = [lx + 0, lz + 0, ...this.axe];
     this.famille.forEach((p, k) => {
-      const enfant = p.nom !== 'Claire', dx = lx - p.base.x, dz = lz - p.base.z, d = Math.hypot(dx, dz) || 1, approche = Math.max(0, d - (enfant ? 0.55 : 0.85)) * j, cote = (k === 1 ? 0.35 : k === 2 ? -0.35 : 0) * j;
-      p.o.position.set(p.base.x + dx / d * approche - dz / d * cote, Math.abs(Math.sin(t * 9 + k)) * 0.05 * (approche > 0.3 && j < 0.98 ? 1 : 0), p.base.z + dz / d * approche + dx / d * cote);
+      // a : vers la famille, c : côté caméra ; Tom contourne son père
+      const enfant = p.nom !== 'Claire', [mx, mz, ax, az] = this.dernier || [lx, lz, 1, 0], [a, c] = [[0.95, -0.1], [0.42, 0.42], [-0.52, 0.30]][k], arc = k === 2 ? Math.sin(Math.PI * j) * 0.8 : 0, bx = mx + ax * a + az * (c + arc), bz = mz + az * a - ax * (c + arc);
+      p.o.position.set(p.base.x + (bx - p.base.x) * j, Math.abs(Math.sin(t * 9 + k)) * 0.05 * (j > 0.05 && j < 0.98 ? 1 : 0), p.base.z + (bz - p.base.z) * j);
+      const d = Math.hypot(lx - p.o.position.x, lz - p.o.position.z);
       const q = p.o.position, cible = d < 14 ? Math.atan2(lx - q.x, lz - q.z) : -PI / 2; let e = cible - p.o.rotation.y; e = Math.atan2(Math.sin(e), Math.cos(e)); p.o.rotation.y += e * Math.min(1, dt * 4);
       p.tete.rotation.set((enfant ? -0.22 : -0.05) * (d < 4 ? 1 : 0) + Math.sin(t * 0.7 + p.phase) * 0.04, Math.sin(t * 0.45 + p.phase) * 0.18 * (1 - j), 0); p.tete.position.y = (1.47 + Math.sin(t * 1.7 + p.phase) * 0.004) * p.taille;
       p.bras.forEach((b, i) => { const s = i ? 1 : -1; b.rotation.set(-j * (enfant ? 2.0 : 1.25) + Math.sin(t * 1.7 + p.phase + i) * 0.025, 0, -s * 0.07 + s * j * 0.18); });
