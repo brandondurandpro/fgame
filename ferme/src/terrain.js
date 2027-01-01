@@ -10,12 +10,12 @@ export async function calculerRelief(atelier, quality, type = 'relief') { const 
 
 /** uniCommun : uniformes d'un premier sol, à partager (reflet) ; il s'agit alors des rues de la ville. */
 export function creerSol(T, R, uniCommun = null) {
-  const { ax, d } = R, az = R.az || ax, ville = !!R.az, n = ax.length, pos = new Float32Array(n * n * 3), nor = new Float32Array(n * n * 3), s4 = new Float32Array(n * n * 4), idx = [], H = new Float32Array(n * n);
-  for (let k = 0; k < n * n; k++) H[k] = d[k * 5];
-  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+  const { ax, d } = R, az = R.az || ax, ville = !!R.az && !R.passage, n = ax.length, nz_ = az.length, N2 = n * nz_, pos = new Float32Array(N2 * 3), nor = new Float32Array(N2 * 3), s4 = new Float32Array(N2 * 4), idx = [], H = new Float32Array(N2);
+  for (let k = 0; k < N2; k++) H[k] = d[k * 5];
+  for (let j = 0; j < nz_; j++) for (let i = 0; i < n; i++) {
     const k = j * n + i; pos[k * 3] = ax[i]; pos[k * 3 + 1] = Math.max(H[k], EAU - 0.004); pos[k * 3 + 2] = az[j]; s4[k * 4] = H[k]; s4[k * 4 + 1] = d[k * 5 + 1]; s4[k * 4 + 2] = d[k * 5 + 3]; s4[k * 4 + 3] = d[k * 5 + 2];
-    const a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1), c = Math.max(0, j - 1), e = Math.min(n - 1, j + 1), nx = -(H[j * n + b] - H[j * n + a]) / (ax[b] - ax[a]), nz = -(H[e * n + i] - H[c * n + i]) / (az[e] - az[c]), l = Math.hypot(nx, 1, nz); nor[k * 3] = nx / l; nor[k * 3 + 1] = 1 / l; nor[k * 3 + 2] = nz / l;
-    if (i < n - 1 && j < n - 1) idx.push(k, k + n, k + 1, k + 1, k + n, k + n + 1);
+    const a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1), c = Math.max(0, j - 1), e = Math.min(nz_ - 1, j + 1), nx = -(H[j * n + b] - H[j * n + a]) / (ax[b] - ax[a]), nz = -(H[e * n + i] - H[c * n + i]) / (az[e] - az[c]), l = Math.hypot(nx, 1, nz); nor[k * 3] = nx / l; nor[k * 3 + 1] = 1 / l; nor[k * 3 + 2] = nz / l;
+    if (i < n - 1 && j < nz_ - 1) idx.push(k, k + n, k + 1, k + 1, k + n, k + n + 1);
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('aS', new THREE.BufferAttribute(s4, 4)); g.setIndex(new THREE.BufferAttribute(new Uint32Array(idx), 1));
   const f = x => x.toFixed(3), uni = uniCommun || { tSol: { value: T.sol }, tSolN: { value: T.solN }, tReflet: { value: null }, uReflet: { value: 0 }, uRefM: { value: new THREE.Matrix4() } };
@@ -46,7 +46,7 @@ export function creerSol(T, R, uniCommun = null) {
   });
   const o = new THREE.Mesh(g, mat); o.receiveShadow = true; o.name = 'sol'; o.userData.uni = uni;
   // hauteur interpolée dans la grille affichée
-  const cel = (x, ax) => { let a = 0, b = n - 2; while (a < b) { const m = a + b + 1 >> 1; if (ax[m] <= x) a = m; else b = m - 1; } return a; };
+  const cel = (x, ax) => { let a = 0, b = ax.length - 2; while (a < b) { const m = a + b + 1 >> 1; if (ax[m] <= x) a = m; else b = m - 1; } return a; };
   o.userData.hauteur = (x, z) => { const i = cel(x, ax), j = cel(z, az), u = Math.min(1, Math.max(0, (x - ax[i]) / (ax[i + 1] - ax[i]))), v = Math.min(1, Math.max(0, (z - az[j]) / (az[j + 1] - az[j]))), k = j * n + i; return (H[k] * (1 - u) + H[k + 1] * u) * (1 - v) + (H[k + n] * (1 - u) + H[k + n + 1] * u) * v; };
   if (ville) { const h = o.userData.hauteur; o.userData.hauteur = (x, z) => { const b = bordIlot(x - VILLE.x, z - VILLE.z); return b < 0 ? TROTTOIR : h(x, z); }; }
   o.userData.nature = (x, z) => { const i = cel(x, ax), j = cel(z, az), k = (j * n + i) * 5; return { hum: d[k + 1], cour: d[k + 2], piste: d[k + 3] }; }; return o;

@@ -44,7 +44,7 @@ python3 serve.py                # laisser ce terminal ouvert ; Ctrl+C pour arrê
 
 Une ferme abandonnée un soir d'automne. On incarne un personnage qui explore la maison, conduit le pick-up sur une piste en forêt et descend dans un bunker à trois niveaux pour y rétablir le courant. Bâtiments, pick-up, personnage, arbres et sons sont générés par du code ; les textures, le ciel et une partie du mobilier viennent de Poly Haven.
 
-**La ville** (`?ville`) n'est pas encore reliée à la ferme par une route : on la choisit dans le menu ou par l'adresse, et elle ne se charge (environ 215 Mo de plus) que dans ce cas. **Contenu violent.** À côté du départ, l'immeuble « Le Sirocco » se visite de la rue au toit, par l'escalier ou l'escalator : centre commercial, casino, cinéma, savane, piscine, toit-terrasse. `?ville&etage=casino` démarre à un étage (`commerces`, `casino`, `cinema`, `savane`, `piscine`, `toit`). Les morts-vivants sont lents mais attirés par le bruit, donc par les coups de feu ; une balle dans la tête suffit.
+**La ville** est reliée à la ferme : de l'est de la piste, une route de terre file jusqu'à la grande rue, à pied ou en pick-up. Elle est chargée d'office (environ 215 Mo de plus que la cour seule) ; `?ville`, ou le lien du menu, fait commencer directement sur place. **Contenu violent.** Dans la ville, l'immeuble « Le Sirocco » se visite de la rue au toit, par l'escalier ou l'escalator : centre commercial, casino, cinéma, savane, piscine, toit-terrasse. `?ville&etage=casino` démarre à un étage (`commerces`, `casino`, `cinema`, `savane`, `piscine`, `toit`). Les morts-vivants sont lents mais attirés par le bruit, donc par les coups de feu ; une balle dans la tête suffit.
 
 | Touche | Action |
 |---|---|
@@ -65,6 +65,7 @@ Une ferme abandonnée un soir d'automne. On incarne un personnage qui explore la
 | `perso.js`, `corps.js`, `conduite.js`, `monde.js` | Personnage, conduite, collisions |
 | `camion.js`, `maison.js`, `interieur.js`, `bunker.js`, `decor.js` | Pick-up, maison, mobilier, bunker, cour |
 | `terrain.js`, `relief.js`, `nature.js`, `feuillage.js` | Sol, collines, arbres, herbes |
+| `route.js` | Liaison entre la cour et la ville : sol du passage, zone où le pick-up peut rouler |
 | `matieres.js`, `rendu.js`, `lumiere.js` | Matières usées, rendu final, lumière précalculée |
 | `ville.js`, `morts.js`, `arme.js` | Rues et façades, morts-vivants, pistolet |
 | `plan.js`, `immeuble.js`, `etages.js`, `enseignes.js`, `animaux.js` | Le Sirocco : cotes, gros œuvre, décors des étages, enseignes et affiches, éléphant et zèbres |

@@ -1,7 +1,8 @@
 // Conduite du pick-up : adhérence dans la boue, suspension, braquage, régime moteur, chocs.
 import { clamp, lerp, doux } from './outils.js';
 import { AXE, EMPATTEMENT, RAYON, BOITES } from './camion.js';
-import { EAU, VILLE } from './relief.js';
+import { EAU } from './relief.js';
+import { borner } from './route.js';
 
 const G = 9.81, RAP = [0, 4.2, 8.6, 13.5, 24], VMAX = 23, amorti = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 export class Pickup {
@@ -28,7 +29,7 @@ export class Pickup {
     // le nez tourne autour de l'essieu arrière ; l'inertie garde une partie de l'ancienne direction
     const wx = s * v + k * lat, wz = k * v - s * lat; this.cap += this.rate * dt; this.vx = wx; this.vz = wz; const cx = Math.cos(this.cap) * this.rate * EMPATTEMENT, cz = -Math.sin(this.cap) * this.rate * EMPATTEMENT; this.x += (this.vx + cx) * dt; this.z += (this.vz + cz) * dt; const s2 = Math.sin(this.cap), k2 = Math.cos(this.cap);
     for (const o of [1.62, 0, -1.62]) { const p = { x: this.x + s2 * o, z: this.z + k2 * o }, ax = p.x, az = p.z; if (monde.pousser(p, 0.93, this.y + 0.42, this.y + 1.5, false)) { const dx = p.x - ax, dz = p.z - az, d = Math.hypot(dx, dz); if (d < 1e-5) continue; const nx = dx / d, nz = dz / d, vn = this.vx * nx + this.vz * nz; this.x += dx; this.z += dz; this.cap += clamp((k2 * dx - s2 * dz) * o * 0.22, -0.02, 0.02); if (vn < 0) { this.vx -= nx * vn * 1.18; this.vz -= nz * vn * 1.18; this.choc = Math.max(this.choc, -vn); this.vp += vn * 0.12 * Math.sign(o || 1); this.vy += -vn * 0.05; } } }
-    const loin = Math.hypot(this.x, this.z); if (this.x > 200) { const m = 6; this.x = clamp(this.x, VILLE.x + VILLE.u0 + m, VILLE.x + VILLE.u1 - m); this.z = clamp(this.z, VILLE.z + VILLE.v0 + m, VILLE.z + VILLE.v1 - m); } else if (loin > 172) { const nx = this.x / loin, nz = this.z / loin; this.x = nx * 172; this.z = nz * 172; const q = this.vx * nx + this.vz * nz; if (q > 0) { this.vx -= nx * q; this.vz -= nz * q; } }
+    borner(this);
     this.v = this.vx * Math.sin(this.cap) + this.vz * Math.cos(this.cap); this.lat = lat; this.dist += Math.abs(this.v) * dt; this.poser(false, dt);
     // régime et rapports
     const w = Math.abs(this.v); if (this.v < -0.3) this.rapport = -1; else { if (this.rapport < 1) this.rapport = 1; if (this.rapport < 4 && w > RAP[this.rapport] * 0.97) this.rapport++; else if (this.rapport > 1 && w < RAP[this.rapport - 1] * 0.72) this.rapport--; } const g = Math.max(1, this.rapport), r = m ? clamp(0.16 + 0.70 * w / RAP[g] + (w < 3 ? c.gaz * 0.22 : c.gaz * 0.06) + hum * c.gaz * 0.12, 0.16, 1) : 0; this.regime = amorti(this.regime, r, 5.5, dt);
