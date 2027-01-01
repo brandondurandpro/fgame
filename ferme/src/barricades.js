@@ -130,8 +130,11 @@ export class Barricades {
   // ------------------------------------------------------------------ ce que les morts demandent
   /** Point à viser pour atteindre la proie en passant par les portes, ou null (tout droit). */
   route(z, J, t) { if (Math.abs(z.y - J.y) > 1.5) return null; this.chemins.maj(J, t); return this.chemins.vers(z.x, z.z); }
-  /** Pièce contre laquelle le mort se tient et vers laquelle il pousse : { p, x, z } (point le plus proche). */
-  obstacle(z, but) { const bx = but[0] - z.x, bz = but[1] - z.z, l = Math.hypot(bx, bz) || 1; for (const p of this.pieces) { if (Math.abs(p.y - z.y) > 1.2) continue; const b = p.bloc, x = clamp(z.x, b.x0, b.x1), w = clamp(z.z, b.z0, b.z1), d = Math.hypot(x - z.x, w - z.z); if (d < R + 0.16 && coupe(b, z.x, z.z, z.x + bx / l * 0.6, z.z + bz / l * 0.6)) return { p, x, z: w }; } return null; }
+  /** Pièce contre laquelle le mort se tient, et qu'il pousse de face ou qui le coince depuis un moment : { p, x, z } (point le plus proche). */
+  obstacle(z, but) {
+    if (!z.ancre || Math.hypot(z.x - z.ancre.x, z.z - z.ancre.z) > 0.15) z.ancre = { x: z.x, z: z.z, t: this.t }; const coince = this.t - z.ancre.t > 1.5, bx = but[0] - z.x, bz = but[1] - z.z, l = Math.hypot(bx, bz) || 1;
+    for (const p of this.pieces) { if (Math.abs(p.y - z.y) > 1.2) continue; const b = p.bloc, x = clamp(z.x, b.x0, b.x1), w = clamp(z.z, b.z0, b.z1); if (Math.hypot(x - z.x, w - z.z) >= R + 0.16) continue; let face = coince; for (let s = 0.06; s <= 0.6 && !face; s += 0.06) face = dist(b, z.x + bx / l * s, z.z + bz / l * s) < R - 0.03; if (face) return { p, x, z: w }; } return null;
+  }
   /** Vrai si une pièce posée est entre les deux points. */
   separe(a, b) { return this.pieces.some(p => Math.abs(p.y - a.y) < 1.2 && coupe(p.bloc, a.x, a.z, b.x, b.z)); }
   // ------------------------------------------------------------------ une image
