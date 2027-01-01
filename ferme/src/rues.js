@@ -33,7 +33,8 @@ function planche() {
 /** Peinture au sol usée : manques au bruit, effacée dans les ornières, noyée dans les flaques. */
 const matierePeinture = () => equiper(new THREE.MeshStandardMaterial({ roughness: 0.8, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), {
   nom: 'peinture-route', lampes: false, sommetDecl: 'attribute vec2 aP; varying vec2 vP;', sommet: 'vP = aP;', decl: 'varying vec2 vP;',
-  surface: /* glsl */`{ vec2 p = vPw.xz; vec4 a = texture2D(gBruit, p * 0.23), b = texture2D(gBruit, p * 1.7), c = texture2D(gBruit, p * 6.0);
+  surface: /* glsl */`{ if (cameraPosition.y < ${EAU.toFixed(3)}) discard; /* pas dans le reflet des flaques : le sol n'y est pas dessiné */
+    vec2 p = vPw.xz; vec4 a = texture2D(gBruit, p * 0.23), b = texture2D(gBruit, p * 1.7), c = texture2D(gBruit, p * 6.0);
     float us = a.r * 0.46 + b.g * 0.34 + c.r * 0.20 + smoothstep(0.45, 0.85, vP.y) * 0.16; if (us > 0.64 || vP.x < ${(EAU + 0.004).toFixed(4)}) discard;
     diffuseColor.rgb = mix(vec3(0.46, 0.44, 0.38), vec3(0.14, 0.105, 0.070), smoothstep(0.40, 0.64, us)) * (0.8 + 0.4 * c.g); roughnessFactor = mix(0.55, 0.92, b.r); metalnessFactor = 0.0; }` });
 
@@ -190,7 +191,8 @@ export function creerRues({ M, g, solide, H, sol, entrees = [] }) {
     const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, 0, rz, 'YXZ')), P = pts.map(p => V(...p).applyQuaternion(q)), x0 = Math.min(...P.map(p => p.x)), x1 = Math.max(...P.map(p => p.x)), z0 = Math.min(...P.map(p => p.z)), z1 = Math.max(...P.map(p => p.z)), bas = Math.min(...P.map(p => p.y)), haut = Math.max(...P.map(p => p.y));
     // centrée sur son emprise au sol
     const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, c = Math.cos(ry), s = Math.sin(ry), monde = (a, b) => [u + a * c + b * s, v - a * s + b * c];
-    const appuis = P.filter(p => p.y < bas + 0.16), y = appuis.reduce((t, p) => t + Y(...monde(p.x - cx, p.z - cz)) - p.y, 0) / appuis.length - (position === 'toit' ? 0.12 : position === 'roues' ? 0.09 : 0.06);
+    // sur ses roues ou son flanc, aucun appui ne doit rester en l'air ; sur le toit, le pavillon s'écrase dans la boue
+    const ecarts = P.filter(p => p.y < bas + (position === 'toit' ? 0.16 : 0.08)).map(p => Y(...monde(p.x - cx, p.z - cz)) - p.y), y = position === 'toit' ? ecarts.reduce((t, e) => t + e, 0) / ecarts.length - 0.12 : Math.min(...ecarts) - 0.035;
     const [ox, oz] = monde(-cx, -cz), M4 = new THREE.Matrix4().compose(V(ox, y, oz), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ')), V(1, 1, 1)), N3 = new THREE.Matrix3().getNormalMatrix(M4), a = V();
     LOTS.forEach((l, k) => { for (let i = debut[k]; i < l.p.n; i += 3) a.fromArray(l.p.a, i).applyMatrix4(M4).toArray(l.p.a, i); for (let i = debutN[k]; i < l.n.n; i += 3) a.fromArray(l.n.a, i).applyMatrix3(N3).normalize().toArray(l.n.a, i); });
     // collisions : le pourtour en cases de 70 cm
@@ -255,9 +257,9 @@ export function creerRues({ M, g, solide, H, sol, entrees = [] }) {
       tole.style(peint('#77776f', 0.35, 0.55, 0.6)); quad(tole, forme.map(([a, b]) => [a * w / 2, h + b * ht / 2, -0.004]), [0, 0, -1]); decal(zone, forme, w, ht, 0, h, 0.006);
     }); solide(u - 0.07, u + 0.07, v - 0.07, v + 0.07, h);
   }
-  panneau('quarantaine', -88, -7.9, O, { w: 2.2, ht: 1.1, h: 1.9, deux: true, roul: 0.04 }); panneau('direction', -76, 7.9, O, { w: 2.4, ht: 0.75, h: 2.5, deux: true });
+  panneau('quarantaine', -88, -7.9, O, { w: 2.2, ht: 1.1, h: 1.9, deux: true, roul: 0.04 }); panneau('direction', -72.8, 7.9, O, { w: 2.4, ht: 0.75, h: 2.5, deux: true });
   panneau('limite', -80, -7.6, O, { forme: ROND, penche: 0.08 }); panneau('limite', 98, 7.6, E, { forme: ROND, roul: 0.12 });
-  for (const [u, v, ry, o] of [[-44, -7.5, O, {}], [-48, 7.5, E, {}], [-14.6, -7.6, O, { roul: -0.22 }], [9.6, 7.6, E, {}], [68.5, -7.6, O, {}], [63.8, 7.5, E, { penche: -0.25 }]]) panneau('pieton', u, v, ry, { w: 0.62, ...o });
+  for (const [u, v, ry, o] of [[-44, -7.5, O, {}], [-49.8, 7.5, E, {}], [-14.6, -7.6, O, { roul: -0.22 }], [9.6, 7.6, E, {}], [68.5, -7.6, O, {}], [63.8, 7.5, E, { penche: -0.25 }]]) panneau('pieton', u, v, ry, { w: 0.62, ...o });
   panneau('stop', -10.6, 11.6, 0, { forme: OCTO, w: 0.78 }); panneau('stop', 5.8, 13.5, 0, { forme: OCTO, w: 0.78, roul: 0.1 });
   panneau('interdit', 5.6, 17, PI, { forme: ROND }); panneau('danger', 44, -7.6, O, { forme: TRI, w: 0.9, penche: 0.14 }); panneau('danger', -66, 7.6, E, { forme: TRI, w: 0.9 });
   panneau('rue', -11, -8.4, 0, { w: 1.1, ht: 0.55, h: 2.7 }); panneau('rue', 91, 8.2, 0, { w: 1.1, ht: 0.55, h: 2.7, roul: -0.08 });
@@ -281,7 +283,7 @@ export function creerRues({ M, g, solide, H, sol, entrees = [] }) {
       for (const x of [-0.75, 0.75]) { boite(CHASSIS, 0.06, 0.44, 0.48, x, 0.22, 0); boite(CHASSIS, 0.06, 0.52, 0.06, x, 0.68, -0.29, { rx: -0.14 }); }
     }); const c = Math.abs(Math.cos(ry)), s = Math.abs(Math.sin(ry)); solide(u - 0.9 * c - 0.3 * s, u + 0.9 * c + 0.3 * s, v - 0.9 * s - 0.3 * c, v + 0.9 * s + 0.3 * c, y + 0.9);
   }
-  banc(-90, 9.6, PI); banc(-78, -9.4, 0.06); banc(-64.5, 9.6, PI + 0.1, true); banc(25.5, 8.4, PI); banc(46.5, 9.0, PI - 0.08); banc(63.5, -9.4, 0); banc(88, -9.5, 0.2, true);
+  banc(-90, 9.6, PI); banc(-78, -9.4, 0.06); banc(-58.5, 9.6, PI + 0.1, true); banc(25.5, 8.4, PI); banc(46.5, 9.0, PI - 0.08); banc(62.3, -9.4, 0); banc(85.6, -9.5, 0.2, true);
   function poubelle(u, v, couchee = false) {
     if (devantPorte(u, v)) return; const y = Y(u, v), s = peint('#3c5a40', 0.2, 0.55, 0.3), a = r() * 6; tole.entrer(u, y + (couchee ? 0.26 : 0), v, a, couchee ? DEMI_PI : 0);
     tole.style(s).tour([[0, 0.02], [0.23, 0.02], [0.28, 0.82], [0.31, 0.84], [0.31, 0.9], [0.22, 0.88], [0.2, 0.2], [0, 0.2]], 14); tole.sortir();
@@ -330,7 +332,7 @@ export function creerRues({ M, g, solide, H, sol, entrees = [] }) {
       }
       const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.Float32BufferAttribute(p2, 3)); o.setAttribute('aL', new THREE.Float32BufferAttribute(l2, 2)); o.setIndex(i2); o.computeBoundingSphere();
       const mo = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }); // l'alpha de l'image sert au rendu : on n'y touche pas
-      mo.onBeforeCompile = sh => { sh.vertexShader = 'attribute vec2 aL; varying vec2 vL;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vL = aL;'); sh.fragmentShader = 'varying vec2 vL;\n' + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n vec2 q = vL * vL; diffuseColor.a = 0.82 * (1.0 - smoothstep(0.52, 1.0, sqrt(sqrt(q.x * q.x + q.y * q.y))));'); };
+      mo.onBeforeCompile = sh => { sh.vertexShader = 'attribute vec2 aL; varying vec2 vL;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vL = aL;'); sh.fragmentShader = 'varying vec2 vL;\n' + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n if (cameraPosition.y < 0.0) discard; vec2 q = vL * vL; diffuseColor.a = 0.82 * (1.0 - smoothstep(0.52, 1.0, sqrt(sqrt(q.x * q.x + q.y * q.y))));'); };
       const m = new THREE.Mesh(o, mo); m.name = 'rues-ombres'; g.add(m);
     }
     const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); q.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); q.setAttribute('aP', new THREE.Float32BufferAttribute(AP, 2)); q.setIndex(I); q.computeBoundingSphere();
