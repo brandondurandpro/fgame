@@ -20,7 +20,7 @@ export function terrainEnsemble(sol, passage, solV) {
 }
 
 // Le pick-up reste dans la cour, sur la route ou dans les rues.
-const DISQUE = 172, DEMIE = 7, RUES = { x0: VILLE.x + VILLE.u0, x1: VILLE.x + VILLE.u1 - 6, z0: VILLE.z + VILLE.v0 + 6, z1: VILLE.z + VILLE.v1 - 6 };
+const DISQUE = 172, DEMIE = 18, RUES = { x0: VILLE.x + VILLE.u0, x1: VILLE.x + VILLE.u1 - 6, z0: VILLE.z + VILLE.v0 + 6, z1: VILLE.z + VILLE.v1 - 6 };
 /** Ramène p (x, z, vx, vz) dans la zone roulante la plus proche et ne lui retire que la vitesse qui l'en éloigne. */
 export function borner(p) {
   const { x, z } = p, loin = Math.hypot(x, z); if (loin <= DISQUE || (x >= RUES.x0 && x <= RUES.x1 && z >= RUES.z0 && z <= RUES.z1)) return;

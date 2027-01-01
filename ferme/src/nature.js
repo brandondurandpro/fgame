@@ -73,7 +73,7 @@ export async function creerNature(scene, renderer, sol, atelier, q, soleilDir) {
   for (let k = 0; k < 6500 * dens; k++) { const a = r() * 6.283, l = 185 + 520 * r() ** 0.8, x = Math.cos(a) * l, z = Math.sin(a) * l; if (r() > doux(0.30, 0.52, fbm(x * 0.013, z * 0.013, 21, 3))) continue; const es = fbm(x * 0.008 + 9, z * 0.008, 4, 2) + r.pm(0.2); planter(x, z, es > 0.52 ? (r() < 0.6 ? 4 : 5) : r() < 0.4 ? 0 : r() < 0.5 ? 1 : 2, r.entre(0.95, 1.5)); }
   for (let k = 0; k < 2600 * dens; k++) { const a = r() * 6.283, l = 12 + 85 * r() ** 0.7, x = Math.cos(a) * l, z = Math.sin(a) * l; if (r() > doux(0.42, 0.58, fbm(x * 0.06, z * 0.06, 33, 3)) * doux(11, 24, l) || piste(x, z) < 2.6 || !LIBRE(x, z, 0.8)) continue; planter(x, z, 6, r.entre(0.55, 1.15)); }
   // rien sur la route ni dans les rues (retiré après le semis, pour ne pas redistribuer la forêt)
-  for (let i = A.length - 1; i >= 0; i--) { const a = A[i]; if (Math.abs(versRoute(a.x, a.z)) < (a.e === 6 ? 4 : 6.5) || horsVille(a.x, a.z) < 12) A.splice(i, 1); }
+  for (let i = A.length - 1; i >= 0; i--) { const a = A[i]; if (Math.abs(versRoute(a.x, a.z)) < (a.e === 6 ? 4 : 6.5) || horsVille(a.x, a.z) < 12 || Math.hypot(a.x - ROUTE[0][0], a.z - ROUTE[0][1]) < 14) A.splice(i, 1); } // dégagé aussi au carrefour : qui rate le virage ne s'encastre pas
   // bosquets clairsemés de part et d'autre de la route, pour ne pas finir dans un pré nu
   for (let x = 118; x < 214; x += 6) for (const k of [-1, 1]) { const u = x + r.pm(3), z = vers(ROUTE, u, -40)[0], w = -40 + z + k * r.entre(9, 24); if (r() < 0.75 && Math.abs(versRoute(u, w)) > 7) planter(u, w, r() < 0.4 ? 0 : r() < 0.5 ? 1 : r() < 0.6 ? 3 : 6); }
 
