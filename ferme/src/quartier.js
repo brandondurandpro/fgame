@@ -22,7 +22,7 @@ function enseigne(bat) {
 export class Quartier {
   /** sirocco : l'immeuble déjà bâti ; ville : reçoit les volumes pleins des immeubles pas encore construits. */
   constructor({ M, A, scene, renderer, camera, ville, uni, qualite, sirocco }) {
-    Object.assign(this, { M, A, scene, renderer, camera, ville, uni, qualite }); this.tours = new Map(); this.actif = IMMEUBLES[0]; this.file = new Map(); this.attente = new Map(); this.monde = this.horde = this.arme = this.nature = null;
+    Object.assign(this, { M, A, scene, renderer, camera, ville, uni, qualite }); this.tours = new Map(); this.actif = IMMEUBLES[0]; this.file = new Map(); this.attente = new Map(); this.butin = []; this.monde = this.horde = this.arme = this.nature = null;
     if (sirocco) this.tours.set('sirocco', sirocco);
     for (const b of IMMEUBLES.slice(1)) {
       const g = new THREE.Group(); g.name = 'facade-' + b.cle; g.position.set(b.x, 0, b.z); scene.add(g); const vide = new THREE.Group(); vide.userData.cle = b.cle; vide.position.copy(g.position); scene.add(vide);
@@ -54,6 +54,7 @@ export class Quartier {
       this.scene.add(T.groupe); const a = this.attente.get(bat.cle); a.vide.visible = false; a.bloc.y1 = -2; a.bloc.y0 = -3; this.tours.set(bat.cle, T);
       if (this.monde) this.monde.tours.push(T.collisions());
       if (this.horde) this.horde.habiter(T.morts);
+      this.butin.push(...T.kits.flatMap(k => k.butin || [])); // objets à ramasser, semés à la première image où le sac existe
       if (this.arme) this.arme.ajouter(T.munitions.map(m => ({ ...m, y: Math.max(m.y, this.monde.sol(m.x, m.z, m.y + 0.3)) })));
       this.temps = { ...this.temps, [bat.cle]: { total: performance.now() - t0 | 0, morceau: long | 0 } };
       return T;
@@ -68,6 +69,7 @@ export class Quartier {
   get tour() { return this.tours.get(this.actif.cle); }
   /** N'affiche que l'étage où l'on se trouve (et ses voisins visibles) ; les autres immeubles n'ont que leurs lueurs. */
   voir(p, e) {
+    if (this.butin.length) { const sac = this.inventaire || globalThis.GAME?.jeu.inventaire; if (sac) { sac.semer(this.butin); this.butin = []; } }
     // en hauteur (toits, passerelles, tyrolienne), tous les toits bâtis se voient ; leurs blocs d'ombre ne doivent plus les assombrir
     const haut = p.y > 15 && (e < 0 || e === 5);
     for (const [cle, a] of this.attente) a.ombre.visible = immeubleDe(p.x, p.y, p.z)?.cle !== cle && !(haut && this.tours.has(cle));
