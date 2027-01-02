@@ -9,12 +9,14 @@ const PI = Math.PI;
 /** Largeur libre des ponts et des volées : les rambardes sont juste au-dehors. */
 export const PONT = 1.4, VOLEE = 1.8;
 
+/** L'écorce des arbres géants, sur les textures de la forêt : plus claire, plus en relief, moussue au pied seulement. */
+export function ecorce(foret) { return equiper(new THREE.MeshStandardMaterial({ map: foret.map, normalMap: foret.normalMap, normalScale: new THREE.Vector2(1.6, 1.6), vertexColors: true, roughness: 0.95 }), { nom: 'ecorce-perche', surface: `{ float l = dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(l) * vec3(1.08, 0.94, 0.76), 0.45) * 1.9 + vec3(0.012, 0.009, 0.006); vec4 n = texture2D(gBruit, vec2((vPw.x + vPw.z) * 0.23, vPw.y * 0.07)), m = texture2D(gBruit, vec2(vPw.x - vPw.z, vPw.y) * 0.31); diffuseColor.rgb *= 0.78 + 0.44 * n.g; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.11, 0.125, 0.045) * (0.6 + 0.8 * m.b), smoothstep(2.9, 0.3, vPw.y) * smoothstep(0.42, 0.68, m.r) * 0.8); }` }); }
 /** Deux matières propres au village : clayonnage des murs et chaume des toits. uv en mètres. */
 export function matieres() {
   const faire = (nom, surface) => equiper(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide }), { nom, sommetDecl: 'varying vec2 vUv0;', sommet: 'vUv0 = uv;', decl: 'varying vec2 vUv0;', surface });
   return {
     tresse: faire('tresse', `{ vec2 q = vUv0 / vec2(0.17, 0.062); float rang = floor(q.y), f = fract(q.y) * 2.0 - 1.0, onde = 0.5 + 0.5 * sin((q.x + rang) * 3.14159), loin = smoothstep(0.25, 0.8, fwidth(q.y)); vec4 n = texture2D(gBruit, vec2(vUv0.x * 0.7, rang * 0.137)), m = texture2D(gBruit, vUv0 * 0.45); float h = sqrt(max(1.0 - f * f, 0.0)) * (0.35 + 0.65 * onde); diffuseColor.rgb *= mix(0.28 + 0.95 * h, 0.72, loin) * (0.6 + 0.8 * n.r) * (0.75 + 0.5 * m.g); normal = relief(-vViewPosition, normal, h * 0.012 * (1.0 - loin), faceDirection); }`),
-    chaume: faire('chaume', `{ vec4 a = texture2D(gBruit, vec2(vUv0.x * 2.6, vUv0.y * 0.22)), b = texture2D(gBruit, vec2(vUv0.x * 9.0, vUv0.y * 0.8)), m = texture2D(gBruit, vUv0 * 0.17); float rang = fract(vUv0.y / 0.42 + (a.g - 0.5) * 0.55); diffuseColor.rgb *= (0.45 + 0.75 * a.r + 0.3 * b.r) * (0.55 + 0.6 * smoothstep(0.0, 0.55, rang)) * (0.7 + 0.6 * m.r); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.05, 0.065, 0.02), smoothstep(0.62, 0.85, m.g) * 0.6); normal = relief(-vViewPosition, normal, rang * 0.022 + b.r * 0.01, faceDirection); }`),
+    chaume: faire('chaume', `{ vec4 a = texture2D(gBruit, vec2(vUv0.x * 2.6, vUv0.y * 0.22)), b = texture2D(gBruit, vec2(vUv0.x * 9.0, vUv0.y * 0.8)), m = texture2D(gBruit, vUv0 * 0.17); float rang = fract(vUv0.y / 0.42 + (a.g - 0.5) * 0.55); diffuseColor.rgb *= (0.3 + 0.75 * a.r + 0.55 * b.r) * (0.55 + 0.55 * smoothstep(0.0, 0.5, rang)) * (0.6 + 0.7 * m.r); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.05, 0.065, 0.02), smoothstep(0.62, 0.85, m.g) * 0.6); normal = relief(-vViewPosition, normal, rang * 0.022 + b.r * 0.01, faceDirection); }`),
   };
 }
 
@@ -35,6 +37,7 @@ export class Bati {
   poutre(a, b, h, e = h, o = {}, brun = 0.75, menu = false) { const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], debout = Math.abs(d[1]) > Math.hypot(d[0], d[2]) * 2; this.bois(brun, menu).barre(V(...a), V(...b), h, e, { ...(debout ? { haut: V(1, 0, 0) } : {}), ...o }); return this; }
   corde(pts, r = 0.022, menu = false, c = '#8a7248') { this.tissu(c, !!menu).tube(pts.map(p => V(...p)), r, { seg: 5, pas: 0.5, tendu: 0.3 }); return this; }
   // ---------------------------------------------------------------- collisions
+  // Un meuble qu'un saut enjamberait rejetterait ensuite le marcheur au travers de la cloison voisine : ses boîtes montent à 1,6 m.
   boite(liste, x0, x1, y0, y1, z0, z1) { this.monde[liste].push({ x0, x1, y0, y1, z0, z1 }); }
   sol(x0, x1, z0, z1, y, y2 = y, axe = 'x') { this.monde.planchers.push({ x0, x1, z0, z1, y, y2, axe }); this.boite('tabliers', x0, x1, Math.min(y, y2) - 0.14, Math.min(y, y2) - 0.02, z0, z1); }
 
@@ -91,7 +94,7 @@ export class Bati {
     for (let i = 0; i <= n; i++) pts.push(P(lerp(a, b, i / n), hauteur(i / n)));
     for (let i = 0; i < n; i++) {
       const s0 = lerp(a, b, i / n), s1 = lerp(a, b, (i + 1) / n), y0 = hauteur(i / n), y1 = hauteur((i + 1) / n), q = [s0, s1, c - l, c + l]; if (long === 'x') this.sol(q[0], q[1], q[2], q[3], y0, y1, 'x'); else this.sol(q[2], q[3], q[0], q[1], y0, y1, 'z');
-      for (const s of [-1, 1]) { const d0 = s < 0 ? c - l - 0.18 : c + l, e0 = i === 0 ? s0 - 0.1 : s0, e1 = i === n - 1 ? s1 + 0.1 : s1; if (long === 'x') this.boite('gardes', e0, e1, Math.min(y0, y1) - 0.4, Math.max(y0, y1) + 1.6, d0, d0 + 0.18); else this.boite('gardes', d0, d0 + 0.18, Math.min(y0, y1) - 0.4, Math.max(y0, y1) + 1.6, e0, e1); }
+      for (const s of [-1, 1]) { const d0 = s < 0 ? c - l - 0.18 : c + l, e0 = i === 0 ? s0 - 0.1 : s0, e1 = i === n - 1 ? s1 + 0.1 : s1; if (long === 'x') this.boite('gardes', e0, e1, Math.min(y0, y1) - 0.4, Math.max(y0, y1) + 2, d0, d0 + 0.18); else this.boite('gardes', d0, d0 + 0.18, Math.min(y0, y1) - 0.4, Math.max(y0, y1) + 2, e0, e1); }
     }
     const pas = 0.25, nb = Math.round((b - a) / pas); for (let i = 0; i < nb; i++) { const t = (i + 0.5) / nb, s = lerp(a, b, t), y = hauteur(t) - 0.028, m = (hauteur(Math.min(1, t + 0.02)) - hauteur(Math.max(0, t - 0.02))) / ((b - a) * (Math.min(1, t + 0.02) - Math.max(0, t - 0.02))), w = PONT + r.entre(0.16, 0.3), e = (b - a) / nb - 0.025 - r() * 0.015; this.bois(r.entre(0.3, 0.9)).boite(long === 'x' ? e : w, 0.055, long === 'x' ? w : e, { x: P(s, 0, r.pm(0.035))[0], y: y + r.pm(0.004), z: P(s, 0, r.pm(0.035))[2], ...(long === 'x' ? { rz: Math.atan(m), ry: r.pm(0.025) } : { rx: -Math.atan(m), ry: r.pm(0.025) }), ch: 0.008 }); }
     for (const s of [-1, 1]) {
@@ -100,7 +103,7 @@ export class Bati {
       for (let i = 0; i <= n; i++) { const t = i / n, s0 = lerp(a, b, t), y = hauteur(t); this.poutre(P(s0, y - 0.1, d + s * 0.02), P(s0, y + 1.13, d + s * 0.02), 0.065, 0.065, {}, 0.7); }
       for (let i = 0; i < n * 3; i++) { const t = i / (n * 3), u = (i + 1) / (n * 3), h = i % 2; this.corde([P(lerp(a, b, t), hauteur(t) + (h ? 1.08 : -0.04), d), P(lerp(a, b, u), hauteur(u) + (h ? -0.04 : 1.08), d)], 0.014); }
       // poteaux d'amarrage aux deux bouts, plus forts que ceux des rambardes
-      for (const [e, y] of [[a, ya], [b, yb]]) { this.poutre(P(e, y - 0.5, d + s * 0.1), P(e, y + 1.55, d + s * 0.1), 0.17, 0.17, {}, 0.9); this.tissu(r.choix(['#a8432c', '#c98a2a', '#2f6d72', '#6d4a80']), false).boite(0.21, 0.16, 0.21, { x: P(e, 0, d + s * 0.1)[0], y: y + 1.36, z: P(e, 0, d + s * 0.1)[2], ch: 0.02 }); }
+      for (const [e, y] of [[a, ya], [b, yb]]) { this.poutre(P(e, y - 0.5, d + s * 0.1), P(e, y + 1.55, d + s * 0.1), 0.17, 0.17, {}, 0.9); this.tissu(r.choix(['#a8432c', '#c98a2a', '#2f6d72', '#6d4a80']), false).boite(0.19, 0.07, 0.19, { x: P(e, 0, d + s * 0.1)[0], y: y + 1.36, z: P(e, 0, d + s * 0.1)[2], ch: 0.02 }); }
     }
     return pts;
   }
@@ -112,7 +115,7 @@ export class Bati {
     this.sol(x - l, x + l, za, zb, ya, yb, 'z');
     for (let i = 0; i < n; i++) {
       const z0 = lerp(za, zb, i / n), z1 = lerp(za, zb, (i + 1) / n), bas = Math.min(h(i / n), h((i + 1) / n)), haut = Math.max(h(i / n), h((i + 1) / n)), fond = bas < gy + 2.6 ? gy - 0.2 : bas - 0.4;
-      for (const s of [-1, 1]) this.boite('gardes', s < 0 ? x - l - 0.18 : x + l, s < 0 ? x - l : x + l + 0.18, fond, haut + 1.6, z0, z1);
+      for (const s of [-1, 1]) this.boite('gardes', s < 0 ? x - l - 0.18 : x + l, s < 0 ? x - l : x + l + 0.18, fond, haut + 2.6, z0, z1);
       if (bas < gy + 2.3 && bas - 0.2 > gy + 0.3) this.boite('blocs', x - l, x + l, gy - 0.2, bas - 0.2, z0, z1);
     }
     const nm = Math.max(1, Math.round((zb - za) / 0.27)); for (let i = 0; i < nm; i++) { const z = lerp(za, zb, (i + 0.5) / nm), y = h((i + 0.5) / nm); this.bois(r.entre(0.3, 0.9)).boite(VOLEE + 0.12, 0.06, (zb - za) / nm - 0.012, { x: x + r.pm(0.012), y: y - 0.024, z, ch: 0.01 }); if (m) this.bois(0.8).boite(VOLEE - 0.1, 0.03, 0.05, { x, y: y - 0.085, z: z - Math.sign(m) * 0.1, ch: 0.006 }); }
@@ -133,7 +136,7 @@ export class Bati {
   toit(x0, x1, z0, z1, y, h, paille) {
     const r = this.r, w = x1 - x0, d = z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, long = w >= d, f = Math.abs(w - d) / 2, A = V(long ? cx - f : cx, y + h, long ? cz : cz - f), B = V(long ? cx + f : cx, y + h, long ? cz : cz + f), C = [V(x0, y, z0), V(x1, y, z0), V(x1, y, z1), V(x0, y, z1)];
     const pans = long ? [[C[0], C[1], B, A], [C[1], C[2], B], [C[2], C[3], A, B], [C[3], C[0], A]] : [[C[0], C[1], A], [C[1], C[2], B, A], [C[2], C[3], B], [C[3], C[0], A, B]];
-    for (const p of pans) { const L = this.mat(paille, 'chaume'), e = p[1].clone().sub(p[0]), lon = e.length(); e.divideScalar(lon); this.face(L, p, p.map(q => { const v = q.clone().sub(p[0]), u = v.dot(e); return [u, v.addScaledVector(e, -u).length()]; }).map(([u, v], i) => [u, i < 2 ? v + 3 : v])); const n = Math.round(lon / 0.16); for (let i = 0; i < n; i++) { const q = p[0].clone().addScaledVector(e, (i + r()) / n * lon), m = p[0].clone().add(p[1]).multiplyScalar(0.5), hors = V(m.x - cx, 0, m.z - cz).normalize(); this.tissu(r() < 0.5 ? paille : '#8a6a34').tube([q.clone().add(V(0, 0.03, 0)), q.clone().addScaledVector(hors, 0.06).add(V(0, -r.entre(0.1, 0.24), 0))], 0.018, { seg: 3, pas: 0.3 }); } }
+    for (const p of pans) { const L = this.mat(paille, 'chaume'), e = p[1].clone().sub(p[0]), lon = e.length(); e.divideScalar(lon); this.face(L, p, p.map(q => { const v = q.clone().sub(p[0]), u = v.dot(e); return [u, v.addScaledVector(e, -u).length()]; })); const n = Math.round(lon / 0.16); for (let i = 0; i < n; i++) { const q = p[0].clone().addScaledVector(e, (i + r()) / n * lon), m = p[0].clone().add(p[1]).multiplyScalar(0.5), hors = V(m.x - cx, 0, m.z - cz).normalize(); this.tissu(r() < 0.5 ? paille : '#8a6a34').tube([q.clone().add(V(0, 0.03, 0)), q.clone().addScaledVector(hors, 0.06).add(V(0, -r.entre(0.1, 0.24), 0))], 0.018, { seg: 3, pas: 0.3 }); } }
     for (const [a, b] of [[C[0], A], [C[3], A], [C[1], B], [C[2], B]]) this.tissu('#7a5c30', false).tube([a, b], 0.07, { seg: 6, pas: 0.5 });
     this.tissu('#6a4e28', false).tube([A.clone().add(V(0, 0.02, 0)), B.clone().add(V(0.001, 0.02, 0.001))], 0.13, { seg: 8, pas: 0.4 }); this.poutre([cx, y + h, cz], [cx + r.pm(0.05), y + h + 0.55, cz + r.pm(0.05)], 0.09, 0.09);
     return this;
@@ -141,7 +144,7 @@ export class Bati {
 
   // ---------------------------------------------------------------- cabanes
   /** Cabane sur un tablier : porte au côté `cote` ('n', 's', 'e', 'o'), centrée à `p` le long de ce mur ; fenêtre ronde de bois en face. */
-  cabane(x0, x1, z0, z1, y, cote, p, { mur = '#a8824c', paille = '#c9a45c', cadre = '#7a4a2a', fanion = '#a8432c' } = {}) {
+  cabane(x0, x1, z0, z1, y, cote, p, { mur = '#a8824c', paille = '#a98a4a', cadre = '#7a4a2a', fanion = '#a8432c' } = {}) {
     const r = this.r, H = 2.32, e = 0.07, murs = { n: ['x', z0 + e, x0, x1], s: ['x', z1 - e, x0, x1], o: ['z', x0 + e, z0, z1], e: ['z', x1 - e, z0, z1] }, oppose = { n: 's', s: 'n', e: 'o', o: 'e' }[cote];
     for (const [k, [long, fixe, a, b]] of Object.entries(murs)) {
       const P = (t, h, d = 0) => long === 'x' ? [t, y + h, fixe + d] : [fixe + d, y + h, t];
@@ -164,7 +167,7 @@ export class Bati {
 
   // ---------------------------------------------------------------- petites choses
   /** Lanterne d'osier et de papier : point d'accroche en haut. */
-  lanterne(x, y, z, { fil = 0.25, c = '#ffb050', k = 3.2 } = {}) {
+  lanterne(x, y, z, { fil = 0.25, c = '#ff9c38', k = 2.3 } = {}) {
     this.corde([[x, y, z], [x + 0.005, y - fil, z]], 0.007, true, '#2a2016'); const b = y - fil;
     this.lueur(c, k, 1).entrer(x, b - 0.15, z).tour([[0, -0.11], [0.085, -0.085], [0.115, 0], [0.085, 0.085], [0, 0.11]], 9).sortir();
     this.bois(0.9, true).entrer(x, b - 0.15, z).tour([[0, 0.1], [0.1, 0.1], [0.04, 0.17], [0, 0.17]], 9).tour([[0, -0.15], [0.05, -0.13], [0.07, -0.1], [0, -0.1]], 9).sortir();
@@ -179,7 +182,7 @@ export class Bati {
   /** Bannière teinte pendue sous une rive ; n : normale horizontale. */
   banniere(x, y, z, n, w, h, c) { const t = V(-n[1], 0, n[0]), L = this.tissu(c, false); L.nappe([0, 0.25, 0.5, 0.75, 1], [0, 0.34, 0.67, 1], (u, v) => V(x + t.x * (u - 0.5) * w + n[0] * (0.04 + Math.sin(u * 9 + v * 4) * 0.045 * v), y - v * h - (v === 1 ? (u === 0.5 ? 0.22 : 0) : 0), z + t.z * (u - 0.5) * w + n[1] * (0.04 + Math.sin(u * 9 + v * 4) * 0.045 * v)), { sv: 1 }); this.tissu('#d8c99a').boite(Math.abs(t.x) * w * 0.8 + 0.03, 0.09, Math.abs(t.z) * w * 0.8 + 0.03, { x: x + n[0] * 0.07, y: y - h * 0.4, z: z + n[1] * 0.07 }); this.poutre([x - t.x * w * 0.56 + n[0] * 0.03, y, z - t.z * w * 0.56 + n[1] * 0.03], [x + t.x * w * 0.56 + n[0] * 0.03, y, z + t.z * w * 0.56 + n[1] * 0.03], 0.06, 0.06, {}, 0.8, true); }
   /** Caisse, coffre ou étagère basse ; dur : arrête le marcheur. */
-  caisse(x, y, z, w, h, d, { dur = true, c = null } = {}) { (c ? this.peint(c) : this.bois(0.6)).boite(w, h, d, { x, y: y + h / 2, z, ch: 0.02 }); for (const s of [-1, 1]) this.bois(0.9, true).boite(w + 0.02, 0.05, 0.03, { x, y: y + h * 0.72, z: z + s * d / 2 }); if (dur) this.boite('gardes', x - w / 2, x + w / 2, y, y + Math.max(h, 0.7), z - d / 2, z + d / 2); }
+  caisse(x, y, z, w, h, d, { dur = true, c = null } = {}) { (c ? this.peint(c) : this.bois(0.6)).boite(w, h, d, { x, y: y + h / 2, z, ch: 0.02 }); for (const s of [-1, 1]) this.bois(0.9, true).boite(w + 0.02, 0.05, 0.03, { x, y: y + h * 0.72, z: z + s * d / 2 }); if (dur) this.boite('gardes', x - w / 2, x + w / 2, y, y + Math.max(h, 1.6), z - d / 2, z + d / 2); }
   /** Pot ou jarre de terre. */
   jarre(x, y, z, k = 1, c = '#9a5a36') { this.tissu(c, false).entrer(x, y, z, 0, 0, 0, k).tour([[0, 0], [0.09, 0], [0.16, 0.12], [0.15, 0.24], [0.07, 0.33], [0.09, 0.37], [0.07, 0.37], [0, 0.34]], 14).sortir(); }
 }
