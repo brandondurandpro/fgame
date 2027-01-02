@@ -21,6 +21,14 @@ Page de chaque ressource : `https://polyhaven.com/a/<nom>`.
 - **Three.js 0.188.0** — licence MIT (`vendor/three/LICENSE`). Inclut meshoptimizer (MIT).
 - **Soldier.glb** (`assets/character/`) — pris dans les exemples Three.js ; personnage « Vanguard » et animations de Mixamo (Adobe). Ce fichier **n'est pas CC0** : les conditions Mixamo autorisent son usage dans un jeu, pas sa redistribution seule. À vérifier avant toute diffusion publique.
 
+## Modèle 3D sous CC BY 4.0
+
+- **« Puddle Jumper - Stargate SG1 »** (`cite/modeles/vaisseau.glb`, base du vaisseau de Néréide), auteur [rossrobotics](https://sketchfab.com/rossrobotics), licence [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/), source <https://sketchfab.com/3d-models/puddle-jumper-stargate-sg1-1bcbde7bf7044592a5b444ffb7c0a658>. **Modifié** : recentré et découpé (coque, trappe, nacelles), pare-brise ouvert, intérieur, moteurs, feux et détails ajoutés par code, matières générées par code. La licence couvre le fichier de son auteur, pas les droits sur le design de la série dont il s'inspire : à vérifier avant toute diffusion publique.
+
+## Modèle 3D sous licence Sketchfab Standard (non redistribué)
+
+- **« Realistic Male Character – Survivor »** (`cite/modeles/personnage.glb`, personnage jouable de Néréide), auteur [alveszzf93](https://sketchfab.com/alveszzf93), licence [Sketchfab Standard](https://sketchfab.com/licenses), source <https://sketchfab.com/3d-models/realistic-male-character-survivor-e1a2b448d2a84b3db288eff3b619fcdb>. **Habillé et animé par nos soins** (tenue et mouvements calculés par code à l'exécution). Cette licence interdit de redistribuer le fichier : il **n'est pas dans le dépôt** (voir `.gitignore`) et se pose à la main dans `cite/modeles/`. Sans lui, le jeu reprend le personnage généré par code.
+
 ## Créé pour ce projet
 
 La cour : maison, bunker, pick-up, personnage, arbres, ville, immeuble et ses décors, enseignes et affiches de films fictifs, animaux, morts-vivants et sons. Autres jeux : géométrie des bâtiments, hélicoptère, bateaux, véhicules, phare, château d'eau, arbres ; textures générées (bardage, béton, carrelage, enseignes, drapeau) ; shaders d'océan, de ciel et de pluie.

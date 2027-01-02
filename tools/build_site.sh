@@ -11,5 +11,8 @@ cp -r crique/index.html crique/src dist/crique/
 cp -r zombie/index.html zombie/src dist/zombie/
 cp -r ferme/index.html ferme/src ferme/lumiere dist/ferme/
 cp -r cite/index.html cite/src dist/cite/
+# le seul modèle publiable (CC BY 4.0, voir CREDITS.md) : nommé un à un, les autres fichiers de modeles/ ne sont pas redistribuables
+mkdir -p dist/cite/modeles
+cp cite/modeles/vaisseau.glb dist/cite/modeles/
 cp -r vendor/three/build vendor/three/jsm vendor/three/LICENSE dist/vendor/three/
 cp CREDITS.md dist/

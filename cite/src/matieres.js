@@ -1,12 +1,17 @@
 // Matières calculées : chaque famille a sa couleur, son relief, sa rugosité, son métal et ses lumières.
 import * as THREE from 'three';
 import { rng } from '../../src/util.js';
+import { bruit } from './mondes/textures.js';
 
-const N = 512;
+const N = 512;                  // côté d'une tuile, en unités de dessin
+let FINESSE = 1;                // pixels par unité : 2 en ultra (voir qualite.js)
+export const finesse = e => { FINESSE = e; };
+let grainFin = null;
 
 /** Quatre toiles peintes ensemble : couleur, hauteur, rugosité (vert) + métal (bleu), lumière. */
 export function atelier(base) {
-  const toile = () => { const c = document.createElement('canvas'); c.width = c.height = N; return c.getContext('2d', { willReadFrequently: true }); };
+  const E = FINESSE, S = N * E;
+  const toile = () => { const c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d', { willReadFrequently: true }); g.scale(E, E); return g; };
   const [a, h, m, e] = [toile(), toile(), toile(), toile()];
   const etat = { c: '#808080', h: 128, r: 0.6, m: 0.1, ...base };
   const style = (g, s) => { g.fillStyle = s; g.strokeStyle = s; };
@@ -28,15 +33,24 @@ export function atelier(base) {
     voile(x, y, w, hh, couleur) { a.fillStyle = couleur; a.fillRect(x, y, w, hh); },
     finir(aniso, force = 2.2) {
       p.rect(0, 0, 0, 0, {});
-      const src = h.getImageData(0, 0, N, N).data, out = new Uint8Array(N * N * 4), at = (i, j) => src[(((j + N) % N) * N + (i + N) % N) * 4] / 255;
-      for (let j = 0, n = 0; j < N; j++) for (let i = 0; i < N; i++, n += 4) {
-        const dx = (at(i + 1, j) - at(i - 1, j)) * force, dy = (at(i, j + 1) - at(i, j - 1)) * force, l = Math.hypot(dx, dy, 1);
+      const src = h.getImageData(0, 0, S, S).data, out = new Uint8Array(S * S * 4), haut = new Float32Array(S * S), at = (i, j) => haut[((j + S) % S) * S + (i + S) % S];
+      for (let i = 0; i < S * S; i++) haut[i] = src[i * 4] / 255;
+      if (E > 1) {                // ultra : un grain dans le relief et la rugosité, que la tuile de 512 ne peut pas porter
+        grainFin ??= bruit(S, S / 4, 2, 97);
+        const rugosite = m.getImageData(0, 0, S, S);
+        for (let i = 0; i < S * S; i++) { haut[i] += (grainFin[i] - 0.5) * 0.016; rugosite.data[i * 4 + 1] += (grainFin[(i + 517 * S + 131) % (S * S)] - 0.5) * 30; }
+        m.putImageData(rugosite, 0, 0);
+      }
+      for (let j = 0, n = 0; j < S; j++) for (let i = 0; i < S; i++, n += 4) {
+        const dx = (at(i + 1, j) - at(i - 1, j)) * force * E, dy = (at(i, j + 1) - at(i, j - 1)) * force * E, l = Math.hypot(dx, dy, 1);
         out[n] = (-dx / l * 0.5 + 0.5) * 255; out[n + 1] = (-dy / l * 0.5 + 0.5) * 255; out[n + 2] = (1 / l * 0.5 + 0.5) * 255; out[n + 3] = 255;
       }
       const regler = (t, srgb) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.flipY = false; t.anisotropy = aniso; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t; };
-      const nt = new THREE.DataTexture(out, N, N); nt.magFilter = THREE.LinearFilter; nt.minFilter = THREE.LinearMipmapLinearFilter; nt.generateMipmaps = true;
+      const nt = new THREE.DataTexture(out, S, S); nt.magFilter = THREE.LinearFilter; nt.minFilter = THREE.LinearMipmapLinearFilter; nt.generateMipmaps = true;
       const mr = regler(new THREE.CanvasTexture(m.canvas));
-      return { map: regler(new THREE.CanvasTexture(a.canvas), true), normalMap: regler(nt), roughnessMap: mr, metalnessMap: mr, emissiveMap: regler(new THREE.CanvasTexture(e.canvas), true) };
+      let lumiere = e.canvas;     // les lueurs sont des aplats : 512 suffisent
+      if (E > 1) { lumiere = document.createElement('canvas'); lumiere.width = lumiere.height = N; lumiere.getContext('2d').drawImage(e.canvas, 0, 0, N, N); }
+      return { map: regler(new THREE.CanvasTexture(a.canvas), true), normalMap: regler(nt), roughnessMap: mr, metalnessMap: mr, emissiveMap: regler(new THREE.CanvasTexture(lumiere), true) };
     },
   };
   p.rect(0, 0, N, N, etat);

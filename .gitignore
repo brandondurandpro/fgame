@@ -2,3 +2,5 @@ assets/
 shots/
 __pycache__/
 dist/
+# licence Sketchfab Standard : ne jamais redistribuer (voir CREDITS.md)
+cite/modeles/personnage.glb

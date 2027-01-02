@@ -8,6 +8,7 @@ import { profil, S, archetypes, PORTEUSES } from './formes.js';
 import { coque, dansLaFleche, surUnVitrail } from './tour.js';
 import { batirPonts, sousPont, verifier } from './ponts.js';
 import { batirJardins } from './jardins.js';
+import { surLeHangar } from './hangar.js';
 
 const RAD = Math.PI / 180;
 const FAMILLES = ['panneaux', 'nervures', 'bandeaux', 'coque', 'sombre'];
@@ -94,7 +95,7 @@ export function batirCite(scene, q, aniso, vitraux) {
   const traits = { peinture: [], blanc: [] };
   const trait = (couleur, x, z, angle, long, large) => {
     const c = Math.cos(angle), s = Math.sin(angle), y = sol(x, z);
-    if (y < 0 || auJardin(x, z, 2) || [-1, 1].some(k => Math.abs(sol(x + c * long / 2 * k, z - s * long / 2 * k) - y) > 0.1)) return;
+    if (y < 0 || surLeHangar(x, z, long / 2) || auJardin(x, z, 2) || [-1, 1].some(k => Math.abs(sol(x + c * long / 2 * k, z - s * long / 2 * k) - y) > 0.1)) return;
     traits[couleur].push(new THREE.BoxGeometry(long, 0.5, large).rotateY(angle).translate(x, y + 0.3, z));
   };
   for (const l of LIENS) {
@@ -256,7 +257,7 @@ export function batirCite(scene, q, aniso, vitraux) {
 
   // héliports et bassins techniques : anneaux posés sur les plateformes
   const anneau = (a, rr, R, h, mat) => { const [x, z] = pol(a, rr), y = sol(x, z); const m = ajoute(new THREE.TorusGeometry(R, h, 6, 40), mat); m.rotation.x = -Math.PI / 2; m.position.set(x, y + 0.6, z); };
-  anneau(131, 636, 42, 3, M.lisere); anneau(131, 636, 22, 1.6, M.peinture); anneau(181, 606, 38, 5, M.lisere); anneau(181, 606, 20, 2, M.cyan);
+  anneau(181, 606, 38, 5, M.lisere);      // l'héliport de la branche 131 porte le hangar anneau(181, 606, 20, 2, M.cyan);
 
   // --- passerelles et jardins ---
   const deFront = jardins.filter(j => j.a === 94 && j.tour);
@@ -264,13 +265,15 @@ export function batirCite(scene, q, aniso, vitraux) {
   const ponts = batirPonts(groupe, tours, obstacles, imposees, M);
   // --- petit bâti : posé maintenant, raccourci ou retiré là où passe un pont ---
   const degager = e => {
+    if (surLeHangar(e.x, e.z, Math.hypot(e.sx, e.sz) / 2)) return false;
     if (dansLaFleche(e.x, e.z, Math.hypot(e.sx, e.sz) / 2 + 1)) return false;
     const ray = Math.hypot(e.sx, e.sz) / 2;
     for (const p of ponts) if (sousPont([p], e.x, e.z, e.y, e.y + e.sy, ray)) e.sy = Math.min(e.sy, p.y - 6.4 - e.y);
     return e.sy > 0.8;
   };
   const decor = m => { if (m) m.userData.decor = true; };
-  ['panneaux', 'coque', 'sombre'].forEach((f, i) => decor(inst(boite, M.facades[f], caissons[i].filter(degager))));
+  const gros = caissons.map(l => l.filter(degager));
+  ['panneaux', 'coque', 'sombre'].forEach((f, i) => decor(inst(boite, M.facades[f], gros[i])));
   const basses = cuves.filter(degager), cuve = profil([S(0, 1, { n: 16 }), S(0.86, 1, { n: 16 }), S(1, 0.7, { n: 16 })]);
   decor(inst(cuve, M.facades.panneaux, basses));
   decor(inst(new THREE.TorusGeometry(0.5, 0.035, 5, 16).rotateX(Math.PI / 2), M.clair, basses.flatMap(e => [0.3, 0.84].map(k => ({ ...e, y: e.y + e.sy * k, sy: e.sx, t: undefined }))), 1));
@@ -281,6 +284,12 @@ export function batirCite(scene, q, aniso, vitraux) {
   const vise = p.milieu.clone(); vise.y -= 6;
   const oeil = vise.clone().addScaledVector(cote, 150).addScaledVector(p.dir, -55); oeil.y += 62;
   return {
+    /** Ce contre quoi un vaisseau peut se cogner (envol.js) : les volumes témoins, les quais et le petit bâti. */
+    volumes: {
+      quais: jetees.map((j, i) => ({ poly: decale(j.poly, -13), h: 2.4 + i * 0.22 })), sols,
+      lisieres: [...jetees.map(j => ({ poly: j.poly, trou: decale(j.poly, 7), h: j.h + 2.6 })), ...TERRASSES.map(t => ({ poly: t.poly, trou: decale(t.poly, 6), h: t.h + 2.2 }))],
+      temoins: [...tours, ...obstacles], ponts, bati: [...gros.flat(), ...basses, ...contreforts],
+    },
     verifier: () => verifier(ponts, [...tours, ...obstacles], groupe),
     stats: { tours: tours.length, ponts: ponts.length, ...vegetation },
     pres: { cam: oeil.toArray().map(Math.round), vers: vise.toArray().map(Math.round) },

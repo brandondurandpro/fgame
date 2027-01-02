@@ -6,7 +6,7 @@
 | **La Crique des Mouettes** | `crique/` | Balade sur une île de pêcheurs, hélicoptère et hydravion | aucune |
 | **Tidewater Rescue** | `tidewater/` | Base de sauvetage en mer à explorer | environ 600 Mo |
 | **Perdition** | `zombie/` | Survie contre les morts au Texas, 1887 : une ville et sa mine, puis une évasion de prison | aucune |
-| **Néréide** | `cite/` | Cité futuriste sur l'océan : survol, et visite à pied de la grande flèche | aucune |
+| **Néréide** | `cite/` | Cité futuriste sur l'océan : survol, visite à pied de la grande flèche, anneau vers trois planètes, base sous-marine et vaisseau qui vole et plonge | aucune |
 
 Les cinq jeux utilisent Three.js r188 (WebGL2), dont une copie est dans `vendor/three/` (paquet npm `three` 0.188.0 : `build/` et `examples/jsm/`).
 
@@ -46,8 +46,58 @@ Une cité sur l'océan, entièrement générée par code. On commence à pied da
 | Souris, ZQSD / WASD | Regarder, marcher |
 | Maj, Espace | Courir, sauter |
 | V | Vue subjective ou extérieure |
-| E, puis 1 à 8 | Appeler l'ascenseur, choisir l'étage |
-| F | Survol de la cité |
+| E, puis 1 à 9 | Appeler l'ascenseur, choisir l'étage |
+| 0 ou B dans la cabine | Descendre aux abysses, aller au hangar |
+| E au pupitre de l'anneau, puis 1 à 3 | Composer une destination |
+| F | Survol de la cité (à Néréide seulement) |
+| G, puis 1 à 4 | Changer la qualité du rendu |
+| H | Masquer l'affichage |
+
+La salle de l'anneau (étage 2) mène à trois planètes : Akhra, les sables jumeaux ; Vyrn, la nuit de givre ; Oumbé, la forêt géante. Une fois le passage ouvert, franchir l'anneau. Sur chaque planète, le pupitre de l'anneau permet de revenir à Néréide (1) ou de partir vers une autre planète (2 ou 3).
+
+### Abysses, hangar et vaisseau
+
+L'ascenseur de la flèche mène aussi à la base sous-marine (**0**) et au hangar des vaisseaux, sur la jetée de l'ancien héliport (**B**). La première visite de l'un ou de l'autre prépare les deux sous un voile (environ 25 s sur une GTX 1060) ; les suivantes sont immédiates, et rien n'est téléchargé tant qu'on reste dans la tour. À l'ascenseur du sas ou du hangar : **E** ramène au hall, **1 à 9** choisit l'étage, **B** va au hangar, **0** aux abysses.
+
+Le Cauri attend là où l'on arrive. On y monte par la rampe, puis **E** au fauteuil.
+
+| Aux commandes | Action |
+|---|---|
+| ZQSD / WASD, souris | Avancer, virer, viser |
+| Espace, C, Maj | Monter, descendre, aller vite |
+| V | Cockpit ou vue extérieure |
+| F | Projecteurs |
+| E | S'amarrer au puits de lune, rentrer au hangar ou se poser sur une dalle plane (Espace pour redécoller) |
+
+Il sort du hangar par la grande porte ou par la fente du toit, survole la cité et plonge **entre les bouées**, au large de la porte (ailleurs la mer est trop peu profonde : il flotte). Sous l'eau, il reste dans le périmètre de la base ; **Espace** le fait ressortir.
+
+La page http://localhost:8000/cite/abysses.html montre toujours la base seule. Le modèle du vaisseau est sous licence CC BY 4.0 : voir `CREDITS.md`, y compris la réserve sur le design dont il s'inspire.
+
+### Qualité du rendu
+
+`?q=` dans l'adresse, ou **G** en jeu. Un choix fait en jeu est mémorisé et sert quand l'adresse n'a pas de `?q=` ; sans choix : haute. Changer en jeu recharge la page (textures, ombres et images intermédiaires sont refaites) et vous repose au même endroit.
+
+| Niveau | Rendu |
+|---|---|
+| `low` | 75 % de la résolution, sans ombres ni post-traitement, mer simplifiée |
+| `med` | résolution 1:1, ombres du soleil, mer réfléchissante |
+| `high` | anticrénelage x4 (x2 au-delà de 5 millions de pixels, donc en 4K), ombres plus fines et ombres douces dans les salles, occlusion ambiante légère, halo |
+| `ultra` | image calculée en 3840×2160 (au plus le double de la fenêtre), anticrénelage x2, occlusion ambiante, halo, SMAA, reflets des sols polis, textures deux fois plus fines, ombres 8192 dehors, étalonnage |
+
+Images par seconde mesurées sur une GeForce GTX 1060 6 Go (Chrome sans fenêtre, WSL) ; ordres de grandeur, à 10 % près ou plus :
+
+| Fenêtre et niveau | Cité vue de loin | Hall | Balcon | Akhra |
+|---|---|---|---|---|
+| 1600×900 `low` | 228 | 318 | 161 | 300 |
+| 1600×900 `med` | 134 | 275 | 121 | 199 |
+| 1600×900 `high` | 100 | 143 | 89 | 154 |
+| 3840×2160 `low` | 158 | 183 | 114 | 181 |
+| 3840×2160 `med` | 87 | 117 | 77 | 112 |
+| 3840×2160 `high` | 61 | 40 | 47 | 67 |
+
+**`ultra` n'est pas validé sur cette carte** : la machine de test a cessé de répondre pendant un parcours en `ultra` (cause non établie), et ses images par seconde n'ont pas été mesurées sur la version actuelle. En 4K sur une carte de cette classe, choisir `high`.
+
+Réglages dans `cite/src/qualite.js` ; chaîne d'images dans `cite/src/rendu.js` ; reflets des sols dans `cite/src/reflets-sol.js`.
 
 ## Mettre en ligne
 

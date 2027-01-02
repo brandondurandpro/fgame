@@ -4,7 +4,9 @@
 // y = sol, h = plafond ; peut renvoyer une fonction (secondes, position) appelée tant que le niveau est affiché.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { EP, NOYAU, NIVEAUX, SOMMET, VITRAUX, pan } from '../tour.js';
+import { EP, NOYAU, NIVEAUX, SOMMET, VITRAUX, BALCONS, pan } from '../tour.js';
+import { balcons } from './balcons.js';
+import { reunion } from './reunion.js';
 import { BRAS, LIENS, PLATEFORMES, TERRASSES, dedans } from '../plan.js';
 import { rng } from '../../../src/util.js';
 
@@ -89,12 +91,13 @@ function atlas() {
     cadre(g, 1024, 0, 'LA FLÈCHE', 'coupe des niveaux');
     const Y = m => 480 - (m - 30) * 1.4;
     NIVEAUX.forEach((n, i) => {
-      const haut = NIVEAUX[i + 1]?.y ?? SOMMET, w = n.ap * 5;
-      g.fillStyle = i === 6 ? 'rgba(255,178,74,.4)' : 'rgba(111,240,228,.13)'; g.fillRect(260 - w, Y(haut), 2 * w, Y(n.y) - Y(haut));
-      g.strokeStyle = i === 6 ? AMBRE : AQUA; g.strokeRect(260 - w, Y(haut), 2 * w, Y(n.y) - Y(haut));
-      const alt = (Y(n.y) + Y(haut)) / 2 + 7;
-      g.beginPath(); g.moveTo(260 + w, alt - 7); g.lineTo(470, alt - 7); g.stroke();
-      g.fillStyle = i === 6 ? AMBRE : '#cdfff9'; g.font = '21px Georgia, serif'; g.fillText(`${i} · ${n.nom}`, 484, alt);
+      const haut = NIVEAUX[i + 1]?.y ?? SOMMET, w = n.ap * 5, ici = n.id === 'controle';
+      g.fillStyle = ici ? 'rgba(255,178,74,.4)' : 'rgba(111,240,228,.13)'; g.fillRect(260 - w, Y(haut), 2 * w, Y(n.y) - Y(haut));
+      g.strokeStyle = ici ? AMBRE : AQUA; g.strokeRect(260 - w, Y(haut), 2 * w, Y(n.y) - Y(haut));
+      // les étiquettes sont régulièrement espacées, reliées à leur étage
+      const alt = 466 - i * 41;
+      g.beginPath(); g.moveTo(260 + w, (Y(n.y) + Y(haut)) / 2); g.lineTo(470, alt - 7); g.stroke();
+      g.fillStyle = ici ? AMBRE : '#cdfff9'; g.font = '21px Georgia, serif'; g.fillText(`${i} · ${n.nom}`, 484, alt);
       g.fillStyle = '#b8934f'; g.fillText(`${n.y - NIVEAUX[0].y} m`, 900, alt);
     });
     g.beginPath(); g.moveTo(230, Y(SOMMET)); g.lineTo(255, 70); g.lineTo(285, Y(SOMMET)); g.strokeStyle = AQUA; g.stroke();
@@ -218,7 +221,7 @@ export function decorer({ lot, monde, M, j, n, y, h, groupe }) {
   }
   NIVEAUX.forEach((niv, i) => {
     const haut = NIVEAUX[i + 1]?.y ?? SOMMET, g = cyl(niv.ap * ECH * 1.5, niv.ap * ECH * 1.6, (haut - niv.y) * HV, 0, niv.y * HV, 0, 8);
-    (i === 6 ? ici : volumes).push(g);
+    (niv.id === 'controle' ? ici : volumes).push(g);
   });
   volumes.push(cyl(0.01, 0.08, (452 - SOMMET) * HV, 0, SOMMET * HV, 0, 6));
   const clair = (color, opacity) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
@@ -269,7 +272,7 @@ export function decorer({ lot, monde, M, j, n, y, h, groupe }) {
   // =============================================================== deux barres à roue de part et d'autre de l'allée
   const barres = [];
   for (const s of [-1, 1]) {
-    const x = s * 4.7, z = -0.9, ry = s * 0.35, local = g => g.rotateY(ry).translate(x, y, z);
+    const x = s * 4.7, z = -3.6, ry = s * 0.35, local = g => g.rotateY(ry).translate(x, y, z);
     lot.add(M.bronze, cyl(0.62, 0.7, 0.14, x, y, z, 24)); lot.add(M.laiton, anneau(0.64, 0.025, x, y + 0.15, z, 32));
     lot.add(M.mur, local(new THREE.BoxGeometry(0.7, 1.0, 0.44).translate(0, 0.62, 0)), 2);
     lot.add(M.laiton, local(new THREE.BoxGeometry(0.86, 0.06, 0.6).rotateX(-0.35).translate(0, 1.2, 0)));
@@ -292,8 +295,8 @@ export function decorer({ lot, monde, M, j, n, y, h, groupe }) {
     rond(x, z, 0.65, 2.2, true);
   }
 
-  // =============================================================== les grands écrans et leurs armoires (pans 1, 2, 6, 7)
-  [[7, [0, 0.5, 0.5, 1]], [1, [0.5, 0.5, 1, 1]], [6, [0, 0, 0.5, 0.5]], [2, [0.5, 0, 1, 0.5]]].forEach(([k, [u0, v0, u1, v1]]) => {
+  // =============================================================== les grands écrans et leurs armoires (pans 2, 3, 5)
+  [[2, [0, 0.5, 0.5, 1]], [3, [0.5, 0.5, 1, 1]], [5, [0, 0, 0.5, 0.5]]].forEach(([k, [u0, v0, u1, v1]]) => {
     const m = paroi(k), w = Math.min(10.4, m.L - 3), hh = w / 2, bas = 3.7, milieu = bas + hh / 2;
     const pose = (mat, ww, h2, d, u, a, p, tuile) => { const q = m.au(u, y + a, p); lot.add(mat, boite(ww, h2, d, q.x, q.y, q.z, m.ry), tuile); };
     const g = new THREE.PlaneGeometry(w, hh), uv = g.attributes.uv;
@@ -320,8 +323,8 @@ export function decorer({ lot, monde, M, j, n, y, h, groupe }) {
     const c = m.au(0, y, 0.5); bloc(c.x, c.z, (w + 0.2) / 2, 0.5, 1.9, -m.ry, true);
   });
 
-  // =============================================================== les baies de calcul (pans 3, 4, 5)
-  for (const k of [3, 4, 5]) {
+  // =============================================================== les baies de calcul (pan 4, derrière le noyau)
+  for (const k of [4]) {
     const m = paroi(k), nb = Math.floor((m.L - 4) / 1.55), pas = 1.55, w = nb * pas;
     const pose = (mat, ww, h2, d, u, a, p, tuile) => { const q = m.au(u, y + a, p); lot.add(mat, boite(ww, h2, d, q.x, q.y, q.z, m.ry), tuile); };
     for (let i = 0; i < nb; i++) {
@@ -352,6 +355,23 @@ export function decorer({ lot, monde, M, j, n, y, h, groupe }) {
     for (const u of [-0.4 * m.L, -0.135 * m.L, 0.135 * m.L, 0.4 * m.L]) {
       pose(M.bronze, 0.4, 10, 0.24, u, 18, 0.12); pose(E.aqua, 0.06, 8.6, 0.05, u, 18, 0.25);
       pose(M.bronze, 0.4, h - y - 26, 0.24, u, (h - y + 24) / 2, 0.12); pose(M.ambre, 0.07, h - y - 28, 0.05, u, (h - y + 24) / 2, 0.25);
+    }
+  }
+
+  // =============================================================== balcons, salle de réunion, tableaux de commande
+  balcons({ lot, monde, M, j, y, groupe });
+  const salleDeReunion = reunion({ lot, monde, M, j, y, groupe, E, vif: E.vif, voyant, teinte, mobile });
+  // de part et d'autre de chaque baie : un synoptique étroit, son bandeau de voyants
+  for (const b of BALCONS) {
+    const f = pan(b.face, n.ap, EP), ry = Math.atan2(-f.nx, -f.nz);
+    for (const s of [-1, 1]) {
+      const u = b.u + s * (b.w / 2 + 2.1), au = (du, alt, p) => f.point(u + du, y + alt, p);
+      const cadreP = au(0, 3.1, 0.08); lot.add(M.bronze, boite(2.5, 4.4, 0.14, cadreP.x, cadreP.y, cadreP.z, ry));
+      const face = au(0, 3.5, 0.17), g = new THREE.PlaneGeometry(2.1, 3.2), uv = g.attributes.uv;
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, (s > 0 ? 0.5 : 0.08) + uv.getX(i) * 0.34, uv.getY(i) * 0.5);
+      lot.add(E.atlas, g.rotateY(ry).translate(face.x, face.y, face.z));
+      for (let l = 0; l < 3; l++) for (let c = 0; c < 9; c++) { const v = au(-0.88 + c * 0.22, 1.18 + l * 0.22, 0.18); voyant(v.x, v.y, v.z, teinte(), 0.04); }
+      const p = au(0, 0, 0.1); bloc(p.x, p.z, 1.25, 0.12, 5.3, -ry, true);
     }
   }
 
@@ -439,6 +459,7 @@ export function decorer({ lot, monde, M, j, n, y, h, groupe }) {
   let clin = -1, image = -1;
 
   function animer(t) {
+    salleDeReunion(t);
     holo.rotation.y = t * 0.06;
     balayeur.rotation.y = t * 0.9;
     const m = (t * 0.28) % 1; onde.position.y = y + 1.32 + m * 1.75; onde.material.opacity = 0.65 * (1 - m);

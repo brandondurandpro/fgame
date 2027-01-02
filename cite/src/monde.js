@@ -1,6 +1,6 @@
 // L'intérieur de la flèche vu par la physique : sols, plafonds, murs, escalier et ascenseur. Aucun rendu ici.
 import { clamp } from '../../src/util.js';
-import { NIVEAUX, NOYAU, EP, SOMMET, NORMALE, distances } from './tour.js';
+import { NIVEAUX, NOYAU, EP, SOMMET, NORMALE, BALCONS, distances, indice } from './tour.js';
 
 export const MARCHE = 0.5, RAYON = 0.35, TAILLE = 1.8;
 export const DEMI = Math.PI / 6;                    // demi-ouverture du palier de l'escalier
@@ -21,8 +21,20 @@ function hauteurs(psi) {
 export const niveauA = pieds => NIVEAUX.reduce((j, n, i) => n.y <= pieds + MARCHE ? i : j, 0);
 export const palierA = pieds => NIVEAUX.find(n => Math.abs(pieds - n.y) < 0.8);
 
+// Un balcon ajoute au plancher deux rectangles, en repère de son pan (u le long du mur, d depuis l'axe) :
+// le passage à travers le mur, puis le plateau entre l'encadrement et le garde-corps.
+const ZONES = BALCONS.flatMap(b => {
+  const [nx, nz] = NORMALE[b.face], d = distances(b.ap)[b.face];
+  const zone = (demi, d0, d1) => ({ b, nx, nz, tx: nz, tz: -nx, u0: b.u - demi, u1: b.u + demi, d0, d1 });
+  return [zone(b.w / 2 - RAYON, d - EP - 1.5, d + 0.9), zone(b.large / 2 - 0.15 - RAYON, d + 0.12 + RAYON, d + b.prof - 0.2 - RAYON)];
+});
+const dansZone = (z, x, y) => { const u = x * z.tx + y * z.tz, d = x * z.nx + y * z.nz; return u >= z.u0 && u <= z.u1 && d >= z.d0 && d <= z.d1; };
+
 export function creerMonde() {
   const obstacles = NIVEAUX.map(() => []), disques = NIVEAUX.map(() => []);
+  // portes coulissantes (avancées par la physique), plafonds bas pour la caméra, objets branchés par d'autres modules
+  const portes = [], toits = NIVEAUX.map(() => []), extras = NIVEAUX.map(() => []);
+  const balcons = indice('controle');
   const cab = { y: BASE, niveau: 0, porte: 1, v: 0 };
   // bande libre le long des murs (grilles) ; le belvédère va jusqu'au garde-corps, au bord de la façade
   const recul = j => j === NIVEAUX.length - 1 ? 0.55 : EP + (j === 0 ? 0.7 : 0.2);
@@ -38,6 +50,7 @@ export function creerMonde() {
     }
     const j = niveauA(pieds); let y = NIVEAUX[j].y;
     for (const d of disques[j]) if (d.y <= pieds + MARCHE && d.y > y && Math.hypot(x - d.x, z - d.z) < d.r) y = d.y;
+    for (const e of extras[j]) y = Math.max(y, e.sol(x, z, pieds));
     return y;
   }
 
@@ -49,7 +62,23 @@ export function creerMonde() {
       let y = SOMMET; for (const c of hauteurs(psiDe(dx, dz))) if (c > pieds + 1.5 && c - 0.45 < y) y = c - 0.45;
       return y;
     }
-    const n = NIVEAUX[niveauA(pieds)]; return n.y + n.salle;
+    const j = niveauA(pieds), n = NIVEAUX[j];
+    return extras[j].reduce((y, e) => Math.min(y, e.plafond(x, z, pieds)), n.y + n.salle);
+  }
+
+  /** Garde p dans la salle : l'octogone, ou sur la salle de contrôle la plus proche des zones de balcon. */
+  function enclore(p, j, d, marge) {
+    let x = p.x, z = p.z;
+    NORMALE.forEach(([nx, nz], k) => { const s = nx * x + nz * z - (d[k] - marge); if (s > 0) { x -= s * nx; z -= s * nz; } });
+    if (j === balcons && (x !== p.x || z !== p.z)) {
+      let loin = Math.hypot(x - p.x, z - p.z);
+      for (const o of ZONES) {
+        const u = clamp(p.x * o.tx + p.z * o.tz, o.u0, o.u1), v = clamp(p.x * o.nx + p.z * o.nz, o.d0, o.d1);
+        const cx = o.tx * u + o.nx * v, cz = o.tz * u + o.nz * v, l = Math.hypot(cx - p.x, cz - p.z);
+        if (l < loin) { loin = l; x = cx; z = cz; }
+      }
+    }
+    p.x = x; p.z = z;
   }
 
   /** Repousse un point (x, z) hors de tout ce qui est plein à la hauteur des pieds. */
@@ -99,8 +128,9 @@ export function creerMonde() {
       // les murs en dernier : le noyau, puis la façade
       const ex = p.x - NOYAU.x, ez = p.z - NOYAU.z, l = Math.hypot(ex, ez);
       if (l < b && !(palierA(pieds) && ez > 0 && Math.abs(ex) < NOYAU.porte)) { p.x = NOYAU.x + ex / l * b; p.z = NOYAU.z + ez / l * b; }
-      NORMALE.forEach(([nx, nz], k) => { const s = nx * p.x + nz * p.z - (d[k] - marge); if (s > 0) { p.x -= s * nx; p.z -= s * nz; } });
+      enclore(p, j, d, marge);
     }
+    for (const e of extras[j]) e.pousser(p, pieds);
   }
 
   /** Vrai si la caméra ne doit pas aller là ; `pieds` est la hauteur du personnage. */
@@ -118,7 +148,10 @@ export function creerMonde() {
     if (q.y < n.y + 0.2 || q.y > n.y + n.salle - 0.2) return true;
     const d = distances(n.ap);
     const bord = j === NIVEAUX.length - 1 ? 0.2 : EP + 0.25;
-    if (NORMALE.some(([nx, nz], k) => nx * q.x + nz * q.z > d[k] - bord)) return true;
+    if (NORMALE.some(([nx, nz], k) => nx * q.x + nz * q.z > d[k] - bord) && !(j === balcons && auBalcon(q, n.y))) return true;
+    if (toits[j].some(f => f(q)) || extras[j].some(e => e.plein(q, pieds))) return true;
+    // sous une marche ou un plancher (escalier de la galerie) : la caméra n'y entre pas
+    if (disques[j].some(s => q.y < s.y + 0.15 && Math.hypot(q.x - s.x, q.z - s.z) < s.r)) return true;
     return obstacles[j].some(o => {
       if (q.y > o.y1 || o.bas) return false;
       if (o.r !== undefined) return Math.hypot(q.x - o.x, q.z - o.z) < o.r + 0.15;
@@ -127,8 +160,19 @@ export function creerMonde() {
     });
   }
 
+  /** La caméra peut passer par la baie, et flotter à l'air libre au droit d'un balcon. */
+  function auBalcon(q, y) {
+    return BALCONS.some(b => {
+      const [nx, nz] = NORMALE[b.face], u = q.x * nz - q.z * nx - b.u, v = q.x * nx + q.z * nz - distances(b.ap)[b.face];
+      if (v > 0.25) return v < 9 && Math.abs(u) < b.large / 2 + 3 && q.y < y + b.haut + 1 && (v > 1.5 || Math.abs(u) < b.large / 2);
+      return v > -EP - 2 && Math.abs(u) < b.w / 2 - 0.15 && q.y < y + b.haut - 0.4;
+    });
+  }
+
   /** Fait avancer l'ascenseur ; renvoie le déplacement vertical de la cabine pendant ce pas. */
   function ascenseur(dt, joueur) {
+    // les portes suivent la physique (et non l'image) : leurs collisions restent justes quand rien n'est dessiné
+    if (joueur) for (const porte of portes) porte.avancer(dt, joueur);
     const but = NIVEAUX[cab.niveau].y, d = but - cab.y;
     const rc = joueur ? Math.hypot(joueur.x - NOYAU.x, joueur.z - NOYAU.z) : 99;
     const enTravers = rc > 2.2 - RAYON - 0.05 && rc < NOYAU.rMin + RAYON - 0.05 && Math.abs(joueur.y - cab.y) < 0.8;
@@ -142,7 +186,12 @@ export function creerMonde() {
   }
 
   return {
-    cab, obstacles, disques, sol, plafond, pousser, plein, ascenseur,
+    cab, obstacles, disques, portes, toits, sol, plafond, pousser, plein, ascenseur,
+    /**
+     * Ajoute à UN niveau un objet de même interface (sol, plafond, pousser, plein), par exemple l'anneau.
+     * sol renvoie -Infinity et plafond Infinity là où il n'y a rien ; les autres étages ne le voient pas.
+     */
+    brancher(id, objet) { extras[indice(id)].push(objet); },
     appeler(j) { cab.niveau = clamp(j, 0, NIVEAUX.length - 1); },
     dansCabine: p => Math.hypot(p.x - NOYAU.x, p.z - NOYAU.z) < 2.2 && Math.abs(p.y - cab.y) < 1.0,
     devantPorte: p => { const dz = p.z - NOYAU.z, dx = p.x - NOYAU.x, rc = Math.hypot(dx, dz); return rc >= 2.2 && rc < NOYAU.rMur + 0.5 && dz > 0 && Math.abs(dx) < 2 && palierA(p.y); },

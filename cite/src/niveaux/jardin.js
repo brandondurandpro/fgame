@@ -360,7 +360,8 @@ export function decorer({ lot, monde, M, j, n, y, h, groupe }) {
       if (r() < 0.12) fleurit(NOYAU.x + Math.sin(a) * (NOYAU.rMur + 0.25), y + alt, NOYAU.z + Math.cos(a) * (NOYAU.rMur + 0.25), 0.16);
     }
   }
-  for (let i = 0; i < 40; i++) { const a = i / 40 * TAU; plante('houppier', NOYAU.x + Math.sin(a) * (NOYAU.rMur + 0.2), y + 4.25 + Math.sin(i * 2.1) * 0.15, NOYAU.z + Math.cos(a) * (NOYAU.rMur + 0.2), 0.55, 0.36, 0.55); }
+  // (à moins de 0,37 du mur, les houppiers perçaient dans la cage d'escalier)
+  for (let i = 0; i < 40; i++) { const a = i / 40 * TAU; plante('houppier', NOYAU.x + Math.sin(a) * (NOYAU.rMur + 0.37), y + 4.25 + Math.sin(i * 2.1) * 0.15, NOYAU.z + Math.cos(a) * (NOYAU.rMur + 0.37), 0.55, 0.36, 0.55); }
   lot.add(M.laiton, anneau(NOYAU.rMur + 0.06, 0.09, NOYAU.x, y + 4.0, NOYAU.z, 96));
 
   // (la fin du noyau est doublée un rien en retrait : interieur.js ne montre pas encore ce tronçon vu du sol)

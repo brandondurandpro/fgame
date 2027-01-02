@@ -3,11 +3,20 @@ import * as THREE from 'three';
 import { clamp } from '../../src/util.js';
 import { figure } from './figurine.js';
 import { TAILLE } from './monde.js';
+import { chargerPersonnage, monterPersonnage } from './personnage.js';
 
 const PAS = 1 / 120;
+// le modèle habillé, s'il est là (il n'est pas dans le dépôt) : attendu ici, creerJoueur reste synchrone
+const modele = await chargerPersonnage();
+
+/** Le personnage habillé ou, à défaut, la figurine. */
+function silhouette() {
+  try { const p = modele && monterPersonnage(modele); if (p) return p; } catch (e) { console.warn('Personnage : montage impossible, on garde la figurine.', e); }
+  return figure();
+}
 
 export function creerJoueur(scene, monde) {
-  const F = figure(), corps = new THREE.Group(); corps.add(F.root); scene.add(corps);
+  const F = silhouette(), corps = new THREE.Group(); corps.add(F.root); scene.add(corps);
   const pos = new THREE.Vector3(), vel = new THREE.Vector2();
   const etat = { pos, vy: 0, auSol: true, cap: Math.PI, phase: 0, t: 0, allure: 0, vue: 'ext' };
 
@@ -42,6 +51,7 @@ export function creerJoueur(scene, monde) {
   }
 
   function animer(dt) {
+    if (F.animer) { F.animer(dt, etat, monde); corps.position.copy(pos); corps.rotation.y = etat.cap; return; }
     const v = etat.allure, cours = clamp((v - 2.6) / 3, 0, 1), w = etat.auSol ? clamp(v / 1.4, 0, 1) : 0;
     etat.phase += dt * (3.2 + v * 1.45) * (v > 0.1 ? 1 : 0); etat.t += dt;
     const s = Math.sin(etat.phase), souffle = Math.sin(etat.t * 1.8) * 0.012;
