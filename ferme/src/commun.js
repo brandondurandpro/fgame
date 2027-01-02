@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { V, teinte, suite, bruit, lerp } from './outils.js';
 import { sty, ACIER, PEINTURE, BOIS } from './immeuble.js';
 import { PI, deco, bx, rampe, rideau, plante, tele, colonne } from './etages.js';
+import { PORTES, CACHETTES } from './registre.js';
 
 export { V, teinte, suite, bruit, lerp, sty, ACIER, PEINTURE, BOIS, PI, deco, bx, rampe, rideau, plante, tele, colonne };
 export const BRUT = { c: [1, 1, 1], u: [0, 0, 0, 0], l: [0, 0, 0, 0] };
@@ -26,7 +27,7 @@ export function mur(K, axe, c, a0, a1, s, portes = [], baies = [], e = 0.12, y1 
 /** Huisserie et vantail entrouvert d'une porte percée dans une cloison. */
 export function porte(K, axe, c, a0, a1, ouvert = 1.2, coul = '#7d8c80', { hublot = false } = {}) { const F = K.F, w = a1 - a0, ry = axe === 'x' ? -PI / 2 : 0, P = (a, d = 0) => axe === 'x' ? [c + d, F, a] : [a, F, c + d];
   for (const a of [a0, a1]) peint(K, coul, 0.35).dans([...P(a), ry], l => l.boite(0.07, 2.34, 0.18, { y: 1.17, ch: 0.008 })); peint(K, coul, 0.35).dans([...P((a0 + a1) / 2), ry], l => l.boite(w + 0.1, 0.08, 0.18, { y: 2.34, ch: 0.008 }));
-  if (ouvert === null) return; const [x, , z] = P(a0 + 0.04), rv = ry + ouvert; peint(K, coul, 0.3, 0.45).dans([x, F, z, rv], l => { l.boite(w - 0.1, 2.24, 0.045, { x: (w - 0.1) / 2, y: 1.14, ch: 0.008 }); }); acier(K, 0.15, '#b8b4a8').dans([x, F, z, rv], l => { for (const s of [1, -1]) l.boite(0.14, 0.03, 0.05, { x: w - 0.25, y: 1.05, z: s * 0.05 }); }); if (hublot) noir(K).dans([x, F, z, rv], l => l.entrer((w - 0.1) / 2, 1.62, 0, 0, PI / 2).cylindre(V(0, -0.027, 0), V(0, 0.027, 0), 0.16, 0.16, 20).sortir()); }
+  if (ouvert === null) return; { const s = Math.sign(Math.sin(ouvert)) || 1, X = axe === 'x', m = (a0 + a1) / 2; PORTES.push({ x: K.bat.x + (X ? c : m), y: F, z: K.bat.z + (X ? m : c), nx: X ? -s : 0, nz: X ? 0 : s, l: w, h: 2.28, c: coul, bat: K.bat, k: K.k }); } return; }
 /** Comptoir de x0 à x1, z0 à z1, plateau débordant. */
 export function comptoir(K, x0, x1, z0, z1, { h = 1.05, corps = '#5b4a3a', dessus = '#2e2620', metal = false } = {}) { const F = K.F; bx(metal ? peint(K, corps, 0.3, 0.45, 0.3) : bois(K, corps, 0.55), x0, x1, F, F + h - 0.05, z0, z1); bx(metal ? acier(K, 0.2, dessus) : bois(K, dessus, 0.35), x0 - 0.06, x1 + 0.06, F + h - 0.05, F + h, z0 - 0.06, z1 + 0.06); return K.meuble(x0, x1, F, F + h, z0, z1); }
 /** Table à quatre pieds. */
@@ -46,7 +47,7 @@ export function terrasse(K, { sol = '#807a70', mur: couleur = '#a8a294', h = 0.9
 }
 // ---------------------------------------------------------------- hôpital, chambres et salles
 /** Lit médical : cadre tubulaire, matelas, oreiller, couverture froissée. */
-export function lit(K, x, z, ry, { drap = '#b9b6a4', couverture = '#6f8c86', defait = 0.5, barres = true } = {}) { const F = K.F, r = K.r, P = [x, F, z, ry];
+export function lit(K, x, z, ry, { drap = '#b9b6a4', couverture = '#6f8c86', defait = 0.5, barres = true } = {}) { const F = K.F, r = K.r, P = [x, F, z, ry]; CACHETTES.push({ type: 'lit', x: K.bat.x + x, y: F, z: K.bat.z + z, ry, w: 0.92, d: 2.04 });
   acier(K, 0.35, '#b8b6ac').dans(P, l => { for (const s of [1, -1]) { for (const q of [-0.98, 0.98]) l.cylindre(V(s * 0.43, 0.05, q), V(s * 0.43, q < 0 ? 1.05 : 0.8, q), 0.022, 0.022, 8); l.boite(0.05, 0.07, 1.96, { x: s * 0.43, y: 0.45 }); if (barres && s > 0 && r() < 0.8) l.tube([V(s * 0.47, 0.55, -0.55), V(s * 0.47, 0.88, -0.5), V(s * 0.47, 0.88, 0.25), V(s * 0.47, 0.55, 0.3)], 0.014, { seg: 6, pas: 0.12 }); } for (const [q, h] of [[-0.98, 1.02], [-0.98, 0.72], [0.98, 0.78]]) l.cylindre(V(-0.43, h, q), V(0.43, h, q), 0.018, 0.018, 8); });
   noir(K).dans(P, l => { for (const s of [1, -1]) for (const q of [-0.98, 0.98]) l.boite(0.07, 0.09, 0.09, { x: s * 0.43, y: 0.045, z: q }); });
   tissu(K, drap).dans(P, l => { l.boite(0.84, 0.16, 1.9, { y: 0.56, ch: 0.05 }); l.boite(0.55, 0.10, 0.34, { x: r.pm(0.06), y: 0.69, z: -0.72, ry: r.pm(0.2), ch: 0.045 }); });

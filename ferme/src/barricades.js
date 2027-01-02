@@ -69,7 +69,7 @@ export class Barricades {
   get inv() { return this.jeu.inventaire; }
   /** Les chemins sont à recalculer. */
   sale() { this.chemins.sale = this.chemins2.sale = true; }
-  rebatir() { this.tous.length = 0; this.tous.push(...this.pieces, ...this.jeu.construction?.cassables || []); this.sale(); }
+  rebatir() { this.tous.length = 0; this.tous.push(...this.pieces, ...this.jeu.construction?.cassables || [], ...this.jeu.portes?.fermees() || []); this.sale(); }
   // ------------------------------------------------------------------ mode construction
   ouvrir() { if (this.jeu.mode !== 'pied' || this.jeu.transition) return; this.actif = true; this.jeu.arme.vise = false; this.maj(0); }
   fermer() { this.actif = false; this.fantome.visible = false; this.texte = ''; this.projet = null; }
@@ -135,6 +135,7 @@ export class Barricades {
   }
   /** Un mort (ou le pick-up) cogne : la pièce se déglingue, puis tombe. */
   frapper(p, k = 1) {
+    if (p.porte) return this.jeu.portes.frapper(p, k);
     if (p.maison) return this.jeu.construction.frapper(p, k);
     if (!this.pieces.includes(p)) return; p.pv -= k; p.secoue = 0.3; const J = this.jeu, loin = Math.hypot(p.x - J.x, p.z - J.z) * 0.3; J.son.jouer('coup', loin); J.son.jouer('craque', loin);
     const n = p.planches.length, reste = p.pv <= 0 ? 0 : Math.ceil(n * clamp(0.25 + 0.75 * p.pv / p.max, 0, 1)); while (p.planches.length > reste) this.tomber(p, p.planches.splice(Math.random() * p.planches.length | 0, 1)[0]);
