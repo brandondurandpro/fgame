@@ -2,6 +2,8 @@
 import { immeubleDe } from './plan.js';
 
 const CLE = 'fgame-cour-1';
+/** La partie enregistrée telle quelle, pour ce qui doit la connaître avant de bâtir ; null avec ?neuf, ?ville ou ?cuire. */
+export function lirePartie() { const u = new URLSearchParams(location.search); if (u.has('neuf') || u.has('ville') || u.has('cuire')) return null; try { return JSON.parse(localStorage.getItem(CLE)); } catch { return null; } }
 export class Sauvegarde {
   constructor(jeu, modules) {
     Object.assign(this, { jeu, modules, t: 0, prete: false }); const u = new URLSearchParams(location.search); this.active = !u.has('ville') && !u.has('cuire');

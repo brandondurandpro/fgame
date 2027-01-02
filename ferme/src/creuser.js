@@ -5,7 +5,7 @@
 import { village } from './relief.js';
 import * as THREE from 'three';
 import { clamp, lerp, hasard, bruit } from './calcul.js';
-import { EAU, BOUCLE, vers, versRoute, versMaison, enVille } from './relief.js';
+import { EAU, BOUCLE, vers, versRoute, versMaison, enVille, lotissement } from './relief.js';
 import { ouvrirSol } from './terrain.js';
 import { OBJETS } from './inventaire.js';
 
@@ -91,6 +91,7 @@ export class Pelle {
     const J = this.jeu, T = this.terrain;
     if (village(x, z, R + 1)) return 'Pas dans un village : ce sol est à eux';
     if (enVille(x, z, R + 1)) return 'Pas en ville : trottoirs, chaussée et fondations';
+    if (lotissement(x, z, R)) return 'Pas dans le lotissement : sous les pelouses, ce n’est que du remblai';
     const s = T.qui(x, z), dedans = s && [[-R, -R], [R, -R], [-R, R], [R, R]].every(([a, b]) => T.qui(x + a, z + b) === s) && (s === this.sol ? Math.max(Math.abs(x), Math.abs(z)) + R < 180 : s.name === 'passage' && x + R < 220 && z - R > -86 && z + R < 116);
     if (!dedans) return 'Le sol est trop dur ici';
     { const [u, v] = versMaison(x, z); if (u > -15.5 - R && u < 6 + R && v > -8 - R && v < 3.4 + R) return 'Pas si près de la maison : le bunker est dessous'; }
@@ -182,7 +183,7 @@ export class Pelle {
   etat() { const m = v => Math.round(v * 1000) / 1000; return { t: trous.map(t => [m(t.x), m(t.z), m(t.d), t.b]), c: [...this.trouves] }; }
   restaurer(e) {
     this.trouves = new Set(e?.c || []); for (const c of [...this.caches]) if (this.trouves.has(c.id)) { this.caches.splice(this.caches.indexOf(c), 1); this.scene.remove(c.o); this.ressemer(c.x, c.z, 0.8); }
-    trous = (e?.t || []).filter(q => q.slice(0, 3).every(Number.isFinite)).map(([x, z, d, b]) => ({ x, z, d: Math.min(d, MAX), b })); cases.clear(); this.tailler(trous);
+    trous = (e?.t || []).filter(q => q.slice(0, 3).every(Number.isFinite) && !lotissement(q[0], q[1], 0.5)).map(([x, z, d, b]) => ({ x, z, d: Math.min(d, MAX), b })); cases.clear(); this.tailler(trous);
     for (const o of this.jeu.inventaire?.objets || []) if (creux.delta(o.x, o.z) < -0.02 && Math.abs(o.y - this.terrain.brut(o.x, o.z)) < 0.15) o.y = o.o.position.y = this.terrain.hauteur(o.x, o.z);
   }
 }
