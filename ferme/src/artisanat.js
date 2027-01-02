@@ -39,7 +39,7 @@ export class Artisanat {
   acquis(r) { return r.deja ? r.deja(this.jeu) : !!r.outil && this.jeu.outillage.a(r.outil); }
   fabriquer(i) {
     const r = this.liste()[i], j = this.jeu, inv = j.inventaire; if (!r) return;
-    if (this.acquis(r)) return inv.avis('Tu en as déjà une');
+    if (this.acquis(r)) return inv.avis('Tu l’as déjà');
     if (r.differe) { this.fermer(); const err = r.faire(j); if (err) { j.son.jouer('vide'); inv.avis(err); } return; }
     const m = this.manque(r); if (m.length) { j.son.jouer('vide'); return inv.avis('Il manque : ' + m.map(([o, n]) => `${OBJETS[o].nom.toLowerCase()} (${inv.compter(o)}/${n})`).join(', ')); }
     const avant = inv.sac.map(s => s && { ...s }); for (const [o, n] of Object.entries(r.cout)) inv.retirer(o, n);
@@ -50,7 +50,7 @@ export class Artisanat {
     const j = this.jeu, inv = j.inventaire, icone = k => `<svg viewBox="0 0 24 24">${ICONES[k]}</svg>`;
     $('atelier-onglets').innerHTML = CATEGORIES.filter(([c]) => RECETTES.some(r => (r.cat || 'objets') === c)).map(([c, n]) => `<button data-c="${c}" aria-pressed="${c === this.cat}">${n}</button>`).join('');
     $('atelier-stock').textContent = ['bois', 'planches', 'pierre', 'terre', 'ferraille'].map(o => `${OBJETS[o].nom} : ${inv.compter(o)}`).join('   ');
-    $('atelier-recettes').innerHTML = this.liste().map((r, i) => { const fait = this.acquis(r), ok = !fait && !this.manque(r).length; return `<li class="${ok ? '' : 'non'}"><kbd>${i + 1}</kbd>${icone(r.icone || r.outil || r.donne?.[0])}<div><strong>${r.nom}${r.donne?.[1] > 1 ? ' × ' + r.donne[1] : ''}</strong><p>${r.texte}</p><small>${Object.entries(r.cout).map(([o, n]) => `<span class="${inv.compter(o) < n ? 'court' : ''}">${OBJETS[o].nom.toLowerCase()} ${inv.compter(o)}/${n}</span>`).join(' · ')}</small></div><button data-r="${i}">${fait ? 'Acquise' : r.differe ? 'Poser' : 'Fabriquer'}</button></li>`; }).join('');
+    $('atelier-recettes').innerHTML = this.liste().map((r, i) => { const fait = this.acquis(r), ok = !fait && !this.manque(r).length; return `<li class="${ok ? '' : 'non'}"><kbd>${i + 1}</kbd>${icone(r.icone || r.outil || r.donne?.[0])}<div><strong>${r.nom}${r.donne?.[1] > 1 ? ' × ' + r.donne[1] : ''}</strong><p>${r.texte}</p><small>${Object.entries(r.cout).map(([o, n]) => `<span class="${inv.compter(o) < n ? 'court' : ''}">${OBJETS[o].nom.toLowerCase()} ${inv.compter(o)}/${n}</span>`).join(' · ')}</small></div><button data-r="${i}">${fait ? 'Déjà là' : r.differe ? 'Poser' : 'Fabriquer'}</button></li>`; }).join('');
   }
   etat() { return null; }
   restaurer(e) {}
