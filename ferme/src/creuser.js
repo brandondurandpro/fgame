@@ -5,7 +5,7 @@
 import { village } from './relief.js';
 import * as THREE from 'three';
 import { clamp, lerp, hasard, bruit } from './calcul.js';
-import { EAU, BOUCLE, vers, versRoute, versMaison, enVille, lotissement, ranch, hameau } from './relief.js';
+import { EAU, BOUCLE, vers, versRoute, versMaison, enVille, lotissement, ranch, hameau, CHEMIN } from './relief.js';
 import { ouvrirSol } from './terrain.js';
 import { OBJETS } from './inventaire.js';
 
@@ -30,7 +30,7 @@ const distSeg = (x, z, a, b) => { const dx = b[0] - a[0], dz = b[1] - a[1], t = 
 /** Décor sans collision, qu’un trou laisserait en l’air : [x, z, rayon] des piquets du barbelé (même tracé que decor.js), d’un pneu et d’un seau. */
 function plantes() {
   const L = [[5.0, -3.6, 0.35], [-4.75, -4.75, 0.25]]; let s = 0;
-  for (let i = 0; i < BOUCLE.length - 1; i++) { const [x, z] = BOUCLE[i], [X, Z] = BOUCLE[i + 1], d = Math.hypot(X - x, Z - z); s += d; if (Math.hypot(x, z) < 34 || s < 3.4) continue; s = 0; const k = 4.4 + 0.8 * bruit(i * 0.13), px = x + (Z - z) / d * -k, pz = z + (X - x) / d * k; if (Math.abs(vers(BOUCLE, px, pz)[0]) >= 3.4 && Math.abs(versRoute(px, pz)) >= 7) L.push([px, pz, 0.12]); }
+  for (let i = 0; i < BOUCLE.length - 1; i++) { const [x, z] = BOUCLE[i], [X, Z] = BOUCLE[i + 1], d = Math.hypot(X - x, Z - z); s += d; if (Math.hypot(x, z) < 34 || s < 3.4) continue; s = 0; const k = 4.4 + 0.8 * bruit(i * 0.13), px = x + (Z - z) / d * -k, pz = z + (X - x) / d * k; if (Math.abs(vers(BOUCLE, px, pz)[0]) >= 3.4 && Math.abs(versRoute(px, pz)) >= 7 && Math.abs(vers(CHEMIN, px, pz)[0]) >= 3.2) L.push([px, pz, 0.12]); }
   return L;
 }
 /** Ce qu’on peut trouver en creusant : [objet, quantité]. */

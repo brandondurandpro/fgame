@@ -664,9 +664,9 @@ export function creerRanch({ M, A, facade, hauteur, sauve, betes }) {
     }
     // ---- le potager
     if (la('potager')) {
-      aire(98, 106, -22, -13.6, 0.022, terre('#3a2c1e', { e: 1 }));
+      aire(98, 106, -22, -13.6, 0.022, terre('#74563a', { e: 1 }));
       cloture([97.2, -12.6], [101, -12.6], '#c8b898'); cloture([103, -12.6], [106.8, -12.6], '#c8b898'); cloture([106.8, -12.6], [106.8, -23.2], '#c8b898');
-      for (let i = 0; i < 6; i++) { const z = -21.3 + i * 1.4; bx(X.deco, terre('#2e2218', { e: 1.2 }), 98.6, 105.4, -0.02, H(102, z) + 0.09, z - 0.22, z + 0.22);
+      for (let i = 0; i < 6; i++) { const z = -21.3 + i * 1.4; bx(X.deco, terre('#5c432e', { e: 1.2 }), 98.6, 105.4, -0.02, H(102, z) + 0.09, z - 0.22, z + 0.22);
         for (let x = 99; x < 105.3; x += i % 3 === 2 ? 0.8 : 0.52) { const y = H(x, z) + 0.08, u = x + r.pm(0.05);
           if (i % 3 === 0) { for (let k = 0; k < 6; k++) X.tissu.style(toile(k ? '#5a7a34' : '#7a9a48')).boite(0.2, 0.012, 0.14, { x: u + Math.cos(k) * 0.07, y: y + 0.07 + (k % 2) * 0.04, z: z + Math.sin(k) * 0.07, ry: -k, rz: 0.5, ch: 0 }); X.tissu.style(toile('#8aac5a')).boite(0.12, 0.11, 0.12, { x: u, y: y + 0.07, z, ch: 0.04 }); }
           else if (i % 3 === 1) { for (let k = 0; k < 5; k++) X.tissu.style(toile('#4a7a28')).boite(0.02, r.entre(0.16, 0.3), 0.05, { x: u + r.pm(0.03), y: y + 0.12, z: z + r.pm(0.03), rx: r.pm(0.5), rz: r.pm(0.5), ch: 0 }); X.tissu.style(toile('#d8701c')).boite(0.06, 0.05, 0.06, { x: u, y: y + 0.01, z, ch: 0.02 }); }
@@ -717,7 +717,7 @@ export function creerRanch({ M, A, facade, hauteur, sauve, betes }) {
     }
     // ---- le champ de maïs et de citrouilles
     if (la('champ')) {
-      aire(124.6, 141, 10, 21.8, 0.02, terre('#3e2f20', { e: 1 }));
+      aire(124.6, 141, 10, 21.8, 0.02, terre('#7a5a3c', { e: 1 }));
       for (let z = 11; z < 17.5; z += 0.85) for (let x = 125.4; x < 140.6; x += 0.46) {
         if (r() < 0.07) continue; const u = x + r.pm(0.08), v = z + r.pm(0.06), y = H(u, v), h = r.entre(1.35, 1.95);
         tige(X.tissu, toile('#8a8a34'), [u, y - 0.05, v], [u + r.pm(0.06), y + h, v + r.pm(0.06)], 0.018, 0.008, 4);
@@ -781,8 +781,9 @@ export function creerRanch({ M, A, facade, hauteur, sauve, betes }) {
     restaurer(e) { const T = this.tracteur, q = e?.tracteur; if (T && q && q.every(Number.isFinite)) { Object.assign(T, { x: q[0], z: q[1], cap: q[2], vx: 0, vz: 0, v: 0 }); T.poser(true); T.appliquer(0.016, { gaz: 0 }); } },
     /** dehors : faux sous terre ou au refuge. */
     voir(p, dehors) {
+      const E = this.tracteur; if (E) E.o.visible = Math.hypot(E.x - p.x, E.z - p.z) < 90; /* où qu'il soit, même en ville : avant tout retour */
       groupe.visible = dehors && p.x < 240 && p.x > -60; if (!groupe.visible) { scannes.visible = false; return; }
-      const d = ecart(p); for (const q of tetes) q.o.castShadow = Math.hypot(q.o.position.x - p.x, q.o.position.z - p.z) < 30; maisonD.visible = d < 45; const E = this.tracteur; if (E) E.o.visible = Math.hypot(E.x - p.x, E.z - p.z) < 90; scannes.visible = d < 30; bibelots.visible = d < 16;
+      const d = ecart(p); for (const q of tetes) q.o.castShadow = Math.hypot(q.o.position.x - p.x, q.o.position.z - p.z) < 30; maisonD.visible = d < 45; scannes.visible = d < 30; bibelots.visible = d < 16;
     },
   };
 }
