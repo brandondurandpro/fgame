@@ -39,7 +39,7 @@ import { creux, Pelle } from './creuser.js';
 import { Artisanat } from './artisanat.js';
 import { Outillage } from './outillage.js';
 import { Construction } from './construction.js';
-import { Histoire } from './histoire.js';
+import { Histoire, PARVIS } from './histoire.js';
 import { auRefuge } from './refuge.js';
 import { Sauvegarde } from './sauvegarde.js';
 import { creerFort } from './fort.js';
@@ -118,8 +118,9 @@ async function start() {
     jeu.cachettes = new Cachettes(o); if (AVEC_VILLE) jeu.portes = new Portes({ ...o, entrees: ville.entrees, emprises: ville.emprises });
     jeu.modules = [jeu.cachettes, ...(jeu.portes ? [jeu.portes] : []), jeu.histoire, jeu.habitants, { maj: dt => jeu.villages.forEach(v => v.maj?.(dt)) }, jeu.artisanat, jeu.outillage, jeu.pelle, jeu.construction];
     jeu.sauvegarde = new Sauvegarde(jeu, { inventaire: jeu.inventaire, outillage: jeu.outillage, pelle: jeu.pelle, construction: jeu.construction, histoire: jeu.histoire, habitants: jeu.habitants, ...(jeu.portes ? { portes: jeu.portes } : {}) }); }
-  // au départ de la ferme : la route à prendre, dans le menu et la liste des choses à faire
-  const versLaVille = AVEC_VILLE && !DEPART_VILLE; if (versLaVille) { jeu.taches.push(['ville', 'Rejoindre la ville par la route']); $('taches').insertAdjacentHTML('beforeend', '<li id="t-ville">Rejoindre la ville par la route</li>'); document.querySelector('#menu p').append(' Au bout de la piste, une route file vers l’est jusqu’à la ville.'); }
+  // la partie avec histoire commence à l’hôpital : la liste des choses à faire part de là
+  const versLaVille = AVEC_VILLE && !DEPART_VILLE; if (versLaVille) { jeu.taches = [['sortie', 'Sortir de Sainte-Odile'], ['maison', 'Rentrer à la maison'], ...jeu.taches.filter(([k]) => k !== 'maison')]; $('taches').innerHTML = jeu.taches.map(([k, t]) => `<li id="t-${k}">${t}</li>`).join(''); }
+  if (DEPART_VILLE) $('ailleurs').textContent = 'Reprendre l’histoire';
   const faisceau = tour5.kits[2]?.faisceau, p = V(), pl = V();
   /** Cache ce que la caméra ne peut pas voir et règle brume, halos et reflets. */
   const preparer = () => {
@@ -131,9 +132,11 @@ async function start() {
   const taille = () => { const w = innerWidth, h = innerHeight, r = Math.min(devicePixelRatio, 1.5); renderer.setPixelRatio(r); renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); rendu.setSize(Math.round(w * r), Math.round(h * r)); }; addEventListener('resize', taille); taille();
   const image = dt => { S.dt = dt; const r = preparer(); renderer.info.reset(); rendu.render(r); };
   const aller = n => { const v = VUES[n], q = V(...v.cam), c = V(...v.cible); if (v.maison) { maison.localToWorld(q); maison.localToWorld(c); } camera.position.copy(q); camera.lookAt(c); camera.fov = v.fov; camera.updateProjectionMatrix(); S.reset = true; jeu.mode = 'libre'; $('menu').hidden = true; etat.libre = !!v.maison && v.cam[1] < 0.5; };
-  let t = 0, avant = performance.now(); const cine = () => { const a = t * 16 | 0, h = x => { const v = Math.sin(x * 91.17) * 43758.5453; return v - Math.floor(v); }; return 0.80 + 0.22 * h(a) * h(Math.floor(t * 2.3)) + 0.10 * Math.sin(t * 1.7); }, pas = dt => { t += dt; G.gTemps.value = t; if (S.etage === 2 && quartier?.actif.cle === 'sirocco') { const c = G.gCine.value = cine(); if (faisceau) faisceau.value = c; } else G.gCine.value = 1; if (S.etage >= 0) quartier.tour.maj(dt); if (versLaVille && jeu.x > 236) { jeu.fait.ville = true; jeu.refuge ??= [VILLE.x - 22, VILLE.z - 9.4]; } /* tombé en ville, on s'y relève */ jeu.maj(dt); image(dt); }, boucle = () => { const n = performance.now(), d = Math.min(0.05, (n - avant) / 1000); cadence(n - avant); avant = n; pas(d); };
+  let t = 0, avant = performance.now(); const cine = () => { const a = t * 16 | 0, h = x => { const v = Math.sin(x * 91.17) * 43758.5453; return v - Math.floor(v); }; return 0.80 + 0.22 * h(a) * h(Math.floor(t * 2.3)) + 0.10 * Math.sin(t * 1.7); }, pas = dt => { t += dt; G.gTemps.value = t; if (S.etage === 2 && quartier?.actif.cle === 'sirocco') { const c = G.gCine.value = cine(); if (faisceau) faisceau.value = c; } else G.gCine.value = 1; if (S.etage >= 0) quartier.tour.maj(dt); if (versLaVille) { if (jeu.histoire.reveille && !immeubleDe(jeu.x, jeu.y, jeu.z)) jeu.fait.sortie = true; jeu.refuge = jeu.x > 236 ? jeu.refuge ?? PARVIS : jeu.refuge === PARVIS ? undefined : jeu.refuge; /* tombé en ville, on se relève à Sainte-Odile ; à la ferme, chez soi */ } jeu.maj(dt); image(dt); }, boucle = () => { const n = performance.now(), d = Math.min(0.05, (n - avant) / 1000); cadence(n - avant); avant = n; pas(d); };
   // résolution interne : baisse si l'image tarde, remonte prudemment quand le rythme tient
   let som2 = 0, nb = 0, calme = 0, attente = 0; const cadence = ms => { if (ms > 250 || document.hidden) return; som2 += ms; if (++nb < 45) return; const m = som2 / nb; som2 = nb = 0; if (attente > 0) attente--; if (m > 19.5 && S.scale > 0.62) { rendu.setScale(Math.max(0.62, S.scale - (m > 28 ? 0.12 : 0.06))); if (calme < 0) attente = 24; calme = -1; } else if (m < 17.6 && S.scale < 1 && !attente) { if (++calme > 3) { rendu.setScale(Math.min(1, S.scale + 0.06)); calme = -1; } } else if (calme < 0) calme = 0; };
+  // les intérieurs sont bâtis à l’approche : la chambre du réveil, et l’étage où l’on s’était arrêté, doivent exister avant de jouer
+  if (quartier && jeu.histoire.actif) { const d = jeu.sauvegarde.lire(), j = d?.joueur, la = j?.y > 1.5 && immeubleDe(j.x, j.y, j.z); for (const cle of new Set([...(d?.modules?.histoire?.reveille ? [] : ['hopital']), ...(la ? [la.cle] : [])])) { etape('On ouvre ' + IMMEUBLES.find(b => b.cle === cle).nom, 0.94); await chrono(cle, () => quartier.construire(cle)).catch(e => console.warn(cle + ' : ' + e.message)); } }
   etape('Presque prêt', 0.96); await chrono('compilation', async () => { etat.trappe = 1; bunker.visible = true; await renderer.compileAsync(scene, camera); etat.trappe = 0; }); pas(0.016); $('attente').classList.add('fini'); $('menu').hidden = false; renderer.setAnimationLoop(boucle);
   if (DEPART_VILLE) arme.sortie = true; if (DEPART_VILLE) jeu.arriver(VILLE.x - 22, VILLE.z - 9.4, 1.0, VILLE.x + 6.5, VILLE.z + 2.6, -PI2 + 0.25);
   { const cle = params.get('etage'), bat = IMMEUBLES.find(b => b.etages.some(e => e.cle === cle)); if (DEPART_VILLE && bat) { etape('On ouvre ' + bat.nom, 0.98); await quartier.construire(bat); quartier.actif = bat; const k = bat.etages.findIndex(e => e.cle === cle); jeu.x = bat.x + 4.7; jeu.z = bat.z + bat.P - 6.3; jeu.y = jeu.py = jeu.pivotY = monde.sol(jeu.x, jeu.z, (k < 5 ? TOUR.F[k] : TOUR.TOIT) + 0.3); jeu.cap = jeu.cy = 2.2; } }

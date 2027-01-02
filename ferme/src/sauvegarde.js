@@ -8,8 +8,10 @@ export class Sauvegarde {
     if (u.has('neuf')) { localStorage.removeItem(CLE); u.delete('neuf'); history.replaceState(null, '', location.pathname + (u.size ? '?' + u : '')); }
     addEventListener('pagehide', () => this.ecrire());
   }
+  /** La partie enregistrée, ou null. */
+  lire() { try { return this.active ? JSON.parse(localStorage.getItem(CLE)) : null; } catch (e) { console.warn('sauvegarde illisible : ' + e.message); return null; } }
   charger() {
-    let d = null; try { d = this.active && JSON.parse(localStorage.getItem(CLE)); } catch (e) { console.warn('sauvegarde illisible : ' + e.message); }
+    const d = this.lire();
     const J = this.jeu; if (d) {
       for (const [k, m] of Object.entries(this.modules)) if (d.modules[k] != null) try { m.restaurer?.(d.modules[k]); } catch (e) { console.warn('restauration ' + k + ' : ' + e.message); }
       const p = d.joueur; if (p) { J.x = p.x; J.z = p.z; J.y = J.py = J.pivotY = p.y; J.cap = J.cy = p.cap; J.vie = p.vie; J.arme.balles = p.balles; J.arme.reserve = p.reserve; J.S.reset = true; this.dernier = p; if (p.y > 1.5) this.attente = { ...p }; }
