@@ -9,7 +9,7 @@ const G = 9.81, amorti = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 const CAMION = {
   demi: EMPATTEMENT, vmax: 23, rap: [0, 4.2, 8.6, 13.5, 24], acc: 4.1, chocs: [1.62, 0, -1.62], rayon: 0.93, bas: 0.42, haut: 1.5,
   siege: [0.40, 0.615, 0], oeil: [0.40, 1.70, -0.09], phare: [[0, 1.02, 2.36], [0, 0.55, 12]], fumee: { d: [-0.62, 0.42, -2.35], arriere: 0.8, monte: 0.12 },
-  portiere: [1.08, 0.15], sortie: [1.42, 0.15, -3.1], vue: [1.45, 6.1],
+  caisse: [1.25, 2.6, 2.75], portiere: [1.08, 0.15], sortie: [1.42, 0.15, -3.1], vue: [1.45, 6.1],
 };
 export class Pickup {
   constructor(objet, sol) {

@@ -8,6 +8,8 @@ import { Murs } from './ville.js';
 import { equiper } from './matieres.js';
 import { CACHETTES } from './registre.js';
 import { batisAnciens } from './lotissement.js';
+import { MeshoptSimplifier } from 'three/addons/libs/meshopt_simplifier.module.js';
+await MeshoptSimplifier.ready;
 import { planche } from './ranch-images.js';
 
 const PI = Math.PI, F = 0.22, EP = 0.22, HAUT = 3.0, PLATRE = 0, BRIQUE = 2, BETON = 3;
@@ -170,7 +172,7 @@ export function creerRanch({ M, A, facade, hauteur, sauve, betes }) {
       for (const u of [u0 - 0.04, u1 - 0.04]) { const [a0, a1, b0, b1] = axe === 'a' ? [c - 0.09, c + 0.09, u, u + 0.08] : [u, u + 0.08, c - 0.09, c + 0.09]; boite(I.bois, bois(SOMBRE, 0.75), a0, a1, F, F + 2.32, b0, b1); }
       { const [a0, a1, b0, b1] = axe === 'a' ? [c - 0.09, c + 0.09, u0 - 0.04, u1 + 0.04] : [u0 - 0.04, u1 + 0.04, c - 0.09, c + 0.09]; boite(I.bois, bois(SOMBRE, 0.75), a0, a1, F + 2.28, F + 2.4, b0, b1); }
       const um = (u0 + u1) / 2;
-      portes.push(axe === 'a' ? { x: W_(c), y: F, z: Z_(um), nx: -1, nz: 0, l: u1 - u0, h: 2.26, c: '#8a5c34', lot: true } : { x: W_(um), y: F, z: Z_(c), nx: 0, nz: 1, l: u1 - u0, h: 2.26, c: '#8a5c34', lot: true });
+      portes.push(axe === 'a' ? { x: W_(c), y: F, z: Z_(um), nx: -1, nz: 0, l: u1 - u0, h: 2.26, c: '#8a5c34', lot: true, vue: 24 } : { x: W_(um), y: F, z: Z_(c), nx: 0, nz: 1, l: u1 - u0, h: 2.26, c: '#8a5c34', lot: true, vue: 24 });
     }
     // plafond de planches claires et grosses poutres
     for (let b = EP; b < D - EP - 0.01; b += 0.3) boite(I.bois, bois('#c8a878', r.entre(0.35, 0.55)), EP, W - EP, F + HAUT, F + HAUT + 0.04, b, Math.min(D - EP, b + 0.292));
@@ -545,7 +547,7 @@ export function creerRanch({ M, A, facade, hauteur, sauve, betes }) {
     for (let i = 0; i < 30; i++) X.tissu.style(toile(r.choix(['#c8a040', '#b89030', '#d8b858']))).boite(r.entre(0.1, 0.5), 0.02, 0.02, { x: x0 - 0.08 + r.pm(0.06), y: h + 0.3 + r() * 0.12, z: r.pm(0.85), ry: r() * 3, rz: r.pm(0.4), ch: 0 });
     // potence à poulie, enseigne, girouette
     tige(X.tole, peint('#2a2622', 0.3), [x0 + 0.1, h + 2.4, 0], [x0 - 0.7, h + 2.4, 0], 0.04); tige(X.tissu, toile('#c8b080'), [x0 - 0.62, h + 2.4, 0], [x0 - 0.62, h + 1.2, 0], 0.012); X.tole.style(peint('#3a3632', 0.4)).boite(0.06, 0.2, 0.16, { x: x0 - 0.62, y: h + 2.3, z: 0, ch: 0.02 });
-    cadre(X, 13, x0 - 0.16, h - 0.02, 0, -PI / 2, 2.6, 0.62, BLANC);
+    cadre(X, 13, x0 - 0.28, h - 0.02, 0, -PI / 2, 2.6, 0.62, BLANC);
     { const y = h + 3.35, x = (x0 + x1) / 2; tige(X.tole, peint('#1a1816', 0.2), [x, y, 0], [x, y + 0.9, 0], 0.02); for (const [u, v] of [[0.4, 0], [0, 0.4]]) tige(X.tole, peint('#1a1816', 0.2), [x - u, y + 0.4, -v], [x + u, y + 0.4, v], 0.012); const coq = peint('#a8301e', 0.2, 0.5, 0.4); X.tole.style(coq).boite(0.34, 0.16, 0.02, { x, y: y + 0.95, z: 0, ch: 0 }); X.tole.boite(0.1, 0.14, 0.02, { x: x + 0.17, y: y + 1.08, z: 0, ch: 0 }); X.tole.boite(0.08, 0.28, 0.02, { x: x - 0.2, y: y + 1.04, z: 0, rz: 0.6, ch: 0 }); }
     emprises.push([x0, x1, z0, z1]);
 
@@ -600,7 +602,7 @@ export function creerRanch({ M, A, facade, hauteur, sauve, betes }) {
   const geos = new Map(), tetes = [];
   /** Une bête posée en (x, z), le museau vers ry. */
   function bete(q, x, z, ry, k, [a, b, t], { f = 1.1, r: rr = 0.42, long = 0.55 } = {}) {
-    let g = geos.get(q); if (!g) { g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(q.position, 3)); g.setAttribute('normal', new THREE.BufferAttribute(q.normal, 3)); g.setIndex(new THREE.BufferAttribute(q.index, 1)); g.computeBoundingSphere(); geos.set(q, g); }
+    let g = geos.get(q); if (!g) { g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(q.position, 3)); g.setAttribute('normal', new THREE.BufferAttribute(q.normal, 3)); const nb = q.index.length; /* les bêtes se regardent de loin : 7000 triangles chacune suffisent */ g.setIndex(new THREE.BufferAttribute(nb > 21000 ? MeshoptSimplifier.simplify(new Uint32Array(q.index), q.position, 3, 21000, 0.03)[0] : q.index, 1)); g.computeBoundingSphere(); geos.set(q, g); }
     const o = new THREE.Mesh(g, robe(a, b, t, f)); o.position.set(x, H(x, z) - 0.02, z); o.rotation.y = ry; o.scale.setScalar(k); o.castShadow = o.receiveShadow = true; o.name = 'bete'; groupe.add(o); tetes.push({ o, p: r() * 7, k });
     for (const s of [-long, long]) rond(x + Math.sin(ry) * s * k, z + Math.cos(ry) * s * k, rr * k, 1.4);
   }
@@ -780,7 +782,7 @@ export function creerRanch({ M, A, facade, hauteur, sauve, betes }) {
     /** dehors : faux sous terre ou au refuge. */
     voir(p, dehors) {
       groupe.visible = dehors && p.x < 240 && p.x > -60; if (!groupe.visible) { scannes.visible = false; return; }
-      const d = ecart(p); maisonD.visible = d < 45; scannes.visible = d < 30; bibelots.visible = d < 16;
+      const d = ecart(p); for (const q of tetes) q.o.castShadow = Math.hypot(q.o.position.x - p.x, q.o.position.z - p.z) < 30; maisonD.visible = d < 45; const E = this.tracteur; if (E) E.o.visible = Math.hypot(E.x - p.x, E.z - p.z) < 90; scannes.visible = d < 30; bibelots.visible = d < 16;
     },
   };
 }

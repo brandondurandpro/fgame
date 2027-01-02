@@ -33,7 +33,7 @@ export class Portes {
     }
     this.scene.add(g);
     const a = e.l / 2, ep = 0.07, bloc = { x0: x - (X ? a : ep), x1: x + (X ? a : ep), z0: z - (X ? ep : a), z1: z + (X ? ep : a), y0: y - 0.1, y1: y + h, piece: true, opaque: true, off: true };
-    const max = interieur ? 8 : rideau ? 26 : 16, p = { rideau, porte: true, x, y, z, axe, l: e.l, h, g, vantaux, bloc, boites: [bloc], bat: e.bat, k: e.k, interieur, lot: e.lot, ferme: false, cassee: false, pv: max, max, t: 0, secoue: 0, c: e.c || '#5a4630' };
+    const max = interieur ? 8 : rideau ? 26 : 16, p = { rideau, porte: true, x, y, z, axe, l: e.l, h, g, vantaux, bloc, boites: [bloc], bat: e.bat, k: e.k, interieur, lot: e.lot, vue: e.vue || 90 /* les portes du dedans se cachent de loin */, ferme: false, cassee: false, pv: max, max, t: 0, secoue: 0, c: e.c || '#5a4630' };
     const moi = this; p.action = { w: new THREE.Vector3(x, y + 1, z), rayon: 1.6, get libelle() { const n = p.rideau ? 'le rideau' : 'la porte'; return p.cassee ? `Réparer ${n} : ${COUT} planches` : p.ferme ? `Ouvrir ${n}${p.pv < p.max ? ` (état ${Math.ceil(p.pv / p.max * 100)} %)` : ''}` : `${p.rideau ? 'Baisser' : 'Fermer'} ${n}`; }, utiliser: () => moi.actionner(p) };
     this.monde.poses.push(bloc); this.jeu.actions.push(p.action); this.L.push(p); this.poser(p);
     const s = this.attente[cle(p)]; if (s) { delete this.attente[cle(p)]; this.appliquer(p, s); }
@@ -68,7 +68,7 @@ export class Portes {
     while (PORTES.length) this.creer(PORTES.shift());
     const J = this.jeu, u = J.x - VILLE.x, v = J.z - VILLE.z; J.abrite = J.y < 2.5 && this.emprises.some(([x0, x1, z0, z1]) => u > x0 && u < x1 && v > z0 && v < z1);
     for (const p of this.L) {
-      p.g.visible = (J.x > 200 || !!p.lot) && (!p.interieur || !!J.quartier?.voit(p.bat, p.k)) && Math.hypot(p.x - J.x, p.z - J.z) < 90;
+      p.g.visible = (J.x > 200 || !!p.lot) && (!p.interieur || !!J.quartier?.voit(p.bat, p.k)) && Math.hypot(p.x - J.x, p.z - J.z) < p.vue;
       const but = p.ferme ? 1 : 0; if (p.t !== but && !p.cassee) { p.t = but > p.t ? Math.min(1, p.t + dt * 2.6) : Math.max(0, p.t - dt * 2.6); this.poser(p); }
       if (p.secoue > 0) { p.secoue = Math.max(0, p.secoue - dt); const s = Math.sin(p.secoue * 70) * p.secoue * 0.1; p.g.position.set(p.x + (p.axe === 'x' ? 0 : s), p.y, p.z + (p.axe === 'x' ? s : 0)); }
     }

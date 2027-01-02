@@ -440,7 +440,7 @@ export class Construction {
     for (const p of this.cases.values()) {
       if (p.secoue > 0) { p.secoue = Math.max(0, p.secoue - dt); this.sale = true; }
       if (p.action) { const a = p.action.pivot.rotation.y; if (a !== p.angle) { p.angle = a; this.sale = true; } const ouverte = !!p.battant.off; if (ouverte !== p.franchie) { p.franchie = ouverte; p.marge = ouverte ? 0.27 : 0; B.sale(); } }
-      if (volant && paroi(p.sorte) && [1.62, 0, -1.62].some(k => p.boites.some(b => !b.off && b.y1 > P.y + 0.5 && b.y0 < P.y + 1.4 && dist(b, P.x + Math.sin(P.cap) * k, P.z + Math.cos(P.cap) * k) < 1.15))) this.frapper(p, P.choc * 2);
+      if (volant && paroi(p.sorte) && P.F.chocs.some(k => p.boites.some(b => !b.off && b.y1 > P.y + 0.5 && b.y0 < P.y + 1.4 && dist(b, P.x + Math.sin(P.cap) * k, P.z + Math.cos(P.cap) * k) < 1.15))) this.frapper(p, P.choc * 2);
     }
     if (actif && this.choix) this.apercu(); else this.cacher(); this.palette(actif);
     if (this.aDegager.length) this.degager(); if (this.sale) this.dessiner();
