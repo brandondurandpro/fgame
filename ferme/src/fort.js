@@ -93,7 +93,7 @@ export function creerFort(o) {
     deck(-13.8, -11, -22.8, -20, h, [[-13.68, -22.68], [-13.68, -20.12], [-11.12, -20.12]]);
     rail([-13.8, -22.8], [-13.8, -20], h); rail([-13.8, -20], [-11, -20], h); rail([-11, -21.4], [-11, -20], h);
     coiffe(-13.8, -11, -22.8, -20, h, '#2e4a6a');
-    for (const u of [-7, 1, 10]) K.caisse(u, -22.6, 0.4, h, I);
+    for (const u of [-7, 1, 10]) K.caisse(u, -22.65, 0.3, h, I);
   }
 
   maisons(K);
@@ -115,7 +115,7 @@ export function creerFort(o) {
     for (let i = 0; i < 3; i++) { const a = i / 3 * 2 * PI + 0.5; K.tronc(L.mat, noir, [u + Math.cos(a) * 0.68, 0, w + Math.sin(a) * 0.68], [u, 1.55, w], 0.022, 0.022, 6); }
     K.tronc(L.mat, noir, [u, 0.92, w], [u, 1.5, w], 0.006, 0.006, 4); L.mat.style(noir).dans([u, 0.62, w], q => q.tour([[0, 0], [0.16, 0.02], [0.23, 0.15], [0.19, 0.29], [0.21, 0.31], [0.17, 0.3], [0.17, 0.2], [0, 0.2]], 16)); K.tronc(L.mat, K.uni('#8a4a1e'), [u, 0.8, w], [u, 0.86, w], 0.18);
     K.rond(u, w, 0.75, 1.4);
-    K.banc(-8.1, -5.9, -2.75, -2.35); K.banc(-8.1, -5.9, 2.45, 2.85);
+    K.banc(-8.1, -5.9, -2.2, -1.86); K.banc(-8.1, -5.9, 1.96, 2.3);
     // auvent de toile et grande table
     for (const a of [-10.4, -5.05]) for (const b of [4.0, 6.8]) { K.barre(L.bois, K.bois(0.7, 0.35), [a, -0.1, b], [a, b < 5 ? 2.55 : 2.3, b], 0.1, 0.1); K.rond(a, b, 0.07, 2.6); }
     for (let i = 0; i < 9; i++) K.barre(L.tissu, K.uni(i % 2 ? '#c8b48c' : '#8a5a32'), [-10.6 + i * 0.65 + 0.32, 2.62, 3.75], [-10.6 + i * 0.65 + 0.32, 2.32, 7.05], 0.655, 0.02, { haut: V(1, 0, 0), courbe: 0.07 }); K.toit(-10.6, -4.8, 3.8, 7.0, 2.5);
@@ -166,7 +166,7 @@ export function creerFort(o) {
   { const t = ecrit('LES PALISSADES'); K.pave(L.bois, K.bois(0.8, 0.3), 23.94, 24.06, 3.25, 3.95, -1.75, 1.75); for (const k of [-1, 1]) affiche(t, C.x + 24 + k * 0.066, SOL + 3.6, C.z, k * PI / 2, 3.4, 0.68); for (const w of [-1.5, 1.5]) K.tronc(L.mat, noir, [24, 3.9, w], [24, 4.05, w], 0.012, 0.012, 4); }
   // poteau indicateur, au départ du sentier : hors des collisions du village, un cercle suffit
   { const { x, z } = PANNEAU, y = terrain.hauteur(x, z), u = x - C.x, w = z - C.z, h = y - SOL;
-    K.tronc(L.bois, K.bois(0.75, 0.35), [u, h - 0.4, w], [u, h + 2.25, w], 0.09, 0.075, 8); K.pave(L.bois, K.bois(0.5, 0.5), u - 0.95, u + 0.75, h + 1.65, h + 2.1, w - 0.05, w + 0.05); K.barre(L.bois, K.bois(0.5, 0.5), [u - 0.92, h + 1.875, w], [u - 1.2, h + 1.875, w], 0.32, 0.09);
+    K.tronc(L.bois, K.bois(0.75, 0.35), [u, h - 0.4, w], [u, h + 1.66, w], 0.09, 0.08, 8); K.pave(L.bois, K.bois(0.5, 0.5), u - 0.95, u + 0.75, h + 1.65, h + 2.1, w - 0.05, w + 0.05); K.barre(L.bois, K.bois(0.5, 0.5), [u - 0.92, h + 1.875, w], [u - 1.2, h + 1.875, w], 0.32, 0.09);
     affiche(ecrit('Les Palissades', 1), x - 0.1, y + 1.875, z - 0.056, PI, 1.6, 0.4); affiche(ecrit('Les Palissades', -1), x - 0.1, y + 1.875, z + 0.056, 0, 1.6, 0.4); monde.obstacles.push({ x, z, r: 0.14, y0: y - 1, y1: y + 2.3 }); }
 
   K.monter();
@@ -180,7 +180,7 @@ export function creerFort(o) {
     const f = new THREE.Mesh(mergeGeometries(parts), matFlamme); g.add(f); g.position.set(C.x + u, SOL + y, C.z + w); vifs.add(g);
     if (sol) { const d = new THREE.Mesh(new THREE.CircleGeometry(2.6 * k, 28).rotateX(-PI / 2), matSol); d.position.set(C.x + u, SOL + 0.03, C.z + w); vifs.add(d); } return { f, x: C.x + u, y: SOL + y, z: C.z + w };
   };
-  const feux = [foyer(-7, 0.07, 0, 1), foyer(17.15, 0.8, 12.5, 0.8, false)];
+  const feux = [foyer(-7, 0.07, 0, 1), foyer(17.15, 0.8, 12.5, 0.8, false), foyer(-7.62, 0.08, -11.25, 0.55, false)];
   const matHalo = new THREE.PointsMaterial({ map: lueurTex, size: 1.1, color: new THREE.Color(1.5, 1.0, 0.55), opacity: 0.55, ...ajout });
   { const g = new THREE.BufferGeometry(), P = new Float32Array(K.halos.length); for (let i = 0; i < P.length; i += 3) P.set([C.x + K.halos[i], SOL + K.halos[i + 1], C.z + K.halos[i + 2]], i); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); const p = new THREE.Points(g, matHalo); p.name = 'halos'; vifs.add(p); }
 
@@ -188,7 +188,7 @@ export function creerFort(o) {
   jeu.inventaire?.ajouter([
     [-7.0, 0.77, 5.45, 'repas', 2], [-9.3, 0.77, 5.5, 'conserve', 1], [0.88, 0.81, 4.5, 'eau', 1], [0.95, 0.55, -16.05, 'argent', 35], [-4.2, 0.81, -12.7, 'conserve', 2],
     [-16.6, 0.51, -10.15, 'bandage', 2], [-17.6, 0.81, 8.0, 'eau', 2], [14.5, 0.81, -11.9, 'bandage', 1], [-6.6, 0.81, 14.6, 'argent', 15], [1.75, 0.81, 14.8, 'planches', 12],
-    [11.55, 0.9, 11.9, 'munitions', 18], [15.2, 0.05, 12.6, 'pierre', 6], [-21.6, 0.05, -3.4, 'bois', 6], [-7, 3.01, -22.6, 'munitions', 12],
+    [11.55, 0.9, 11.9, 'munitions', 18], [15.2, 0.05, 12.6, 'pierre', 6], [-21.6, 0.05, -3.4, 'bois', 6], [-7, 2.91, -22.65, 'munitions', 12],
   ].map(([u, y, w, objet, n]) => ({ x: C.x + u, y: SOL + y, z: C.z + w, objet, n })), 'semis');
 
   // ---------------------------------------------------------------- noms affichés (repère de la maison)
@@ -205,14 +205,14 @@ export function creerFort(o) {
     h0: [-2, -4], h1: [-2, -8.8], h2: [-2, -11.4, 0.04], h3: [-2, -13.2, 0.04], chef: [1, -13.2, 0.04], table: [-2.9, -12.9, 0.04],
     ov: [-9, -8.8], ro: [-12.3, -8], rp: [-15.3, -8, 0.04], case: [-17, -8, 0.04],
     ouest: [-12.8, -3], ouest2: [-12.8, 0], cq: [-13.4, 6], cp: [-16.4, 6, 0.04], carree: [-18.2, 6, 0.04],
-    cuis: [-9.6, 0], cuisine: [-8.4, 0], b0: [-4.6, -2], bancN: [-7, -2], b1: [-4.6, 2.1], bancS: [-7, 2.1],
+    cuis: [-9.6, 0], cuisine: [-8.4, 0], b0: [-4.6, -2], bancN: [-7, -2], bn: [-5.6, -2], b1: [-4.6, 2.1], bancS: [-7, 2.1], bs: [-5.6, 2.1],
     l0: [-4.5, 3], l1: [-4.5, 8.8], l2: [-4.5, 12.6, 0.04], l3: [-9.5, 12.6, 0.04], lg: [-9.5, 18, 0.04],
     k0: [4, 8.8], k1: [4, 10.8], cabane: [4, 14, 0.04],
     f0: [9.3, 6.4], f1: [14.2, 6.4], forge: [14.4, 10.9],
     g0: [9.3, 14.5], g1: [12, 14.5], j1: [12, 17], j2: [12, 19.4], enf1: [1.2, -3.2], enf2: [-2.4, 2.3],
   };
   const liens = ['dehors porte p1 e m c o', 'dehors gExt', 'porte gInt', 'e nA nB nC nT', 'e sA sB sC sT', 'm r0 r1 r2 r3 r4 ronde r5 tour', 'r0 mz marchand', 'mz mp marthe',
-    'c h0 h1 h2 h3 chef', 'h3 table', 'h1 ov ro rp case', 'ro ouest ouest2 cq cp carree', 'ouest2 cuis cuisine', 'o b0 bancN', 'o b1 bancS', 'o l0 l1 l2 l3 lg', 'c k0 k1 cabane', 'm f0 f1 forge', 'f0 g0 g1 j1 j2', 'h0 enf1', 'o enf2'];
+    'c h0 h1 h2 h3 chef', 'h3 table', 'h1 ov ro rp case', 'ro ouest ouest2 cq cp carree', 'ouest2 cuis cuisine', 'o b0 bn', 'o b1 bs', 'o l0 l1 l2 l3 lg', 'c k0 k1 cabane', 'm f0 f1 forge', 'f0 g0 g1 j1 j2', 'h0 enf1', 'o enf2'];
   const pt = k => { const [u, w, h = 0] = N[k]; return [C.x + u, SOL + h, C.z + w]; };
   const chemins = liens.flatMap(s => { const p = s.split(' '); return p.slice(1).map((k, i) => [pt(p[i]), pt(k)]); });
   const postes = [
@@ -220,7 +220,7 @@ export function creerFort(o) {
     ['marchand', 0, 'marchand', 'Troqueuse'], ['cuisine', PI / 2, 'cuisine', 'Cantinière'], ['j1', -PI / 2, 'jardine', 'Maraîcher'], ['j2', PI / 2, 'jardine', 'Maraîchère'],
     ['bancN', 0, 'assis', 'Vieux chasseur'], ['bancS', PI, 'assis', 'Conteuse'], ['chef', -PI / 2, 'repos', 'Doyenne'], ['forge', PI / 2, 'repos', 'Forgeron'], ['case', -PI / 2, 'repos', 'Guérisseuse'],
     ['enf1', -2.2, 'enfant'], ['enf2', 1.2, 'enfant'],
-  ].map(([k, cap, activite, metier]) => { const [x, y, z] = pt(k); return { x, y, z, cap, activite, metier }; });
+  ].map(([k, cap, activite, metier]) => { const [x, y, z] = pt(k); return { x, y, z, cap, activite, metier, banc: activite === 'assis' }; });
 
   let t = 0, fumee = 0;
   return {
