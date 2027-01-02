@@ -2,38 +2,78 @@
 // Contrat commun : constructor({ jeu, scene, M, monde, maison, nature, perso, sol, solV, terrain, renderer, camera }), maj(dt), touche(code) -> vrai si prise,
 // clic(bouton) -> vrai si pris, etat() -> objet JSON, restaurer(etat).
 // S'ajoute au mode construction des barricades (B) : 1 et 2 restent les barricades, 3 à 9 sont les pièces de maison.
-import { village } from './relief.js';
+// Le menu de fabrication (C) pose aussi des maisons et des bunkers tout montés (ensembles.js) : les mêmes pièces, payées d'un coup.
 import * as THREE from 'three';
 import { clamp } from './outils.js';
-import { versMaison } from './relief.js';
+import { village, versMaison, VILLE } from './relief.js';
 import { solides } from './barricades.js';
+import { OBJETS } from './inventaire.js';
+import { RECETTES } from './artisanat.js';
+import { PLANS } from './ensembles.js';
+import { Recuperation } from './recuperation.js';
 
 const CASE = 3, ETAGE = 2.6, HMAX = 3, PI = Math.PI, LARGE = 0.6, LINTEAU = 2.12, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const SORTES = ['sol', 'mur', 'fenetre', 'porte', 'escalier', 'etage', 'toit'];
-export const PIECES = { sol: { nom: 'Plancher', cout: 4 }, mur: { nom: 'Mur', cout: 3, pv: 10 }, fenetre: { nom: 'Mur à fenêtre', cout: 3, pv: 8 }, porte: { nom: 'Porte', cout: 4, pv: 9 }, escalier: { nom: 'Escalier', cout: 6 }, etage: { nom: 'Plancher d’étage', cout: 4 }, toit: { nom: 'Toit', cout: 4 } };
+const bois = planches => ({ planches });
+/** cout : { objet: quantité }. Après les sept premières, les pièces qu'on ne pose qu'avec un bâtiment tout monté. */
+export const PIECES = { sol: { nom: 'Plancher', cout: bois(4) }, mur: { nom: 'Mur', cout: bois(3), pv: 10 }, fenetre: { nom: 'Mur à fenêtre', cout: bois(3), pv: 8 }, porte: { nom: 'Porte', cout: bois(4), pv: 9 }, escalier: { nom: 'Escalier', cout: bois(6) }, etage: { nom: 'Plancher d’étage', cout: bois(4) }, toit: { nom: 'Toit', cout: bois(4) },
+  pente: { nom: 'Toit de tuiles', cout: bois(4) }, lit: { nom: 'Lit', cout: bois(3) }, marche: { nom: 'Marche', cout: bois(2) },
+  dalleb: { nom: 'Dalle de béton', cout: { terre: 3, pierre: 1 } }, murb: { nom: 'Mur de béton', cout: { terre: 4, ferraille: 3 }, pv: 100 }, meurtriere: { nom: 'Meurtrière', cout: { terre: 3, ferraille: 3 }, pv: 80 }, porteb: { nom: 'Porte blindée', cout: { ferraille: 8 }, pv: 75 }, toitb: { nom: 'Toit de béton', cout: { terre: 6, pierre: 1, ferraille: 2 } }, marcheb: { nom: 'Seuil de béton', cout: { terre: 2 } } };
 const AIDE = '1 barricade · 2 mur bas · 3 plancher · 4 mur · 5 fenêtre · 6 porte · 7 escalier · 8 étage · 9 toit · R tourner · lever les yeux : un étage plus haut';
-const dalle = s => s === 'sol' || s === 'etage' || s === 'toit', paroi = s => s === 'mur' || s === 'fenetre' || s === 'porte';
+const DALLES = new Set(['sol', 'etage', 'toit', 'pente', 'dalleb', 'toitb']), PAROIS = new Set(['mur', 'fenetre', 'porte', 'murb', 'meurtriere', 'porteb']), PREFIXE = { escalier: 'e', lit: 'f', marche: 's', marcheb: 's' };
+const dalle = s => DALLES.has(s), paroi = s => PAROIS.has(s), battante = s => s === 'porte' || s === 'porteb', seuil = s => s === 'marche' || s === 'marcheb';
+/** Quarts de tour : +z, +x, -z, -x ; côtés d'une case comptés depuis le fond ; pente des toits de tuiles. */
+const DIRS = [[0, 1], [1, 0], [0, -1], [-1, 0]], COTES = { ar: 0, d: 1, av: 2, g: 3 }, PENTE = 0.42;
 const dist = (b, x, z) => Math.hypot(Math.max(0, b.x0 - x, x - b.x1), Math.max(0, b.z0 - z, z - b.z1));
 const croise = (a, b) => a.x0 < b.x1 && a.x1 > b.x0 && a.z0 < b.z1 && a.z1 > b.z0;
-const cleDe = p => paroi(p.sorte) ? `m:${p.o},${p.i},${p.j},${p.n}` : `${p.sorte === 'escalier' ? 'e' : 'p'}:${p.i},${p.j},${p.n}`;
+const cleDe = p => paroi(p.sorte) ? `m:${p.o},${p.i},${p.j},${p.n}` : `${PREFIXE[p.sorte] || 'p'}:${p.i},${p.j},${p.n}`;
+const liste = cout => Object.entries(cout).map(([o, n]) => `${n} ${OBJETS[o].nom.toLowerCase()}`).join(', ');
+/** Ce que coûte un bâtiment : la somme de ses pièces, si bien qu'on ne récupère jamais plus qu'on n'a mis. */
+export const prix = plan => { const c = {}; for (const p of plan.pieces) for (const [o, n] of Object.entries(PIECES[p.sorte].cout)) c[o] = (c[o] || 0) + n; return c; };
+for (const P of PLANS) { P.cout = prix(P); RECETTES.push({ nom: P.nom, cat: 'constructions', differe: true, icone: P.cle, texte: P.texte, cout: P.cout, faire: jeu => jeu.construction.projeter(P) }); }
 
 /** Forme d'une pièce, dans son repère : planches à dessiner, volumes et sol à donner au monde. bas : point le plus bas du terrain sous un plancher. */
 function forme({ sorte, i, j, n, o, base, bas = base - 0.3, s = 1 }) {
   const y = base + n * ETAGE, P = [], B = [];
-  const th = paroi(sorte) ? (o === 'x' ? 0 : PI / 2) : sorte === 'escalier' ? o * PI / 2 : 0, cos = Math.round(Math.cos(th)), sin = Math.round(Math.sin(th));
+  const th = paroi(sorte) ? (o === 'x' ? 0 : PI / 2) : (o || 0) * PI / 2, cos = Math.round(Math.cos(th)), sin = Math.round(Math.sin(th));
   const cx = paroi(sorte) && o === 'z' ? i * CASE : (i + 0.5) * CASE, cz = paroi(sorte) && o === 'x' ? j * CASE : (j + 0.5) * CASE;
   const mondeDe = (x, z) => [cx + x * cos + z * sin, cz - x * sin + z * cos];
   /** planche : largeur, hauteur, épaisseur, centre, matière, inclinaisons ; f : 1 bardage qui peut tomber, 2 battant */
   const pl = (w, h, d, x, yy, z, m, rz = 0, rx = 0, f = 0) => P.push({ w, h, d, x, y: yy, z, m, rz, rx, f });
   const boite = (x0, x1, z0, z1, y0, y1, plus) => { const [a, b] = mondeDe(x0, z0), [c, e] = mondeDe(x1, z1), q = { x0: Math.min(a, c), x1: Math.max(a, c), z0: Math.min(b, e), z1: Math.max(b, e), y0: y + y0, y1: y + y1, ...plus }; B.push(q); return q; };
   let sol = null, battant = null;
-  if (dalle(sorte)) {
-    const deck = sorte === 'toit' ? 5 : -1;
-    if (deck < 0) for (let k = 0; k < 7; k++) pl(2.995, 0.06, CASE / 7 - 0.006, 0, -0.03, -1.5 + (k + 0.5) * CASE / 7, k % 3);
+  if (sorte === 'pente') {
+    // toit à deux pans : s = profondeur × 100 + rang × 10 + (1 pignon à gauche, 2 à droite, 4 cheminée)
+    const D = s / 100 | 0, k = (s / 10 | 0) % 10, long = D * CASE, H = v => PENTE * Math.min(v, long - v), Z = v => v - (k + 0.5) * CASE, a = k * CASE, b = a + CASE, mi = long / 2, x0 = s & 1 ? -1.68 : -1.5, x1 = s & 2 ? 1.68 : 1.5;
+    for (let [v0, v1] of mi > a && mi < b ? [[a, mi], [mi, b]] : [[a, b]]) {
+      if (!v0) v0 = -0.34; if (v1 === long) v1 = long + 0.34; const dv = v1 - v0, dh = H(v1) - H(v0), l = Math.hypot(dv, dh), rx = -Math.atan2(dh, dv), nr = Math.ceil(l / 0.4);
+      for (let r = 0; r < nr; r++) { const t = (r + 0.5) / nr; pl(x1 - x0, 0.055, l / nr + 0.03, (x0 + x1) / 2, H(v0) + dh * t + 0.07 + (r % 2) * 0.014, Z(v0 + dv * t), r % 2 ? 15 : 7, 0, rx); }
+    }
+    if (mi >= a && mi < b) pl(x1 - x0, 0.11, 0.24, (x0 + x1) / 2, H(mi) + 0.11, Z(mi), 15);
+    for (const c of [-1, 1]) if (s & (c < 0 ? 1 : 2)) for (let r = 0; r * 0.2 < PENTE * mi; r++) { const m = (r * 0.2 + 0.1) / PENTE, v0 = Math.max(a, m), v1 = Math.min(b, long - m); if (v1 - v0 > 0.06) pl(0.1, 0.194, v1 - v0, c * 1.45, r * 0.2 + 0.097, Z((v0 + v1) / 2), r % 2 ? 0 : 2); }
+    if (s & 4) { pl(0.44, 1.2, 0.44, 0.75, H(a + 1.5) + 0.45, 0, 4); pl(0.54, 0.09, 0.54, 0.75, H(a + 1.5) + 1.09, 0, 3); }
+    for (let r = 0; r < 7; r++) pl(2.995, 0.05, CASE / 7 - 0.006, 0, -0.027, -1.5 + (r + 0.5) * CASE / 7, r % 2); boite(-1.5, 1.5, -1.5, 1.5, -0.16, 0, { plat: true });
+  } else if (dalle(sorte)) {
+    const deck = sorte === 'toit' ? 5 : -1, beton = sorte === 'dalleb' || sorte === 'toitb';
+    if (sorte === 'dalleb') for (const x of [-0.75, 0.75]) for (const z of [-0.75, 0.75]) pl(1.485, 0.08, 1.485, x, -0.04, z, 8);
+    else if (sorte === 'toitb') {
+      pl(CASE, 0.22, CASE, 0, -0.11, 0, 8); pl(2.98, 0.04, 2.98, 0, 0.005, 0, 10);
+      // sacs de sable sur les bords qui donnent dehors : 1 gauche, 2 droite, 4 façade, 8 fond
+      for (const [bit, x, z] of [[1, -1, 0], [2, 1, 0], [4, 0, -1], [8, 0, 1]]) if (s & bit) for (let k = -1; k <= 1; k++) pl(x ? 0.34 : 0.94, 0.2, x ? 0.94 : 0.34, x * 1.38 + (x ? 0 : k), 0.12, z * 1.38 + (x ? k : 0), 12);
+    } else if (deck < 0) for (let k = 0; k < 7; k++) pl(2.995, 0.06, CASE / 7 - 0.006, 0, -0.03, -1.5 + (k + 0.5) * CASE / 7, k % 3);
     else { pl(CASE, 0.1, CASE, 0, -0.052, 0, deck); for (const z of [-1, 0, 1]) pl(CASE, 0.025, 0.09, 0, 0.005, z, 3); for (const c of [-1, 1]) { pl(CASE + 0.14, 0.17, 0.06, 0, -0.1, c * 1.54, 1); pl(0.06, 0.17, CASE + 0.14, c * 1.54, -0.1, 0, 1); } }
-    if (sorte === 'sol') { const h = Math.max(0.12, base - bas + 0.25); for (const c of [-1, 1]) { pl(2.99, h, 0.07, 0, -0.05 - h / 2, c * 1.455, 4); pl(0.07, h, 2.85, c * 1.455, -0.05 - h / 2, 0, 4); } boite(-1.5, 1.5, -1.5, 1.5, -h - 0.15, 0, { dur: true }); }
-    else { for (const x of [-1.35, 0, 1.35]) pl(0.1, 0.11, 2.98, x, -0.118, 0, 1); boite(-1.5, 1.5, -1.5, 1.5, -0.16, 0, { plat: true }); }
+    if (sorte === 'sol' || sorte === 'dalleb') { const h = Math.max(0.12, base - bas + 0.25), m = beton ? 9 : 4; for (const c of [-1, 1]) { pl(2.99, h, 0.07, 0, -0.05 - h / 2, c * 1.455, m); pl(0.07, h, 2.85, c * 1.455, -0.05 - h / 2, 0, m); } boite(-1.5, 1.5, -1.5, 1.5, -h - 0.15, 0, { dur: true }); }
+    else { if (!beton) for (const x of [-1.35, 0, 1.35]) pl(0.1, 0.11, 2.98, x, -0.118, 0, 1); boite(-1.5, 1.5, -1.5, 1.5, beton ? -0.22 : -0.16, 0, { plat: true }); }
     sol = { x0: cx - 1.5, x1: cx + 1.5, z0: cz - 1.5, z1: cz + 1.5, y, y2: y };
+  } else if (sorte === 'lit') {
+    // dans un angle du fond, la tête au mur
+    const x = -0.9, z = 0.42; for (const a of [-1, 1]) for (const b of [-1, 1]) pl(0.08, b > 0 ? 0.8 : 0.52, 0.08, x + a * 0.43, b > 0 ? 0.4 : 0.26, z + b * 0.93, 6);
+    pl(0.94, 0.07, 1.94, x, 0.4, z, 1); pl(0.86, 0.14, 1.84, x, 0.5, z, 14); pl(0.9, 0.05, 1.22, x, 0.585, z - 0.32, 13); pl(0.6, 0.09, 0.34, x, 0.61, z + 0.66, 14); pl(0.88, 0.28, 0.05, x, 0.62, z + 0.93, 6); boite(x - 0.47, x + 0.47, z - 0.97, z + 0.97, 0, 0.62, { dur: true });
+  } else if (seuil(sorte)) {
+    // le seuil devant la porte : une pente douce jusqu'au terrain (bas : le sol à son pied)
+    const h = clamp(base - bas, 0.08, 1), l = 1.2, a = Math.atan2(h, l), beton = sorte === 'marcheb'; for (let k = 0; k < 5; k++) { const t = (k + 0.5) / 5; pl(1.5, 0.06, l / 5 - 0.008, 0, -h * t - 0.025, 1.5 + l * t, beton ? 8 : k % 3, 0, a); } for (const c of [-1, 1]) pl(0.09, 0.16, Math.hypot(l, h), c * 0.77, -h / 2 - 0.09, 1.5 + l / 2, beton ? 9 : 1, 0, a);
+    boite(-0.8, 0.8, 1.5, 2.7, -h - 0.1, -h, { plat: true }); const [x0, z0] = mondeDe(-0.8, 1.5), [x1, z1] = mondeDe(0.8, 2.7);
+    sol = { x0: Math.min(x0, x1), x1: Math.max(x0, x1), z0: Math.min(z0, z1), z1: Math.max(z0, z1), axe: o % 2 ? 'x' : 'z', y: o < 2 ? y : y - h, y2: o < 2 ? y - h : y };
   } else if (sorte === 'escalier') {
     const nb = 12; for (let k = 0; k < nb; k++) pl(1.4, 0.06, 0.27, 0, (k + 1) * ETAGE / nb - 0.03, -1.5 + (k + 0.5) * CASE / nb, k % 3);
     const long = Math.hypot(CASE, ETAGE), pente = Math.atan2(ETAGE, CASE); for (const c of [-1, 1]) { pl(0.08, 0.24, long - 0.1, c * 0.72, ETAGE / 2 - 0.06, 0, 1, 0, -pente); pl(0.1, ETAGE - 0.3, 0.1, c * 0.72, (ETAGE - 0.3) / 2, 1.32, 1); pl(0.06, 0.06, long - 0.1, c * 0.74, ETAGE / 2 + 0.92, 0, 6, 0, -pente); for (const t of [0.2, 1.5, 2.8]) pl(0.06, 0.95, 0.06, c * 0.74, t * ETAGE / CASE + 0.47, -1.5 + t, 6); }
@@ -42,16 +82,28 @@ function forme({ sorte, i, j, n, o, base, bas = base - 0.3, s = 1 }) {
     const [x0, z0] = mondeDe(-0.72, -1.5), [x1, z1] = mondeDe(0.72, 1.5), axe = o % 2 ? 'x' : 'z', monte = o < 2;
     sol = { x0: Math.min(x0, x1), x1: Math.max(x0, x1), z0: Math.min(z0, z1), z1: Math.max(z0, z1), axe, y: monte ? y : y + ETAGE, y2: monte ? y + ETAGE : y };
   } else {
-    const H = ETAGE - 0.006, nb = 10, pas = H / nb, trou = sorte === 'porte' ? [0, LINTEAU] : sorte === 'fenetre' ? [0.95, 1.95] : null;
-    for (const x of [-1.5, 0, 1.5]) if (x || !trou) pl(0.17, H, 0.17, x, H / 2, 0, 1);
-    for (let k = 0; k < nb; k++) { const a = k * pas, b = a + pas, couper = trou && b > trou[0] + 0.02 && a < trou[1] - 0.02, m = [0, 2, 0, 1, 2][Math.abs(k + i * 3 + j) % 5]; if (couper) for (const c of [-1, 1]) pl(1.5 - LARGE, pas - 0.012, 0.1, c * (1.5 + LARGE) / 2, a + pas / 2, 0, m, 0, 0, 1); else pl(2.99, pas - 0.012, 0.1, 0, a + pas / 2, 0, m, 0, 0, 1); }
-    if (!trou) boite(-1.5, 1.5, -0.09, 0.09, -0.08, ETAGE, { mur: true });
-    else {
-      for (const c of [-1, 1]) { pl(0.09, trou[1] - trou[0], 0.16, c * (LARGE + 0.04), (trou[0] + trou[1]) / 2, 0, 6); boite(c < 0 ? -1.5 : LARGE, c < 0 ? -LARGE : 1.5, -0.09, 0.09, -0.08, ETAGE, { mur: true }); }
-      pl(2 * LARGE + 0.18, 0.09, 0.18, 0, trou[1] + 0.045, 0, 6); boite(-LARGE, LARGE, -0.09, 0.09, trou[1], ETAGE, { mur: true });
-      if (sorte === 'fenetre') { pl(2 * LARGE + 0.18, 0.07, 0.24, 0, trou[0] - 0.035, 0, 6); pl(0.045, trou[1] - trou[0], 0.045, 0, (trou[0] + trou[1]) / 2, 0, 6); pl(2 * LARGE, 0.045, 0.045, 0, (trou[0] + trou[1]) / 2, 0, 6); /* la caméra ne sort pas par la fenêtre ; les balles, si */ boite(-LARGE, LARGE, -0.09, 0.09, trou[0], trou[1], { plat: true, oeil: true, piece: true }); boite(-LARGE, LARGE, -0.09, 0.09, -0.08, trou[0], { mur: true }); }
-      else { for (let k = 0; k < 5; k++) pl(0.232, 2.07, 0.06, -LARGE + 0.02 + (k + 0.5) * 0.232, 1.045, 0, 6, 0, 0, 2); for (const yy of [0.32, 1.72]) for (const c of [-1, 1]) pl(1.08, 0.13, 0.025, 0, yy, c * 0.043, 1, 0, 0, 2); for (const c of [-1, 1]) pl(0.05, 0.14, 0.05, LARGE - 0.17, 1.05, c * 0.058, 3, 0, 0, 2); battant = boite(-LARGE, LARGE, -0.05, 0.05, 0, LINTEAU, { porte: true }); }
+    const beton = sorte === 'murb' || sorte === 'meurtriere' || sorte === 'porteb', H = ETAGE - 0.006, trou = battante(sorte) ? [0, LINTEAU] : sorte === 'fenetre' ? [0.95, 1.95] : sorte === 'meurtriere' ? [1.34, 1.66] : null, e = beton ? 0.13 : 0.09, cadre = beton ? 11 : 6;
+    for (const x of [-1.5, 0, 1.5]) if (x || !trou) pl(beton ? 0.3 : 0.17, H, beton ? 0.3 : 0.17, x, H / 2, 0, beton ? 9 : 1);
+    // les assises : dix planches, ou cinq levées de béton dont les bords tombent juste aux ouvertures
+    const R = beton ? [0, 0.67, 1.34, 1.66, LINTEAU, H] : Array.from({ length: 11 }, (_, k) => k * H / 10);
+    for (let k = 0; k + 1 < R.length; k++) {
+      const a = R[k], b = R[k + 1], h = b - a - (beton ? 0.008 : 0.012), couper = trou && b > trou[0] + 0.02 && a < trou[1] - 0.02, m = beton ? (k % 2 ? 9 : 8) : [0, 2, 0, 1, 2][Math.abs(k + i * 3 + j) % 5], ep = beton ? 0.24 : 0.1;
+      if (couper) for (const c of [-1, 1]) pl(1.5 - LARGE, h, ep, c * (1.5 + LARGE) / 2, a + (b - a) / 2, 0, m, 0, 0, 1); else if (beton) for (const c of [-1, 1]) pl(1.49, h, ep, c * 0.75, a + (b - a) / 2, 0, m, 0, 0, 1); else pl(2.99, h, ep, 0, a + (b - a) / 2, 0, m, 0, 0, 1);
     }
+    if (!trou) boite(-1.5, 1.5, -e, e, -0.08, ETAGE, { mur: true });
+    else {
+      for (const c of [-1, 1]) { pl(0.09, trou[1] - trou[0], e * 2 - 0.02, c * (LARGE + 0.04), (trou[0] + trou[1]) / 2, 0, cadre); boite(c < 0 ? -1.5 : LARGE, c < 0 ? -LARGE : 1.5, -e, e, -0.08, ETAGE, { mur: true }); }
+      pl(2 * LARGE + 0.18, 0.09, e * 2, 0, trou[1] + 0.045, 0, cadre); boite(-LARGE, LARGE, -e, e, trou[1], ETAGE, { mur: true });
+      if (!battante(sorte)) { pl(2 * LARGE + 0.18, 0.07, e * 2 + 0.06, 0, trou[0] - 0.035, 0, cadre); if (!beton) { pl(0.045, trou[1] - trou[0], 0.045, 0, (trou[0] + trou[1]) / 2, 0, 6); pl(2 * LARGE, 0.045, 0.045, 0, (trou[0] + trou[1]) / 2, 0, 6); } else for (const x of [-0.2, 0.2]) pl(0.035, trou[1] - trou[0], 0.035, x, (trou[0] + trou[1]) / 2, 0, 3); /* la caméra ne sort pas par la fenêtre ; les balles, si */ boite(-LARGE, LARGE, -e, e, trou[0], trou[1], { plat: true, oeil: true, piece: true }); boite(-LARGE, LARGE, -e, e, -0.08, trou[0], { mur: true }); }
+      else {
+        if (beton) { pl(1.19, 2.09, 0.09, 0, 1.055, 0, 11, 0, 0, 2); for (const yy of [0.25, 1.05, 1.85]) for (const c of [-1, 1]) pl(1.12, 0.09, 0.03, 0, yy, c * 0.058, 3, 0, 0, 2); for (const c of [-1, 1]) { pl(0.24, 0.24, 0.03, 0.12, 1.33, c * 0.07, 3, 0, 0, 2); pl(0.05, 0.2, 0.06, LARGE - 0.15, 1.05, c * 0.09, 3, 0, 0, 2); } }
+        else { for (let k = 0; k < 5; k++) pl(0.232, 2.07, 0.06, -LARGE + 0.02 + (k + 0.5) * 0.232, 1.045, 0, 6, 0, 0, 2); for (const yy of [0.32, 1.72]) for (const c of [-1, 1]) pl(1.08, 0.13, 0.025, 0, yy, c * 0.043, 1, 0, 0, 2); for (const c of [-1, 1]) pl(0.05, 0.14, 0.05, LARGE - 0.17, 1.05, c * 0.058, 3, 0, 0, 2); }
+        battant = boite(-LARGE, LARGE, -0.05, 0.05, 0, LINTEAU, { porte: true });
+      }
+    }
+    // dehors (côté s) : le talus de terre des murs de béton, des sacs de sable de part et d'autre de la porte (elle s'ouvre vers s, le dehors est à l'opposé)
+    if (sorte === 'murb' || sorte === 'meurtriere') { pl(3.3, 1.2, 0.16, 0, 0.44, s * 0.38, 10, 0, -s * 0.34); pl(3.3, 0.66, 0.3, 0, 0.24, s * 0.27, 10); pl(3.3, 0.7, 0.5, 0, -0.3, s * 0.37, 10); boite(-1.5, 1.5, Math.min(s * 0.13, s * 0.56), Math.max(s * 0.13, s * 0.56), -0.08, 0.8, { mur: true }); }
+    if (sorte === 'porteb') for (const c of [-1, 1]) { for (let k = 0; k < 4; k++) pl(0.56 - (k % 2) * 0.06, 0.19, 0.34, c * 1.1, -0.1 + k * 0.2, -s * 0.33, 12); boite(c < 0 ? -1.38 : 0.82, c < 0 ? -0.82 : 1.38, Math.min(-s * 0.13, -s * 0.5), Math.max(-s * 0.13, -s * 0.5), -0.08, 0.6, { mur: true }); }
   }
   const murs = B.filter(q => !q.plat), R = murs.length ? murs : B, bloc = { x0: Math.min(...R.map(q => q.x0)), x1: Math.max(...R.map(q => q.x1)), z0: Math.min(...R.map(q => q.z0)), z1: Math.max(...R.map(q => q.z1)), y0: y - 0.2, y1: y + ETAGE };
   return { sorte, i, j, n, o, s, base, bas, y, cx, cz, th, planches: P, boites: B, sol, battant, bloc, mondeDe };
@@ -61,20 +113,37 @@ export class Construction {
   constructor(o) {
     Object.assign(this, o); Object.assign(this, { cases: new Map(), choix: null, rot: 0, projet: null, cassables: [], sale: false, ouvert: false, lots: [] });
     const mat = (c, x = {}) => this.M.simple(c, { roughness: 0.88, emissive: c, emissiveIntensity: 0.05, ...x });
-    this.mats = [mat(0x8a6a44), mat(0x6e5234), mat(0x9a7c54), mat(0x34302a, { metalness: 0.6, roughness: 0.5 }), mat(0x67605a, { roughness: 0.95 }), mat(0x433630, { roughness: 0.8 }), mat(0x593a26)];
-    this.cube = new THREE.BoxGeometry(1, 1, 1); this.groupe = new THREE.Group(); this.groupe.name = 'constructions'; this.scene.add(this.groupe);
+    this.mats = [mat(0x8a6a44), mat(0x6e5234), mat(0x9a7c54), mat(0x34302a, { metalness: 0.6, roughness: 0.5 }), mat(0x67605a, { roughness: 0.95 }), mat(0x433630, { roughness: 0.8 }), mat(0x593a26),
+      /* 7 tuile, 8 et 9 béton, 10 terre, 11 acier, 12 sacs, 13 couverture, 14 drap, 15 tuile sombre */ mat(0x8a4630, { roughness: 0.8 }), mat(0x85827a, { roughness: 0.96 }), mat(0x6c6a64, { roughness: 0.96 }), mat(0x4a3724, { roughness: 1 }), mat(0x465052, { metalness: 0.7, roughness: 0.45 }), mat(0x8d7f58, { roughness: 1 }), mat(0x6e2c26), mat(0xbdb6a2), mat(0x713324, { roughness: 0.8 })];
+    this.cube = new THREE.BoxGeometry(1, 1, 1); this.groupe = new THREE.Group(); this.groupe.name = 'constructions'; this.scene.add(this.groupe); this.ens = null; this.recup = new Recuperation(this);
+    // herbes, feuilles et cailloux ne percent pas les planchers du bas
+    this.aDegager = []; for (const t of this.nature?.tapis || []) { const semer = t.semer; t.semer = (r, x, z) => { const q = semer(r, x, z); return q && !this.couvert(q.x, q.z) ? q : null; }; }
   }
   get B() { return this.jeu.barricades; }
+  /** Vrai sous un plancher ou un seuil posé (à m près). */
+  couvert(x, z, m = 0.1) { return this.monde.dalles.some(s => x > s.x0 - m && x < s.x1 + m && z > s.z0 - m && z < s.z1 + m); }
+  /** Après une pose ou un retrait : ressème autour, cache ou rend les buissons et les touffes des rues. */
+  degager() {
+    for (const [x, z] of this.aDegager) this.jeu.pelle?.ressemer(x, z, 2); this.aDegager.length = 0;
+    if (!this.touffes) { this.touffes = []; this.scene.traverse(o => { if (o.name === 'herbes' && o.isInstancedMesh) this.touffes.push([o, o.instanceMatrix.array.slice()]); }); }
+    const q = V(); for (const [o, a] of this.touffes) { o.updateWorldMatrix(true, false); const b = o.instanceMatrix.array; for (let k = 0; k < a.length; k += 16) { q.set(a[k + 12], a[k + 13], a[k + 14]).applyMatrix4(o.matrixWorld); if (this.couvert(q.x, q.z, 0.5)) b.fill(0, k, k + 12); else b.set(a.subarray(k, k + 12), k); } o.instanceMatrix.needsUpdate = true; }
+    const F = this.nature?.foret; if (!F) return; for (const a of F.A) if (a.e === 6) a.coupe = this.couvert(a.x, a.z, 0.6); F.o.set(1e9, 0, 0);
+  }
   get pret() { const J = this.jeu; return !!this.B?.actif && J.mode === 'pied' && !J.transition && !J.inventaire?.ouvert; }
   get inv() { return this.jeu.inventaire; }
   // ------------------------------------------------------------------ entrées
   touche(k) {
     if (!this.pret) return false; const d = /^(?:Digit|Numpad)([1-9])$/.exec(k);
+    if (this.ens) {
+      if (k === 'KeyR') { this.ens.rot = (this.ens.rot + 1) % 4; this.apercu(); return true; }
+      if (k === 'KeyE') { this.valider(); return true; } if (k === 'KeyB') { this.annuler(); return true; }
+      if (!d) return false; this.lacher(); /* un chiffre : on repasse aux pièces à l’unité */
+    }
     if (d) { const n = +d[1]; this.choix = n < 3 ? null : SORTES[n - 3]; this.rot = 0; this.projet = null; if (n < 3) { this.cacher(); return false; } }
     else if (!this.choix) return false; else if (k === 'KeyR') this.rot = (this.rot + 1) % 4; else if (k === 'KeyE') this.valider(); else return false;
     this.apercu(); return true;
   }
-  clic(b) { if (b !== 0 || !this.choix || !this.pret) return false; this.valider(); this.apercu(); return true; }
+  clic(b) { if (this.ens && b === 2 && this.pret) { this.annuler(); return true; } if (b !== 0 || !this.choix || !this.pret) return false; this.valider(); this.apercu(); return true; }
   // ------------------------------------------------------------------ viser
   get(cle) { return this.cases.get(cle); }
   /** Hauteur de base de la maison qui touche ces cases (ou leurs voisines), ou undefined. */
@@ -121,20 +190,20 @@ export class Construction {
   // ------------------------------------------------------------------ soutien
   /** Les pièces qui tiennent : les planchers du sol, puis étage par étage ce qui repose dessus. */
   soutenues(L) {
-    const M = new Map(L.map(p => [cleDe(p), p])), S = new Set(), ok = c => { const p = M.get(c); return !!p && S.has(p); };
+    const M = new Map(L.map(p => [cleDe(p), p])), S = new Set(), ok = c => { const p = M.get(c); return !!p && S.has(p); }, /* on ne bâtit pas dans un toit en pente */ plat = c => ok(c) && M.get(c).sorte !== 'pente';
     for (let n = 0; n <= HMAX + 1; n++) {
       const N = L.filter(p => p.n === n), planchers = N.filter(p => dalle(p.sorte)), porte = planchers.filter(p => n === 0 || [`m:x,${p.i},${p.j},${n - 1}`, `m:x,${p.i},${p.j + 1},${n - 1}`, `m:z,${p.i},${p.j},${n - 1}`, `m:z,${p.i + 1},${p.j},${n - 1}`].some(ok));
       // une case de porte-à-faux : un plancher tient aussi à un voisin qui, lui, repose sur un mur
       const appui = new Set(porte.map(cleDe)); for (const p of planchers) if (appui.has(cleDe(p)) || [[p.i - 1, p.j], [p.i + 1, p.j], [p.i, p.j - 1], [p.i, p.j + 1]].some(([a, b]) => appui.has(`p:${a},${b},${n}`))) S.add(p);
-      for (const p of N) if (paroi(p.sorte) && ((p.o === 'x' ? [[p.i, p.j - 1], [p.i, p.j]] : [[p.i - 1, p.j], [p.i, p.j]]).some(([a, b]) => ok(`p:${a},${b},${n}`)) || ok(`m:${p.o},${p.i},${p.j},${n - 1}`))) S.add(p);
-      for (const p of N) if (p.sorte === 'escalier' && ok(`p:${p.i},${p.j},${n}`)) S.add(p);
+      for (const p of N) if (paroi(p.sorte) && ((p.o === 'x' ? [[p.i, p.j - 1], [p.i, p.j]] : [[p.i - 1, p.j], [p.i, p.j]]).some(([a, b]) => plat(`p:${a},${b},${n}`)) || ok(`m:${p.o},${p.i},${p.j},${n - 1}`))) S.add(p);
+      for (const p of N) if ((p.sorte === 'escalier' || p.sorte === 'lit' || seuil(p.sorte)) && plat(`p:${p.i},${p.j},${n}`)) S.add(p);
     }
     return S;
   }
   tiendrait(q) { return this.soutenues([...this.cases.values(), q]).has(q); }
   refus(q, f) {
     if (village(this.jeu.x, this.jeu.z, 5)) return 'On ne construit pas chez les autres';
-    const J = this.jeu, cout = PIECES[q.sorte].cout, stock = this.inv.compter('planches'), h = (x, z) => this.monde.hauteur(x, z);
+    const J = this.jeu, cout = PIECES[q.sorte].cout.planches, stock = this.inv.compter('planches'), h = (x, z) => this.monde.hauteur(x, z);
     if (q.sorte === 'sol') {
       if (q.etage) return 'En hauteur, c’est le plancher d’étage (8)';
       if (q.haut > q.base - 0.02) return 'Le sol remonte trop ici : commence par la case la plus haute';
@@ -169,28 +238,43 @@ export class Construction {
   }
   // ------------------------------------------------------------------ poser, abîmer, retirer
   valider() {
+    if (this.ens) return this.monter();
     const q = this.projet = this.viser(); if (q.piece) return this.demonter(q.piece);
     if (q.raison) { this.jeu.son.jouer('vide'); return this.inv.avis(q.raison); }
-    this.inv.retirer('planches', PIECES[q.sorte].cout); this.ajouter(q); this.jeu.son.jouer('coup'); this.jeu.son.jouer('craque'); this.jeu.horde?.appel(q.cx, q.cz, 10, q.y);
+    this.payer(PIECES[q.sorte].cout); this.ajouter(q); this.jeu.son.jouer('coup'); this.jeu.son.jouer('craque'); this.jeu.horde?.appel(q.cx, q.cz, 10, q.y);
   }
   /** Inscrit une forme dans le monde (sans rien payer : sert aussi à la restauration). */
   ajouter(f, pv, ouverte = false) {
-    const d = PIECES[f.sorte], p = Object.assign(f, { maison: true, cle: cleDe(f), cout: d.cout, max: d.pv || 1, pv: pv ?? (d.pv || 1), secoue: 0 });
-    this.cases.set(p.cle, p); this.monde.poses.push(...p.boites); if (p.sol) this.monde.dalles.push(p.sol);
-    if (p.sorte === 'porte') {
-      const pivot = { rotation: { y: 0 } }, [x, z] = p.mondeDe(0, 0), a = p.action = { w: V(x, p.y + 1, z), rayon: 1.6, nom: 'la porte', son: 'porte', pivot, axe: 'y', repos: 0, ouvre: p.s * 1.75, k: ouverte ? 1 : 0, ouverte, bloc: p.battant };
+    const d = PIECES[f.sorte], p = Object.assign(f, { maison: true, cle: cleDe(f), max: d.pv || 1, pv: pv ?? (d.pv || 1), secoue: 0 });
+    this.cases.set(p.cle, p); if (p.n === 0 && p.sol) this.aDegager.push([(p.sol.x0 + p.sol.x1) / 2, (p.sol.z0 + p.sol.z1) / 2]); this.monde.poses.push(...p.boites); if (p.sol) this.monde.dalles.push(p.sol);
+    if (p.sorte === 'lit') { // le lit bâti sert de cachette, comme les autres
+      const C = this.jeu.cachettes, [x, z] = p.mondeDe(-0.9, 0.42); C.creer({ type: 'lit', x, y: p.y, z, ry: p.th, w: 0.92, d: 1.94 }); p.cachette = C.L.at(-1);
+    }
+    if (battante(p.sorte)) {
+      const pivot = { rotation: { y: 0 } }, [x, z] = p.mondeDe(0, 0), a = p.action = { w: V(x, p.y + 1, z), rayon: 1.6, nom: p.sorte === 'porteb' ? 'la porte blindée' : 'la porte', son: 'porte', pivot, axe: 'y', repos: 0, ouvre: p.s * 1.75, k: ouverte ? 1 : 0, ouverte, bloc: p.battant };
       if (ouverte) { pivot.rotation.y = a.ouvre; p.battant.off = true; } this.jeu.actions.push(a);
     }
     this.change(); return p;
   }
   retirer(p) {
-    const oter = (L, x) => { const i = L.indexOf(x); if (i >= 0) L.splice(i, 1); }; this.cases.delete(p.cle); for (const b of p.boites) oter(this.monde.poses, b); if (p.sol) oter(this.monde.dalles, p.sol);
-    if (p.action) { oter(this.jeu.actions, p.action); if (this.jeu.cible === p.action) this.jeu.cible = null; } p.pv = 0; this.change();
+    const oter = (L, x) => { const i = L.indexOf(x); if (i >= 0) L.splice(i, 1); }; this.cases.delete(p.cle); if (p.n === 0 && p.sol) this.aDegager.push([(p.sol.x0 + p.sol.x1) / 2, (p.sol.z0 + p.sol.z1) / 2]); for (const b of p.boites) oter(this.monde.poses, b); if (p.sol) oter(this.monde.dalles, p.sol);
+    if (p.action) { oter(this.jeu.actions, p.action); if (this.jeu.cible === p.action) this.jeu.cible = null; }
+    if (p.cachette) { const C = this.jeu.cachettes, c = p.cachette; if (this.jeu.cache?.c === c) C.sortir(); oter(C.L, c); oter(this.jeu.actions, c.action); if (this.jeu.cible === c.action) this.jeu.cible = null; p.cachette = null; }
+    p.pv = 0; this.change();
   }
   change() { this.sale = true; this.cassables = [...this.cases.values()].filter(p => paroi(p.sorte)); this.B?.rebatir(); }
+  payer(cout) { for (const [o, n] of Object.entries(cout)) this.inv.retirer(o, n); }
+  /** Message de ce qui manque au sac, ou ''. */
+  manque(cout) { const m = Object.entries(cout).filter(([o, n]) => this.inv.compter(o) < n); return m.length ? 'Il manque : ' + m.map(([o, n]) => `${OBJETS[o].nom.toLowerCase()} (${this.inv.compter(o)}/${n})`).join(', ') : ''; }
+  /** Ce que rend le démontage d'une pièce : chaque matière qu'elle a coûtée, au prorata de son état. */
+  valeur(p) { return Object.entries(PIECES[p.sorte].cout).map(([o, n]) => [o, Math.max(o === 'planches' ? 1 : 0, Math.floor(n * p.pv / p.max))]).filter(([, n]) => n > 0); }
   demonter(p) {
-    if (this.cases.get(p.cle) !== p) return; const n = Math.max(1, Math.floor(p.cout * p.pv / p.max)), pris = this.inv.mettre('planches', n), J = this.jeu; if (n > pris) this.inv.ajouter([{ x: J.x, y: J.y, z: J.z, objet: 'planches', n: n - pris }]);
-    this.retirer(p); J.son.jouer('craque'); J.son.jouer('douille'); const k = this.ecrouler(); this.inv.avis(`+ ${n} planches récupérées${k ? ` · ${k} pièce${k > 1 ? 's' : ''} effondrée${k > 1 ? 's' : ''}` : ''}`);
+    if (this.cases.get(p.cle) !== p) return; const J = this.jeu, rendu = {};
+    // un plancher emporte son lit et son seuil, qu'on récupère aussi
+    const L = [...(p.sorte === 'sol' || p.sorte === 'etage' || p.sorte === 'dalleb' ? ['f', 's'].map(c => this.get(`${c}:${p.i},${p.j},${p.n}`)).filter(Boolean) : []), p];
+    for (const q of L) { for (const [o, n] of this.valeur(q)) rendu[o] = (rendu[o] || 0) + n; this.retirer(q); }
+    for (const [o, n] of Object.entries(rendu)) { const pris = this.inv.mettre(o, n); if (n > pris) this.inv.ajouter([{ x: J.x, y: J.y, z: J.z, objet: o, n: n - pris }]); }
+    J.son.jouer('craque'); J.son.jouer('douille'); const k = this.ecrouler(), r = liste(rendu); this.inv.avis(`${r ? 'Récupéré : ' + r : 'Rien à récupérer'}${k ? ` · ${k} pièce${k > 1 ? 's' : ''} effondrée${k > 1 ? 's' : ''}` : ''}`);
   }
   /** Fait tomber tout ce qui n'est plus porté ; renvoie le nombre de pièces perdues. */
   ecrouler() {
@@ -222,14 +306,84 @@ export class Construction {
     for (const p of this.cases.values()) { const ote = this.perdues(p); for (const q of p.planches) if (!ote.has(q)) L[q.m].push(this.matrice(p, q).clone()); }
     L.forEach((l, k) => { let o = this.lots[k]; if (!o || o.instanceMatrix.count < l.length) { if (o) { this.groupe.remove(o); o.dispose(); } o = this.lots[k] = new THREE.InstancedMesh(this.cube, this.mats[k], Math.max(64, l.length * 2)); o.instanceMatrix.setUsage(THREE.DynamicDrawUsage); o.castShadow = o.receiveShadow = true; o.frustumCulled = false; o.layers.enable(1); this.groupe.add(o); } l.forEach((m, i) => o.setMatrixAt(i, m)); o.count = l.length; o.visible = l.length > 0; o.instanceMatrix.needsUpdate = true; o.computeBoundingSphere(); });
   }
-  cacher() { if (this.fantome) this.fantome.visible = false; }
+  cacher() { if (this.fantome) this.fantome.visible = false; if (this.fantomeE) this.fantomeE.visible = false; }
   /** Le fantôme vert, rouge ou jaune de la pièce visée, et le texte d'invite. */
   apercu() {
-    const B = this.B; if (!B || !this.choix || !this.pret) return this.cacher(); const q = this.projet = this.viser(), p = q.piece || q;
+    const B = this.B; if (!B || !this.choix || !this.pret) return this.cacher(); if (this.ens) return this.apercuEnsemble();
+    if (this.fantomeE) this.fantomeE.visible = false; const q = this.projet = this.viser(), p = q.piece || q;
     if (!this.fantome) { this.fantome = new THREE.InstancedMesh(this.cube, B.voiles.oui, 64); this.fantome.frustumCulled = false; this.fantome.renderOrder = 8; this.scene.add(this.fantome); }
     const f = this.fantome; p.planches.slice(0, 64).forEach((c, i) => f.setMatrixAt(i, this.matrice(p, c, q.piece ? 0.035 : 0.012))); f.count = Math.min(64, p.planches.length); f.instanceMatrix.needsUpdate = true; f.material = B.voiles[q.piece ? 'demonter' : q.raison ? 'non' : 'oui']; f.visible = true; B.fantome.visible = false;
     if (q.piece) { const L = [...this.cases.values()].filter(c => c !== p), n = L.length - this.soutenues(L).size; B.texte = `Démonter : ${PIECES[p.sorte].nom.toLowerCase()}${p.pv < p.max ? ` (état ${Math.ceil(p.pv / p.max * 100)} %)` : ''}${n ? ` · ${n} pièce${n > 1 ? 's' : ''} s’effondrer${n > 1 ? 'ont' : 'a'}` : ''}`; }
-    else B.texte = q.raison || `Poser : ${PIECES[q.sorte].nom.toLowerCase()}${q.n ? `, niveau ${q.n}` : ''} · ${PIECES[q.sorte].cout} planches sur ${this.inv.compter('planches')}`;
+    else B.texte = q.raison || `Poser : ${PIECES[q.sorte].nom.toLowerCase()}${q.n ? `, niveau ${q.n}` : ''} · ${PIECES[q.sorte].cout.planches} planches sur ${this.inv.compter('planches')}`;
+  }
+  // ------------------------------------------------------------------ les bâtiments tout montés
+  /** Depuis le menu de fabrication : le fantôme du bâtiment devant soi. Renvoie un message si on ne peut pas. */
+  projeter(plan) {
+    const J = this.jeu, B = this.B; if (!B || J.mode !== 'pied' || J.transition) return 'Pas maintenant'; const m = this.manque(plan.cout); if (m) return m;
+    this.choix = 'ensemble'; /* barricades.js s’efface tant qu’une pièce est en main */ this.ens = { plan, rot: 0, t: -9, cle: '', q: null }; this.ouvert = true; B.ouvrir(); this.apercu();
+  }
+  lacher() { this.ens = null; this.choix = null; if (this.fantomeE) this.fantomeE.visible = false; }
+  annuler() { this.lacher(); this.B.fermer(); }
+  /** Où irait le bâtiment : devant le personnage, sur la grille ; d : vers où va sa profondeur (façade vers soi tant qu'on n'a pas tourné). */
+  emplacement() {
+    const J = this.jeu, { plan, rot } = this.ens, fx = Math.sin(J.cy), fz = Math.cos(J.cy), face = Math.abs(fz) >= Math.abs(fx) ? (fz >= 0 ? 0 : 2) : (fx >= 0 ? 1 : 3), d = (face + rot) % 4;
+    const wx = d % 2 ? plan.D : plan.W, wz = d % 2 ? plan.W : plan.D, M = 1.5; let i0 = Math.round(J.x / CASE - wx / 2), j0 = Math.round(J.z / CASE - wz / 2);
+    if (face === 0) j0 = Math.ceil((J.z + M) / CASE); else if (face === 2) j0 = Math.floor((J.z - M) / CASE) - wz; else if (face === 1) i0 = Math.ceil((J.x + M) / CASE); else i0 = Math.floor((J.x - M) / CASE) - wx;
+    return { plan, d, i0, j0, wx, wz, zone: { x0: i0 * CASE, x1: (i0 + wx) * CASE, z0: j0 * CASE, z1: (j0 + wz) * CASE }, cle: `${i0},${j0},${d}` };
+  }
+  /** Les pièces du plan à leur place sur la grille. */
+  disposer({ plan, d, i0, j0 }) {
+    const { W, D } = plan, cellule = (a, b) => d === 0 ? [i0 + a, j0 + b] : d === 1 ? [i0 + b, j0 + W - 1 - a] : d === 2 ? [i0 + W - 1 - a, j0 + D - 1 - b] : [i0 + D - 1 - b, j0 + a];
+    return plan.pieces.map(p => {
+      const [i, j] = cellule(p.a, p.b), q = { sorte: p.sorte, i, j, n: p.n, o: (d + (p.vers || 0)) % 4, s: p.s ?? 1 };
+      if (p.cote) { const [vx, vz] = DIRS[(d + COTES[p.cote]) % 4]; q.o = vx ? 'z' : 'x'; q.i = i + (vx > 0 ? 1 : 0); q.j = j + (vz > 0 ? 1 : 0); q.s = (vx + vz) * (battante(p.sorte) ? -1 : 1); }
+      return q;
+    });
+  }
+  /** Le plan posé là : { formes, raison } ; tout est vérifié avant de rien payer. */
+  juger(E = this.emplacement()) {
+    const J = this.jeu, { plan, zone } = E, h = (x, z) => this.monde.hauteur(x, z), Q = this.disposer(E);
+    const releve = z => { let bas = 1e9, haut = -1e9; for (let x = z.x0; ; x = Math.min(z.x1, x + 0.5)) { for (let w = z.z0; ; w = Math.min(z.z1, w + 0.5)) { const t = h(x, w); bas = Math.min(bas, t); haut = Math.max(haut, t); if (w >= z.z1) break; } if (x >= z.x1) break; } return { bas, haut }; };
+    const T = releve(zone), base = T.haut + 0.08, porte = Q.find(q => seuil(q.sorte)), [vx, vz] = DIRS[porte.o], pied = h((porte.i + 0.5) * CASE + vx * 2.7, (porte.j + 0.5) * CASE + vz * 2.7);
+    const formes = Q.map(q => forme({ ...q, base, bas: seuil(q.sorte) ? pied : releve({ x0: q.i * CASE, x1: (q.i + 1) * CASE, z0: q.j * CASE, z1: (q.j + 1) * CASE }).bas }));
+    return { ...E, base, formes, raison: this.obstacleA(E, formes, T, base, porte, pied) };
+  }
+  obstacleA({ plan, zone, i0, j0, wx, wz }, formes, T, base, porte, pied) {
+    const J = this.jeu, sommet = base + plan.etages * ETAGE + 1.2, marge = (a, m) => ({ x0: a.x0 - m, x1: a.x1 + m, z0: a.z0 - m, z1: a.z1 + m }), large = marge(zone, plan.pieces.some(p => p.sorte === 'murb') ? 0.55 : 0.12), rampe = formes.find(f => seuil(f.sorte)).sol, devant = marge(rampe, -0.1);
+    for (let x = zone.x0; x <= zone.x1; x += CASE) for (let z = zone.z0; z <= zone.z1; z += CASE) if (village(x, z, 4)) return 'On ne construit pas chez les autres';
+    if (J.portes?.emprises.some(([x0, x1, z0, z1]) => croise({ x0: x0 + VILLE.x, x1: x1 + VILLE.x, z0: z0 + VILLE.z, z1: z1 + VILLE.z }, large))) return 'Pas à l’intérieur d’un bâtiment';
+    // rien de déjà bâti : ni dans les cases, ni sur leurs bords, ni là où descend le seuil
+    const pris = (i, j, murs) => { for (let n = 0; n <= HMAX + 1; n++) if (['p', 'e', 'f', 's'].some(c => this.get(`${c}:${i},${j},${n}`)) || murs && [`m:x,${i},${j},${n}`, `m:x,${i},${j + 1},${n}`, `m:z,${i},${j},${n}`, `m:z,${i + 1},${j},${n}`].some(c => this.get(c))) return true; return false; };
+    for (let i = i0; i < i0 + wx; i++) for (let j = j0; j < j0 + wz; j++) if (pris(i, j, true)) return 'Une construction occupe la place';
+    { const [vx, vz] = DIRS[porte.o]; if (pris(porte.i + vx, porte.j + vz, false) || [...this.cases.values()].some(p => seuil(p.sorte) && croise(p.sol, large))) return 'Une construction occupe la place'; }
+    if (this.B.pieces.some(p => Math.abs(p.y - base) < 3 && (croise(p.bloc, large) || croise(p.bloc, devant)))) return 'Une barricade occupe la place';
+    if (base - T.bas > 1.7) return 'Le terrain est trop pentu';
+    if (base - J.y > 1.2 || J.y - base > 1.2) return 'Tu n’es pas au niveau du terrain à bâtir';
+    if (base - pied > 0.95) return 'La porte donnerait dans le vide : tourne (R) ou déplace-toi';
+    if (pied - base > 0.1 || this.monde.hauteur((devant.x0 + devant.x1) / 2, (devant.z0 + devant.z1) / 2) - base > 0.15) return 'Le terrain remonte devant la porte : tourne (R)';
+    if (this.encombre(large, base + 0.35, sommet) || this.encombre(devant, pied + 0.35, pied + 1.9)) return 'Le décor occupe la place';
+    // les branches basses traverseraient les murs : on ne se colle pas aux arbres
+    if (this.monde.troncs.some(o => dist(large, o.x, o.z) < o.r + 1.6)) return 'Un arbre est trop près : abats-le ou éloigne-toi';
+    const sur = (x, z, r) => dist(zone, x, z) < r || dist(rampe, x, z) < r;
+    if (sur(J.x, J.z, 0.4)) return 'Recule : tu es sur l’emplacement';
+    if (J.horde?.L.some(m => m.etat !== 'mort' && Math.abs(m.y - base) < 2 && sur(m.x, m.z, 0.45))) return 'Un mort est sur l’emplacement';
+    { const P = J.pickup, s = Math.sin(P.cap), c = Math.cos(P.cap); if (Math.abs(P.y - base) < 2.5) for (let u = -1; u <= 1; u += 0.5) for (let v = -2.65; v <= 2.8; v += 0.45) if (sur(P.x + u * c + v * s, P.z - u * s + v * c, 0.1)) return 'Le pick-up gêne'; }
+    if (this.inv.objets.some(o => o.y > T.bas - 0.8 && o.y < sommet && sur(o.x, o.z, 0.1))) return 'Un objet est posé là : ramasse-le d’abord';
+    { const o = V(J.x, J.y + 1.4, J.z), d = V(clamp(J.x, zone.x0, zone.x1), base + 1.4, clamp(J.z, zone.z0, zone.z1)).sub(o), l = d.length(); if (l > 0.3 && this.monde.libre(o, d.divideScalar(l), l, 0.01) < l - 0.3) return 'Un mur te sépare de l’emplacement'; }
+    const S = this.soutenues([...this.cases.values(), ...formes]); if (formes.some(f => !S.has(f))) return 'Ça ne tiendrait pas ici';
+    return this.manque(plan.cout);
+  }
+  apercuEnsemble() {
+    const B = this.B, E = this.ens, J = this.jeu, place = this.emplacement(); if (this.fantome) this.fantome.visible = false; B.fantome.visible = false;
+    const neuf = place.cle !== E.cle; if (neuf || J.temps - E.t > 0.25) { E.t = J.temps; E.cle = place.cle; const q = this.juger(place), bouge = neuf || q.base !== E.q?.base; E.q = q;
+      if (bouge) { const n = q.formes.reduce((s, f) => s + f.planches.length, 0); let g = this.fantomeE; if (!g || g.instanceMatrix.count < n) { if (g) { this.scene.remove(g); g.dispose(); } g = this.fantomeE = new THREE.InstancedMesh(this.cube, B.voiles.oui, n + 200); g.frustumCulled = false; g.renderOrder = 8; this.scene.add(g); } let k = 0; for (const f of q.formes) for (const c of f.planches) g.setMatrixAt(k++, this.matrice(f, c, 0.01)); g.count = k; g.instanceMatrix.needsUpdate = true; } }
+    this.voiles ||= Object.fromEntries(['oui', 'non'].map(k => { const m = B.voiles[k].clone(); m.opacity = 0.1; return [k, m]; })); this.fantomeE.material = this.voiles[E.q.raison ? 'non' : 'oui']; this.fantomeE.visible = true;
+    B.texte = (E.q.raison || `${E.plan.nom} : ${liste(E.plan.cout)} · E ou clic : monter`) + ' · R : tourner · clic droit : annuler';
+  }
+  monter() {
+    const J = this.jeu, q = this.juger(); if (q.raison) { J.son.jouer('vide'); return this.inv.avis(q.raison); }
+    this.payer(q.plan.cout); for (const f of q.formes) this.ajouter(f); J.son.jouer('coup'); J.son.jouer('craque'); J.son.jouer('choc', 2); J.horde?.appel((q.zone.x0 + q.zone.x1) / 2, (q.zone.z0 + q.zone.z1) / 2, 16, q.base);
+    this.annuler(); this.inv.avis(`${q.plan.nom} : c’est monté. E ouvre la porte`);
   }
   // ------------------------------------------------------------------ ce que les morts demandent
   /** Proie à un autre niveau : l'escalier à prendre, { droit: point } ou { vers: { x, y, z } }, ou null. */
@@ -245,10 +399,11 @@ export class Construction {
     return { vers: { x: ex, z: ez, y: monte ? m.y : m.y + ETAGE } };
   }
   /** Les portes bâties, pour qu'on puisse les barricader. */
-  entrees() { return [...this.cases.values()].filter(p => p.sorte === 'porte').map(p => ({ x: p.cx, y: p.y, z: p.cz, nx: p.o === 'x' ? 0 : 1, nz: p.o === 'x' ? 1 : 0, l: 2 * LARGE })); }
+  entrees() { return [...this.cases.values()].filter(p => battante(p.sorte)).map(p => ({ x: p.cx, y: p.y, z: p.cz, nx: p.o === 'x' ? 0 : 1, nz: p.o === 'x' ? 1 : 0, l: 2 * LARGE })); }
   // ------------------------------------------------------------------ une image
   maj(dt) {
-    const B = this.B; if (!B) return; const J = this.jeu, actif = B.actif && J.mode === 'pied';
+    this.recup.maj(dt); const B = this.B; if (!B) return; const J = this.jeu, actif = B.actif && J.mode === 'pied';
+    if (this.ens && (!B.actif || J.mode === 'volant')) this.lacher(); /* la pause ne fait rien lâcher */
     if (actif && !this.ouvert) this.inv.avis(AIDE); this.ouvert = actif;
     const P = J.pickup, volant = J.mode === 'volant' && P.choc > 1.2;
     for (const p of this.cases.values()) {
@@ -257,15 +412,15 @@ export class Construction {
       if (volant && paroi(p.sorte) && [1.62, 0, -1.62].some(k => p.boites.some(b => !b.off && b.y1 > P.y + 0.5 && b.y0 < P.y + 1.4 && dist(b, P.x + Math.sin(P.cap) * k, P.z + Math.cos(P.cap) * k) < 1.15))) this.frapper(p, P.choc * 2);
     }
     if (actif && this.choix) this.apercu(); else { this.cacher(); if (actif && B.texte) B.texte += ' · 3 à 9 : maison'; }
-    if (this.sale) this.dessiner();
+    if (this.aDegager.length) this.degager(); if (this.sale) this.dessiner();
   }
   // ------------------------------------------------------------------ sauvegarde
   etat() {
     const a = x => Math.round(x * 1000) / 1000;
-    return { p: [...this.cases.values()].map(p => [p.sorte, p.i, p.j, p.n, p.o, a(p.base), a(p.bas), p.s, p.pv, p.action?.ouverte ? 1 : 0]), b: (this.B?.pieces || []).map(p => [p.sorte, a(p.x), a(p.y), a(p.z), p.axe, a(p.l), p.cout, p.pv]) };
+    return { r: this.recup.etat(), p: [...this.cases.values()].map(p => [p.sorte, p.i, p.j, p.n, p.o, a(p.base), a(p.bas), p.s, p.pv, p.action?.ouverte ? 1 : 0]), b: (this.B?.pieces || []).map(p => [p.sorte, a(p.x), a(p.y), a(p.z), p.axe, a(p.l), p.cout, p.pv]) };
   }
   restaurer(e) {
-    if (!e || !this.B) return; for (const p of [...this.cases.values()]) this.retirer(p); for (const p of [...this.B.pieces]) this.B.retirer(p);
+    this.recup.restaurer(e?.r); if (!e || !this.B) return; for (const p of [...this.cases.values()]) this.retirer(p); for (const p of [...this.B.pieces]) this.B.retirer(p);
     for (const [sorte, i, j, n, o, base, bas, s, pv, ouverte] of e.p || []) if (PIECES[sorte]) this.ajouter(forme({ sorte, i, j, n, o, base, bas, s }), pv, !!ouverte);
     for (const [sorte, x, y, z, axe, l, cout, pv] of e.b || []) this.B.creer({ sorte, x, y, z, axe, l, cout }, pv);
   }
