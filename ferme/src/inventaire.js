@@ -43,6 +43,11 @@ const VILLE = [
   [311.6, 0.15, -49.8, 'arbalete', 1], [312.4, 0.15, -49.8, 'carreaux', 4], [312.5, 0.17, -9.0, 'pompe', 1], [311.6, 0.17, -9.0, 'chevrotine', 12], [315, 0.17, -23.4, 'carabine', 1], [315, 0.17, -22.4, 'balles', 10], [297.5, 0.17, -19.2, 'mitraillette', 1],
   [308.8, 0.15, -51.0, 'ferraille', 6], [327, 0.01, -33, 'ferraille', 8], [338, -0.03, -37.4, 'ferraille', 7], [300, 0.17, -10.8, 'ferraille', 8], [312.5, 0.17, -20.8, 'ferraille', 9], [352, 0.15, -33, 'chevrotine', 6]];
 export const ICONES = {
+  cabane: '<path d="M4 11h16v10H4z" fill="#a47c4c"/><path d="M2 12l10-9 10 9z" fill="#8a4630"/><path d="M7 14h4v7H7z" fill="#593a26"/><path d="M14 14h4v3h-4z" fill="#cfd9b4"/>',
+  maison: '<path d="M2 11h20v10H2z" fill="#a47c4c"/><path d="M1 12l5-7h12l5 7z" fill="#8a4630"/><path d="M10 14h4v7h-4z" fill="#593a26"/><path d="M4 14h4v3H4zM16 14h4v3h-4z" fill="#cfd9b4"/>',
+  etage: '<path d="M4 8h16v14H4z" fill="#a47c4c"/><path d="M2 9l10-8 10 8z" fill="#8a4630"/><path d="M10 16h4v6h-4z" fill="#593a26"/><path d="M6 11h4v3H6zM14 11h4v3h-4zM6 16h3v3H6zM15 16h3v3h-3z" fill="#cfd9b4"/>',
+  bunker: '<path d="M1 21l4-8h14l4 8z" fill="#6a4a2c"/><path d="M5 8h14v13H5z" fill="#8f8c84"/><path d="M4 6h16v3H4z" fill="#6c6a64"/><path d="M10 13h5v8h-5z" fill="#465052"/><path d="M6 12h3v1.5H6z" fill="#1a1a18"/>',
+  fortin: '<path d="M0 21l3-8h18l3 8z" fill="#6a4a2c"/><path d="M3 8h18v13H3z" fill="#8f8c84"/><path d="M2 6h20v3H2z" fill="#6c6a64"/><path d="M10 13h4v8h-4z" fill="#465052"/><path d="M5 12h3v1.5H5zM16 12h3v1.5h-3z" fill="#1a1a18"/>',
   bandage: '<circle cx="12" cy="12" r="9" fill="#e9e4d6"/><path d="M10 6h4v4h4v4h-4v4h-4v-4H6v-4h4z" fill="#b3261e"/>',
   conserve: '<rect x="6" y="4" width="12" height="16" rx="2" fill="#a9a9a4"/><rect x="6" y="8" width="12" height="8" fill="#b4542c"/>',
   eau: '<path d="M10 2h4v4l2 3v11a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2V9l2-3z" fill="#6fa8c9"/><path d="M8 12h8v5H8z" fill="#e9e4d6"/>',

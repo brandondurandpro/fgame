@@ -7,6 +7,7 @@ import { V, Lot, hasard, bruit, fbm, clamp, lerp, doux, suite, teinte, arrondi, 
 import { creerCommerces } from './commerces.js';
 import { creerRues } from './rues.js';
 import { VILLE, ILOTS, TROTTOIR, bordIlot } from './relief.js';
+import { EPAVES } from './registre.js';
 import { IMMEUBLES } from './plan.js';
 import { creerBourg } from './bourg.js';
 import { creerSpirale } from './spirale.js';
@@ -202,7 +203,7 @@ export async function creerVille(M, T, A, sol, qualite, camion) {
   // ---- épaves : le même pick-up, dégrossi et rongé par la rouille
   { await MeshoptSimplifier.ready; const PO = [[-31, -4.7, PI / 2 + 0.05, '#8a5a3c', -0.13], [-46, -4.9, PI / 2 - 0.04, '#5f4a3c', -0.10], [21.5, 5.0, -PI / 2 + 0.1, '#7c8078', -0.14], [38, -4.4, PI / 2 + 0.12, '#75553b', -0.12], [3.0, 24, PI + 0.07, '#6d5a44', -0.13], [2.9, 40, 0.05, '#7a6a58', -0.10], [66, 4.6, -PI / 2, '#6d3e2a', -0.12]], q4 = new THREE.Quaternion(), mats = PO.map(([u, v, ry, , y]) => new THREE.Matrix4().compose(V(u, H(u, v) + y, v), q4.setFromEuler(new THREE.Euler(r.pm(0.03), ry, r.pm(0.035), 'YXZ')), V(1, 1, 1)).clone()), cou = PO.map(p => new THREE.Color(p[3])), inv = new THREE.Matrix4().copy(camion.matrixWorld).invert(), max = { low: 9000, med: 16000, high: 26000, ultra: 60000 }[qualite], P = []; camion.traverse(o => { if (o.isMesh) P.push(o); }); const tot = P.reduce((s, o) => s + o.geometry.index.count / 3, 0);
     for (const o of P) { const metal = o.geometry.attributes.aU && /toles|roue|volant/.test(o.name); let ge = o.geometry; const nb = ge.index.count, a = ge.attributes.position; if (tot > max && nb > 1500) { const [ix] = MeshoptSimplifier.simplify(new Uint32Array(ge.index.array), new Float32Array(a.array), 3, Math.floor(nb * max / tot / 3) * 3, 0.02, ['LockBorder'].slice(1)); ge = ge.clone(); ge.setIndex(new THREE.BufferAttribute(new Uint32Array(ix), 1)); } const lo = new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld), im = new THREE.InstancedMesh(ge, metal ? M.epave : o.name === 'pare-brise' ? M.vitreCamion : o.material.transparent ? o.material : /plancher/.test(o.name) ? M.bois : M.noir, PO.length); mats.forEach((m, i) => { im.setMatrixAt(i, new THREE.Matrix4().multiplyMatrices(m, lo)); if (metal) im.setColorAt(i, cou[i]); }); im.castShadow = !o.material.transparent; im.receiveShadow = true; im.renderOrder = o.renderOrder; im.name = 'epave'; im.computeBoundingSphere(); g.add(im); }
-    for (const [u, v, ry] of PO) { const c = Math.abs(Math.sin(ry)) > 0.7; solide(u - (c ? 2.4 : 1), u + (c ? 2.4 : 1), v - (c ? 1 : 2.4), v + (c ? 1 : 2.4), 1.5); } }
+    for (const [u, v, ry] of PO) { EPAVES.push([u + VILLE.x, v + VILLE.z, 1, 2.4, ry]); const c = Math.abs(Math.sin(ry)) > 0.7; solide(u - (c ? 2.4 : 1), u + (c ? 2.4 : 1), v - (c ? 1 : 2.4), v + (c ? 1 : 2.4), 1.5); } }
 
   // ---- objets scannés
   for (const [u, v, ry] of [[9.0, 11.6, 0.1], [12.4, 9.4, PI / 2 + 0.06], [15.6, 9.2, PI / 2 - 0.08], [19.4, 9.6, PI / 2 + 0.2], [7.7, 30, 0.05], [7.6, 33.4, -0.1], [95.2, -6.1, 0.3], [97, -3.5, -0.2], [96.5, 4.4, 0.1], [-13, 60, PI / 2], [-6, 61, PI / 2 + 0.1], [1, 60.5, PI / 2 - 0.1]]) pose('concrete_road_barrier', u, v, ry, { c: 0.6 });
