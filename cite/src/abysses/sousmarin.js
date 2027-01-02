@@ -12,7 +12,7 @@ import { lot, boite, cyl, tige } from './outils.js';
 
 export { AMARRAGE };
 // le volume du vaisseau : des sphères [x, y, z, rayon] autour de son centre
-const SPHERES = [[0, 0, -3.35, 1.5], [0, 0, -1.15, 1.75], [0, 0, 1.2, 1.75], [0, 0, 3.4, 1.6], [2.85, 0.1, 2.4, 0.9], [-2.85, 0.1, 2.4, 0.9]];
+export const SPHERES = [[0, 0, -3.35, 1.5], [0, 0, -1.15, 1.75], [0, 0, 1.2, 1.75], [0, 0, 3.4, 1.6], [2.85, 0.1, 2.4, 0.9], [-2.85, 0.1, 2.4, 0.9]];
 const FLOTTAISON = -0.7;                  // hauteur du centre une fois mis à l'eau
 const dansPuits = (x, z, m = 0) => x > PUITS.x0 - m && x < PUITS.x1 + m && z > PUITS.z0 - m && z < PUITS.z1 + m;
 const doux = k => { k = clamp(k, 0, 1); return k * k * (3 - 2 * k); };
@@ -35,7 +35,7 @@ function volumesBase() {
 
 const n2 = { x: 0, y: 0, z: 0 };
 /** Si la sphère (p, r) mord le volume, renvoie le déplacement qui l'en sort, sinon null. */
-function sortir(s, x, y, z, r) {
+export function sortir(s, x, y, z, r) {
   if (s.t === 'sphere') {
     const dx = x - s.x, dy = y - s.y, dz = z - s.z, m = r + s.r, d2 = dx * dx + dy * dy + dz * dz;
     if (d2 >= m * m) return null;
@@ -131,19 +131,25 @@ export function creerSousMarin({ scene, eau, atelier, relief, solides }) {
     vue: 'cockpit', projecteurs: true, pilote: false, chocs: 0, vitesse: 0,
     /** 'quai' | 'fermeture' | 'vol' | 'approche' | 'ouverture' ; rampe 1 = posée sur le quai ; nacelles 1 = déployées. */
     phase: 'quai', temps: 0, rampe: 1, nacelles: 0, cradle: 1,
+    /** 'puits' (le berceau de la base) ou 'hangar' (la ville, voir envol.js). pose : à terre, en attente. */
+    lieuQuai: 'puits', declivite: 0.06, pose: false,
   };
-  const depart = new THREE.Vector3(); let departYaw = 0, departPitch = 0, yawPrec = 0;
+  // Le ciel au-dessus de la mer, quand l'hôte le fournit (envol.js) : { collisions(etat, avant), camPleine(q),
+  // manoeuvrer(etat, dt, passer), amarrerDirect(etat), instruments() }. Sans lui, on reste sous l'eau.
+  let dehors = null;
+  const enAir = () => !!dehors && etat.pos.y > SURFACE + 0.4;
+  const depart = new THREE.Vector3(), vitesseAvant = new THREE.Vector3(); let departYaw = 0, departPitch = 0, yawPrec = 0;
   const avant = new THREE.Vector3(), cible = new THREE.Vector3(), tmp = new THREE.Vector3(), cam = new THREE.Vector3(), camLisse = new THREE.Vector3(), rel = new THREE.Vector3();
   const versAvant = (yaw, pitch, v) => v.set(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
   const angle = a => Math.atan2(Math.sin(a), Math.cos(a));
   const euler = new THREE.Euler(0, 0, 0, 'YXZ');
 
-  const plafondEn = p => dansPuits(p.x, p.z, 0.3) && p.y < 9 ? -0.25 : SURFACE - 2.6;
-  function collisions() {
+  const plafondEn = p => dansPuits(p.x, p.z, 0.3) && p.y < 9 ? -0.25 : dehors ? Infinity : SURFACE - 2.6;
+  function collisions(avantPas) {
     const p = etat.pos;
     let touche = false;
     euler.set(etat.pitch, etat.yaw, 0);
-    for (let tour = 0; tour < 4; tour++) {
+    for (let tour = 0; tour < 4 && p.y < SURFACE + 4; tour++) {
       let bouge = false;
       for (const [sx, sy, sz, r] of SPHERES) {
         rel.set(sx, sy, sz).applyEuler(euler);
@@ -167,7 +173,9 @@ export function creerSousMarin({ scene, eau, atelier, relief, solides }) {
     }
     if (p.y > plafondEn(p)) p.y = plafondEn(p);
     const dx = p.x - CENTRE.x, dz = p.z - CENTRE.z, d = Math.hypot(dx, dz);
-    if (d > RAYON_MONDE) { p.x = CENTRE.x + dx * RAYON_MONDE / d; p.z = CENTRE.z + dz * RAYON_MONDE / d; }
+    // qui est dans l'eau ne sort pas de la zone
+    if (d > RAYON_MONDE && (!dehors || avantPas.y < SURFACE + 0.2)) { p.x = CENTRE.x + dx * RAYON_MONDE / d; p.z = CENTRE.z + dz * RAYON_MONDE / d; }
+    if (dehors && p.y > SURFACE - 5 && dehors.collisions(etat, avantPas)) touche = true;
     return touche;
   }
 
@@ -185,18 +193,24 @@ export function creerSousMarin({ scene, eau, atelier, relief, solides }) {
     const dy = angle(regard.yaw - etat.yaw), k = Math.min(1, dt * 2.6);
     etat.yaw += dy * k; etat.pitch += (regard.pitch - etat.pitch) * k;
     etat.roulis += (clamp(dy * 0.5, -0.22, 0.22) - etat.roulis) * Math.min(1, dt * 3);
-    const v = (ctl.av || 0) * (ctl.course ? 17 : 8.5) * ((ctl.av || 0) < 0 ? 0.55 : 1);
+    const air = enAir(), av = ctl.av || 0;
+    if (etat.pose) { if (ctl.haut > 0 || av > 0) etat.pose = false; else { etat.vel.set(0, 0, 0); etat.vitesse = 0; return; } }
+    const v = av * (air ? (ctl.course ? 90 : 38) : (ctl.course ? 17 : 8.5)) * (av < 0 ? (air ? 0.25 : 0.55) : 1);
     versAvant(etat.yaw, etat.pitch, avant);
-    cible.copy(avant).multiplyScalar(v); cible.y += (ctl.haut || 0) * (ctl.course ? 7 : 4.5);
-    etat.vel.lerp(cible, Math.min(1, dt * 1.6));
-    const n = Math.max(1, Math.ceil(etat.vel.length() * dt / 0.4));
+    cible.copy(avant).multiplyScalar(v); cible.y += (ctl.haut || 0) * (air ? (ctl.course ? 30 : 13) : (ctl.course ? 7 : 4.5));
+    // en entrant dans l'eau lancé, elle freine fort
+    etat.vel.lerp(cible, Math.min(1, dt * (air ? 1.3 : etat.vel.length() > 20 ? 3.5 : 1.6)));
+    const n = Math.max(1, Math.ceil(etat.vel.length() * dt / (air ? 0.6 : 0.4)));
     let choc = false;
     for (let i = 0; i < n; i++) {
-      tmp.copy(etat.pos);
+      tmp.copy(etat.pos); vitesseAvant.copy(etat.vel);
       etat.pos.addScaledVector(etat.vel, dt / n);
-      if (collisions()) {
+      if (collisions(tmp)) {
         choc = true;
-        etat.vel.copy(cam.copy(etat.pos).sub(tmp).multiplyScalar(n / Math.max(dt, 1e-4))).clampLength(0, 17);
+        etat.vel.copy(cam.copy(etat.pos).sub(tmp).multiplyScalar(n / Math.max(dt, 1e-4))).clampLength(0, air ? 90 : 17);
+        // près de la surface et au-dessus, un choc freine ou arrête, jamais ne lance : une marche franchie (la position
+        // corrigée suffit) deviendrait sinon une vitesse de plusieurs dizaines de mètres par seconde
+        if (dehors && etat.pos.y > SURFACE - 5) for (const k of ['x', 'y', 'z']) etat.vel[k] = clamp(etat.vel[k], Math.min(0, vitesseAvant[k]), Math.max(0, vitesseAvant[k]));
       }
     }
     if (choc) etat.chocs++;
@@ -204,7 +218,7 @@ export function creerSousMarin({ scene, eau, atelier, relief, solides }) {
   }
 
   // ------------------------------------------------ les manœuvres
-  const passer = phase => { etat.phase = phase; etat.temps = 0; etat.vel.set(0, 0, 0); etat.vitesse = 0; depart.copy(etat.pos); departYaw = yawPrec = etat.yaw; departPitch = etat.pitch; };
+  const passer = phase => { etat.phase = phase; etat.temps = 0; etat.vel.set(0, 0, 0); etat.vitesse = 0; etat.pose = false; depart.copy(etat.pos); departYaw = yawPrec = etat.yaw; departPitch = etat.pitch; };
   /** Le pilote s'assied. immediat : déjà en pleine eau (bancs d'essai). */
   function partir(immediat = false) {
     etat.pilote = true; passer(immediat ? 'vol' : 'fermeture');
@@ -213,13 +227,17 @@ export function creerSousMarin({ scene, eau, atelier, relief, solides }) {
   /** Remise au quai sans manœuvre. */
   function amarrerDirect() {
     etat.pilote = false; etat.pos.set(AMARRAGE.x, AMARRAGE.y, AMARRAGE.z); etat.yaw = AMARRAGE.yaw; etat.pitch = etat.roulis = 0;
-    passer('quai'); etat.rampe = 1; etat.nacelles = 0; etat.cradle = 1;
+    passer('quai'); etat.rampe = 1; etat.nacelles = 0; etat.cradle = 1; etat.declivite = 0.06;
+    if (etat.lieuQuai === 'hangar') dehors.amarrerDirect(etat);
   }
-  const amarrer = () => { if (etat.phase === 'vol') passer('approche'); };
+  /** Change le vaisseau de poste, sans manœuvre. */
+  function mouiller(lieu) { etat.lieuQuai = lieu; amarrerDirect(); }
+  const amarrer = (lieu = 'puits') => { if (etat.phase === 'vol') { etat.lieuQuai = lieu; etat.declivite = 0.06; passer('approche'); } };
 
   /** Fait avancer la manœuvre en cours ; renvoie true à l'instant où le vaisseau est de nouveau au quai. */
   function manoeuvrer(dt) {
     const t = (etat.temps += dt), p = etat.pos;
+    if (etat.phase === 'atterrissage' || (etat.lieuQuai === 'hangar' && etat.phase !== 'quai' && etat.phase !== 'vol')) return dehors.manoeuvrer(etat, dt, passer, { pos: depart, yaw: departYaw, pitch: departPitch });
     if (etat.phase === 'fermeture') {
       // la rampe, les nacelles, les bras du berceau rentrent, puis le vaisseau descend
       etat.rampe = 1 - doux(t / 1.8); etat.nacelles = doux((t - 1.3) / 1.3);
@@ -242,11 +260,12 @@ export function creerSousMarin({ scene, eau, atelier, relief, solides }) {
 
   /** La caméra ne doit pas traverser la base, le fond ni les rochers. */
   function camPleine(q) {
+    if (dehors && q.y > SURFACE - 0.6) return dehors.camPleine(q);
     if (q.y < relief(q.x, q.z) + 0.5 || q.y > SURFACE - 0.6) return true;
     return autour(q.x, q.z).some(s => sortir(s, q.x, q.y, q.z, 0.35) !== null);
   }
 
-  let premiere = true;
+  let premiere = true, lisseRelatif = false;
   function cadrer(camera, regard, dt = 1 / 60) {
     const p = etat.pos;
     camera.rotation.set(regard.pitch, regard.yaw, 0, 'YXZ');
@@ -269,9 +288,14 @@ export function creerSousMarin({ scene, eau, atelier, relief, solides }) {
       d = clamp(d, 0.5, 13.5);
       cam.copy(tmp).addScaledVector(avant, -d); cam.y += d * 0.14;
     }
-    if (premiere || camLisse.distanceTo(cam) > 30) { camLisse.copy(cam); premiere = false; }
+    // en l'air, on lisse l'écart au vaisseau : à 300 km/h un lissage absolu le laisserait filer
+    const relatif = enAir();
+    if (relatif) cam.sub(p);
+    if (premiere || relatif !== lisseRelatif || camLisse.distanceTo(cam) > 30) { camLisse.copy(cam); premiere = false; lisseRelatif = relatif; }
     else camLisse.lerp(cam, 1 - Math.exp(-dt * 9));
-    camera.position.copy(camLisse);
+    camera.position.copy(camLisse); if (relatif) camera.position.add(p);
+    // jamais à cheval sur la surface : on est d'un côté ou de l'autre
+    if (dehors && Math.abs(camera.position.y - SURFACE) < 0.45) camera.position.y = SURFACE + (camera.position.y < SURFACE ? -0.45 : 0.45);
     if (puits) camera.lookAt(p.x, p.y + 0.4, p.z);
   }
 
@@ -283,15 +307,17 @@ export function creerSousMarin({ scene, eau, atelier, relief, solides }) {
     const g = toile.getContext('2d'), w = toile.width, h = toile.height;
     g.fillStyle = '#03181f'; g.fillRect(0, 0, w, h);
     g.strokeStyle = '#1c7a8a'; g.lineWidth = 3; g.strokeRect(3, 3, w - 6, h - 6);
-    const ligne = (titre, valeur, x) => { g.textAlign = 'center'; g.fillStyle = '#5fb8c8'; g.font = '22px system-ui, sans-serif'; g.fillText(titre, x, 40); g.fillStyle = '#c8fbff'; g.font = '46px system-ui, sans-serif'; g.fillText(valeur, x, 96); };
-    ligne('PROFONDEUR', `${Math.max(0, SURFACE - etat.pos.y).toFixed(0)} m`, 95);
-    ligne('VITESSE', `${(etat.vitesse * 1.94).toFixed(0)} nd`, 255);
-    ligne('BASE', `${Math.hypot(etat.pos.x - AMARRAGE.x, etat.pos.z - AMARRAGE.z).toFixed(0)} m`, 415);
-    // la flèche vers le puits, par rapport au cap
-    const a = angle(Math.atan2(-(AMARRAGE.x - etat.pos.x), -(AMARRAGE.z - etat.pos.z)) - etat.yaw);
+    const ligne = (titre, valeur, x) => { g.textAlign = 'center'; g.fillStyle = '#5fb8c8'; g.font = '22px system-ui, sans-serif'; g.fillText(titre, x, 40); g.fillStyle = '#c8fbff'; g.font = '46px system-ui, sans-serif'; g.fillText(valeur, x, 96, 146); };
+    const ciel = dehors && (etat.lieuQuai === 'hangar' && etat.phase !== 'vol' || enAir()) ? dehors.instruments(etat) : null;
+    const but = ciel ? ciel.but : AMARRAGE;
+    ligne(ciel ? 'ALTITUDE' : 'PROFONDEUR', `${Math.max(0, ciel ? etat.pos.y - SURFACE : SURFACE - etat.pos.y).toFixed(0)} m`, 95);
+    ligne('VITESSE', ciel ? `${(etat.vitesse * 3.6).toFixed(0)} km/h` : `${(etat.vitesse * 1.94).toFixed(0)} nd`, 255);
+    ligne(ciel ? 'HANGAR' : 'BASE', `${Math.hypot(etat.pos.x - but.x, etat.pos.z - but.z).toFixed(0)} m`, 415);
+    // la flèche vers le puits (ou le hangar), par rapport au cap
+    const a = angle(Math.atan2(-(but.x - etat.pos.x), -(but.z - etat.pos.z)) - etat.yaw);
     g.save(); g.translate(415, 136); g.rotate(-a); g.fillStyle = '#7dffc0'; g.beginPath(); g.moveTo(0, -20); g.lineTo(13, 14); g.lineTo(0, 6); g.lineTo(-13, 14); g.fill(); g.restore();
     g.textAlign = 'left'; g.fillStyle = '#ffc870'; g.font = '22px system-ui, sans-serif';
-    g.fillText(etat.phase === 'vol' || etat.phase === 'quai' ? `Découvertes ${decouverts}/${total}` : etat.phase === 'approche' ? 'Accostage…' : etat.phase === 'ouverture' ? 'Ouverture de la rampe…' : 'Mise à l’eau…', 22, 142);
+    g.fillText(etat.phase === 'vol' || etat.phase === 'quai' ? `Découvertes ${decouverts}/${total}` : etat.phase === 'approche' ? 'Accostage…' : etat.phase === 'ouverture' ? 'Ouverture de la rampe…' : etat.phase === 'atterrissage' ? 'Atterrissage…' : etat.lieuQuai === 'hangar' ? 'Décollage…' : 'Mise à l’eau…', 22, 142);
     tex.needsUpdate = true;
   }
 
@@ -300,18 +326,21 @@ export function creerSousMarin({ scene, eau, atelier, relief, solides }) {
   function actualiser(dt, t, decouverts, total) {
     const p = etat.pos;
     const arrive = manoeuvrer(dt);
-    if (etat.phase === 'vol' && !dansPuits(p.x, p.z) && etat.vitesse < 0.6) p.y += Math.sin(t * 1.1) * 0.12 * dt;
+    if (etat.phase === 'vol' && !etat.pose && !dansPuits(p.x, p.z) && etat.vitesse < 0.6) p.y += Math.sin(t * 1.1) * 0.12 * dt;
     groupe.position.copy(p); groupe.rotation.set(etat.pitch, etat.yaw, etat.roulis);
-    quai.regler(etat.cradle, etat.phase === 'quai' || (etat.phase === 'ouverture' && etat.rampe > 0.9) || (etat.phase === 'fermeture' && etat.rampe > 0.9));
+    if (etat.lieuQuai === 'hangar') quai.regler(0, false);      // parti : les bras du berceau sont rentrés
+    else quai.regler(etat.cradle, etat.phase === 'quai' || (etat.phase === 'ouverture' && etat.rampe > 0.9) || (etat.phase === 'fermeture' && etat.rampe > 0.9));
     const allume = etat.projecteurs && etat.pilote && etat.phase !== 'ouverture';
     if (navire) {
-      navire.rampe(etat.rampe, 0.06); navire.deployer(etat.nacelles);
+      navire.rampe(etat.rampe, etat.declivite); navire.deployer(etat.nacelles);
       groupe.updateMatrixWorld(true);
       inverse.copy(navire.racine.matrixWorld).invert();
       eau.uniforms.uNavireOn.value = 1;
       const u = matiere.userData.u;
       u.uPhares.value = allume ? 1.6 : 0.12;
-      u.uMouille.value = clamp((0.6 - p.y) / 1.0, 0, 1);
+      // mouillé : dehors et sous la surface ; dans le hangar de la base, seulement les pieds dans le bassin
+      const abri = Math.abs(p.x) < 13.2 && p.z > -56.2 && p.z < -31.8 && p.y > PUITS.fond && p.y < 10.5;
+      u.uMouille.value = clamp(abri ? 0.6 - p.y : SURFACE + 0.5 - p.y, 0, 1);
       // son ombre sur le pont et sur le bassin, tant qu'il est au berceau
       eau.uniforms.uQuai.value = clamp(1.5 - Math.hypot(p.x - AMARRAGE.x, p.y - AMARRAGE.y, p.z - AMARRAGE.z) * 0.5, 0, 1);
       navire.halosPhares.forEach(h => h.visible = allume);
@@ -328,14 +357,19 @@ export function creerSousMarin({ scene, eau, atelier, relief, solides }) {
   }
 
   /** Vrai si l'accostage automatique peut prendre la main : sous le puits ou dedans, à peu près au droit du berceau. */
-  const amarrable = () => etat.phase === 'vol' && Math.abs(etat.pos.x - AMARRAGE.x) < 4.5 && Math.abs(etat.pos.z - AMARRAGE.z) < 4.5 && etat.pos.y > -9.5;
+  const amarrable = () => etat.phase === 'vol' && Math.abs(etat.pos.x - AMARRAGE.x) < 4.5 && Math.abs(etat.pos.z - AMARRAGE.z) < 4.5 && etat.pos.y > -9.5 && etat.pos.y < 1;
 
   /** La prépasse de profondeur ne sert que de près, quand le vaisseau couvre l'écran. */
   const trier = oeil => { const pres = oeil.distanceTo(groupe.position) < 11; for (const p of navire?.prepasses ?? []) p.visible = pres; };
 
   return {
-    trier, etat, groupe, pret, piloter, cadrer, actualiser, amarrable, amarrer, partir, amarrerDirect, camPleine,
-    dansPuits: () => dansPuits(etat.pos.x, etat.pos.z),
+    trier, etat, groupe, pret, piloter, cadrer, actualiser, amarrable, amarrer, partir, amarrerDirect, mouiller, camPleine, passer,
+    /** Le modèle monté (racine, trappe, nacelles…), pour en faire des copies. */
+    get navire() { return navire; },
+    get matiere() { return matiere; },
+    brancher(d) { dehors = d; },
+    recadrer() { premiere = true; },
+    dansPuits: () => dansPuits(etat.pos.x, etat.pos.z) && etat.pos.y < 9,
     dispose() {
       libere = true;
       eau.uniforms.uNavireOn.value = 0;

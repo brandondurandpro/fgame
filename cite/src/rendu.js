@@ -18,6 +18,7 @@ export const OCCLUSION = {
   salle: { k: 0.08, min: 0.25, max: 1.3, fin: 180, force: 0.95 },
   ville: { k: 0.018, min: 2.5, max: 16, fin: 4500, force: 1.1 },
   planete: { k: 0.05, min: 0.3, max: 3, fin: 260, force: 1.1 },
+  abysses: { k: 0.06, min: 0.25, max: 1.2, fin: 32, force: 0.75 },   // éteinte tôt : au loin elle salirait le bleu de l'eau
 };
 
 /**

@@ -13,17 +13,38 @@
   #qualite{left:50%;top:50%;transform:translate(-50%,-50%);width:max-content;max-width:min(420px,calc(100vw - 52px));line-height:1.8}
   #qualite small{display:block;opacity:.75;line-height:1.4;margin-top:6px}
   #invite{left:50%;bottom:56px;transform:translateX(-50%);text-align:center;width:max-content;max-width:min(720px,calc(100vw - 52px))}
+  /* aux commandes, le bandeau remonte dans l'angle : l'écran de bord occupe le bas */
+  #invite.bord{left:auto;right:14px;top:14px;bottom:auto;transform:none;text-align:right;font-size:13px;max-width:min(380px,calc(100vw - 340px))}
+  /* le voile des abysses : opacité et bulles vivent sur le compositeur, même pendant que la carte se construit */
+  /* le Cauri traverse la surface : l'eau passe devant les yeux, puis des gouttes restent sur le pare-brise */
+  #mouille{position:fixed;inset:0;z-index:1;pointer-events:none;opacity:0;background:radial-gradient(120% 90% at 50% 40%,rgba(210,240,255,.9),rgba(40,130,170,.85) 55%,rgba(6,50,80,.92))}
+  #mouille.actif{animation:mouille .75s ease-out}
+  @keyframes mouille{0%{opacity:.85}25%{opacity:.6}100%{opacity:0}}
+  #gouttes{position:fixed;inset:0;width:100%;height:100%;z-index:1;pointer-events:none}
+  #voile{position:fixed;inset:0;z-index:5;overflow:hidden;pointer-events:none;display:grid;place-content:center;
+    background:radial-gradient(circle at 50% 35%,#0a5360,#042a35 55%,#01121a);opacity:0;transition:opacity .45s ease}
+  #voile.plein{opacity:1}
+  #voile b,#voile small{position:relative;text-align:center;text-shadow:0 1px 8px #000}
+  #voile b{font-size:22px;font-weight:600;letter-spacing:.04em} #voile small{font-size:13px;opacity:.8;min-height:20px;margin-top:8px}
+  #voile i{position:absolute;left:0;top:0;width:100%;height:calc(100% + 240px);opacity:.5;will-change:transform;animation:bulles 1.1s linear infinite;
+    background-image:radial-gradient(circle at 20px 30px,#bff4ff 0 2.5px,transparent 3.5px),radial-gradient(circle at 130px 170px,#8fdfee 0 4px,transparent 5px),radial-gradient(circle at 75px 110px,#dffaff 0 1.5px,transparent 2.5px);
+    background-size:170px 240px,230px 240px,110px 240px}
+  #voile i+i{opacity:.28;animation-duration:1.9s;background-position:60px 40px,20px 90px,45px 10px}
+  #voile[data-sens="remontee"] i{animation-direction:reverse}
+  @keyframes bulles{from{transform:translateY(0)}to{transform:translateY(-240px)}}
 </style>
 <script type="importmap">{"imports":{"three":"../vendor/three/build/three.module.js","three/addons/":"../vendor/three/jsm/"}}</script>
 </head>
 <body>
 <div id="loading"><h1>Néréide</h1><div id="label">Génération…</div></div>
+<canvas id="gouttes" hidden></canvas><div id="mouille"></div>
 <div id="hud" hidden>
   <div id="title" class="panel"><b>Néréide, la cité sur l'océan</b><div id="status"></div><a href="../">← Tous les jeux</a></div>
   <div id="help" class="panel"></div>
   <div id="invite" class="panel" hidden></div>
   <div id="qualite" class="panel" hidden></div>
 </div>
+<div id="voile" hidden><i></i><i></i><b></b><small></small></div>
 <script type="module" src="./src/main.js"></script>
 </body>
 </html>

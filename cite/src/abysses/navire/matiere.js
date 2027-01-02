@@ -1,8 +1,9 @@
 // La matière du vaisseau et de la base : un seul PBR, en repère de l'objet (la texture ne « nage » pas quand il bouge).
 // Par zone : teinte, rugosité, métal. Par-dessus : grain de fonderie, nuages et mouchetures, rayures, coulures,
 // arêtes saillantes mises à nu, crasse des angles rentrants, arrondi simulé des arêtes (normale), caillebotis.
-// Trois variantes : le vaisseau (lampes de cabine, puis lampes de la base à quai ou projecteurs sous l'eau),
-// l'intérieur de la base (lampes des pièces) et l'extérieur (projecteurs, caustiques, couleur de l'eau).
+// Quatre variantes : le vaisseau (lampes de cabine, puis lampes de la base à quai ou projecteurs sous l'eau),
+// l'intérieur de la base (lampes des pièces), l'extérieur (projecteurs, caustiques, couleur de l'eau) et le
+// vaisseau à l'air libre (soleil de la ville, brume, eau qui ruisselle, lampes du hangar ; copies instanciées).
 import * as THREE from 'three';
 import { rng } from '../../../../src/util.js';
 import { bruit, normales } from '../../mondes/textures.js';
@@ -86,15 +87,17 @@ export function creerAtelier(eau, aniso = 8) {
 }
 
 function creerMatiere(eau, communes, mode) {
-  const u = eau.uniforms, navire = mode === 'navire';
+  const u = eau.uniforms, navire = mode === 'navire' || mode === 'air', air = mode === 'air';
   const propres = {
     ...communes,
     uCabPos: { value: [[0, 2.25, -0.15, 3.2], [0, 2.25, 2.2, 3.4], [0, 2.0, -2.7, 2.4], [0, 1.6, 3.5, 2.6]].map(v => new THREE.Vector4(...v)) },
     uCabCol: { value: [[2.9, 2.4, 1.8], [3.1, 2.55, 1.9], [1.1, 2.3, 2.9], [2.7, 2.1, 1.4]].map(v => new THREE.Vector3(...v)) },
     uCabine: { value: 1 }, uPhares: { value: navire ? 0.15 : 1 }, uMouille: { value: mode === 'exterieur' ? 1 : 0 }, uGris: { value: 0 },
+    // à l'air : l'eau qui ruisselle (0..1), son horloge, et les lampes du hangar { xyz monde, portée }
+    ...(air && { uRuis: { value: 0 }, uTAir: { value: 0 }, uHgPos: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, -1e4, 0, 1)) }, uHgCol: { value: Array.from({ length: 6 }, () => new THREE.Vector3()) } }),
   };
   const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 1, envMapIntensity: 0.7 });
-  mat.fog = false;
+  mat.fog = air;
   mat.defines = { ...mat.defines, [mode.toUpperCase()]: '' };
   mat.onBeforeCompile = s => {
     Object.assign(s.uniforms, u, propres);
@@ -103,7 +106,11 @@ function creerMatiere(eau, communes, mode) {
       ` + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
         vZone = zone; vD = aD; vC = aC; vN0 = normalMatrix * aN0; vN1 = normalMatrix * aN1; vN2 = normalMatrix * aN2;
         vNL = normalMatrix * normal; vObj = position; vObjN = normal;
-        vMonde = (modelMatrix * vec4(position, 1.0)).xyz;`);
+        #ifdef USE_INSTANCING
+          vMonde = (modelMatrix * instanceMatrix * vec4(position, 1.0)).xyz;      // instances : translations pures
+        #else
+          vMonde = (modelMatrix * vec4(position, 1.0)).xyz;
+        #endif`);
     const decl = `
       uniform float uT, uDehors, uCabine, uPhares, uMouille, uGris; uniform vec3 uSoleil; uniform sampler2D uCaust, uDetail, uGrain;
       uniform vec3 uTeinte[${NZ}], uLum[${NZ}]; uniform vec4 uRM[${NZ}]; uniform vec4 uCabPos[4]; uniform vec3 uCabCol[4];
@@ -122,6 +129,9 @@ function creerMatiere(eau, communes, mode) {
         return s;
       }
       float gris(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
+      #ifdef AIR
+        uniform float uRuis, uTAir; uniform vec4 uHgPos[6]; uniform vec3 uHgCol[6];
+      #endif
     `;
     s.fragmentShader = decl + s.fragmentShader
       .replace('#include <map_fragment>', `
@@ -174,6 +184,14 @@ function creerMatiere(eau, communes, mode) {
           }
         }
         if (uGris > 0.5 && mat0) { base = vec3(0.22); rugo = 0.65; metal = 0.05; usure = 0.0; }
+        #ifdef AIR
+        if (uRuis > 0.0 && zi < 10) {     // au sortir de l'eau : la coque trempée, des filets qui descendent
+          float col = floor((vObj.x + vObj.z) * 9.0), h = fract(sin(col * 127.1) * 43758.5453);
+          float filet = smoothstep(0.55, 1.0, fract(vObj.y * (0.5 + h * 0.7) + uTAir * (0.35 + h * 0.6) + h * 7.0)) * step(0.35, h);
+          base *= 1.0 - uRuis * (0.28 - filet * 0.22);
+          rugo = mix(rugo, 0.1 + 0.1 * (1.0 - filet), uRuis * (0.65 + 0.35 * filet));
+        }
+        #endif
         diffuseColor.rgb = clamp(base, 0.0, 1.0);
       `)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(rugo, 0.16, 1.0);')
@@ -209,7 +227,9 @@ function creerMatiere(eau, communes, mode) {
       .replace('#include <aomap_fragment>', `
         bool cabine = false;
         float quai = 0.0;
-        #if defined(NAVIRE)
+        #if defined(AIR)
+          cabine = zi >= 10 && zi < 20;
+        #elif defined(NAVIRE)
           cabine = zi >= 10 && zi < 20;
           quai = cabine ? 0.0 : 1.0 - uMouille;
         #elif defined(INTERIEUR)
@@ -222,11 +242,13 @@ function creerMatiere(eau, communes, mode) {
         reflectedLight.indirectDiffuse *= mix(1.0, 0.34, quai); reflectedLight.directDiffuse *= mix(1.0, 0.1, quai);
         reflectedLight.indirectSpecular *= mix(1.0, 0.42, quai); reflectedLight.directSpecular *= mix(1.0, 0.1, quai);
         // le bleu ambiant de la mer est neutralisé : l'olive reste olive
+        #ifndef AIR
         {
           vec3 a = max(diffuseColor.rgb, vec3(0.004)), recu = (reflectedLight.indirectDiffuse + reflectedLight.directDiffuse) / a;
           reflectedLight.indirectDiffuse = mix(recu, vec3(gris(recu)), 0.75) * a; reflectedLight.directDiffuse = vec3(0.0);
           reflectedLight.indirectSpecular = mix(reflectedLight.indirectSpecular, vec3(gris(reflectedLight.indirectSpecular)), 0.65);
         }
+        #endif
         float ombre = 1.0 - crasse * 0.45;
         reflectedLight.indirectDiffuse *= ombre; reflectedLight.indirectSpecular *= ombre;
       `)
@@ -250,8 +272,15 @@ function creerMatiere(eau, communes, mode) {
               sp += uCabCol[i] * att * pow(max(dot(nv, normalize(l + oeil)), 0.0), brillant) * nd;
             }
           } else {
+            #ifdef AIR
+            for (int i = 0; i < 6; i++) {
+              vec3 L = uHgPos[i].xyz - vMonde; float l2 = dot(L, L), q = max(0.0, 1.0 - l2 / (uHgPos[i].w * uHgPos[i].w));
+              e += uHgCol[i] * (q * q / (1.0 + l2 * 0.012)) * max(dot(nm, L * inversesqrt(max(l2, 1e-4))), 0.0);
+            }
+            #else
             if (quai > 0.0) { lampes(vMonde, nm, vue, brillant, e, sp); e *= quai; sp *= quai; }
-            #ifndef INTERIEUR
+            #endif
+            #if !defined(INTERIEUR) && !defined(AIR)
             if (uMouille > 0.0) {
               for (int i = 0; i < ${NPROJ}; i++) {
                 vec3 L = vMonde - uProjPos[i].xyz; float l = length(L), p = uProjPos[i].w;
@@ -274,7 +303,7 @@ function creerMatiere(eau, communes, mode) {
           // le rouge se perd le premier avec la distance
           #if defined(EXTERIEUR)
             gl_FragColor.rgb = noyer(gl_FragColor.rgb, vMonde);
-          #else
+          #elif !defined(AIR)
             if (!cabine && (uDehors > 0.5 || (uMouille > 0.5 && vMonde.y < -0.6))) gl_FragColor.rgb = noyer(gl_FragColor.rgb, vMonde);
           #endif
         }

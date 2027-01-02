@@ -8,10 +8,11 @@ import { terrain, grain, semer } from '../mondes/planetes/commun.js';
 import { lot, boite, cyl, tore, tige, TAU } from './outils.js';
 import { SURFACE, COURANT } from './eau.js';
 import { PIECES, ecart, PUITS } from './plan.js';
+import { ZONE, PILOTIS } from '../raccord.js';
 
-export const RAYON_MONDE = 165;
-export const CENTRE = { x: 0, z: -12 };
-export const PILOTIS = [[-46, -24], [46, -28], [-44, 26], [48, 32], [-22, -76], [26, -80], [0, 66], [-80, -4], [82, 6]];
+export const RAYON_MONDE = ZONE.r;
+export const CENTRE = { x: ZONE.x, z: ZONE.z };
+export { PILOTIS };
 
 /** Aires aplanies pour les sites : [x, z, rayon, hauteur]. */
 export const AIRES = [[85, -60, 24, -18.5], [-80, -85, 20, -23], [-92, 62, 26, -19.5], [68, 78, 22, -15.5]];

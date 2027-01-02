@@ -24,5 +24,6 @@ export function creerMer(scene, q) {
   eau.material.fragmentShader = eau.material.fragmentShader.replace('reflectionSample + specularLight * shadowMask, reflectance',
     'reflectionSample * vec3(0.5, 0.68, 0.85) + specularLight * shadowMask, reflectance * 0.85');
   scene.add(eau);
-  return t => { eau.material.uniforms.time.value = t * 0.55; };
+  // h : hauteur de la caméra. Au ras de l'eau (le Cauri qui flotte), la distorsion irait lire hors du miroir.
+  return (t, h = 10) => { eau.material.uniforms.time.value = t * 0.55; eau.material.uniforms.distortionScale.value = 9 * THREE.MathUtils.clamp((h - 0.4) / 3.6, 0.08, 1); };
 }

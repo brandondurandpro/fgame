@@ -3,7 +3,7 @@
 // (cite/abysses.html).
 //
 // API
-//   const a = creerAbysses({ renderer, q = 'high', aniso, joueur, surRemonter, surVue })
+//   const a = creerAbysses({ renderer, q = 'high', aniso, joueur, surRemonter, surVue, chauffe = true })
 //     joueur       celui de creerJoueur(scene, relais) ; son corps est placé dans a.scene (retiré par a.dispose())
 //     surRemonter  () => …   E à l'ascenseur du sas : à l'hôte de ramener le voyageur dans la tour
 //     surVue       ({ yaw, pitch, fov }) => …   la vue doit être réorientée (embarquement, sortie, touche V)
@@ -27,6 +27,11 @@
 //                  sous le puits de lune ou dedans), V, F. Rampe, nacelles, berceau et accostage s'enchaînent seuls.
 //   CREDIT         mention CC BY 4.0 du modèle du vaisseau (cite/modeles/vaisseau.glb), à afficher ; voir CREDITS.md
 //   a.invite(joueur.pos)   → texte HTML à afficher, ou ''
+//   a.presAscenseur(joueur.pos)   vrai à portée de l'ascenseur du sas (l'hôte peut y proposer un choix d'étages)
+//   a.chauffer(camera, paquet?)   dessine tout une fois, pour que la première visite ne saccade pas. Fait seul au
+//                  premier actualiser(), dans la cible courante ; avec chauffe: false, c'est à l'hôte de l'appeler,
+//                  dans la cible où il dessinera le jeu, paquet par paquet de a.paquets() (voir descente.js).
+//   creerAbyssesParEtapes(options, souffler)   la même chose sans figer la page : souffler() attendu entre les étapes
 //   a.sousmarin    { etat: { pos, yaw, pitch, vitesse, vue, projecteurs, phase, rampe, nacelles, … }, groupe }
 //   a.decouvertes  Set des sites visités · a.sites  [{ id, nom, x, y, z, r }]
 //   a.dispose()    libère toute la mémoire de la carte
@@ -66,8 +71,20 @@ function environnement(renderer) {
   return cible;
 }
 
-export function creerAbysses({ renderer, q = 'high', aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy()), joueur = null, surRemonter = () => { }, surVue = () => { } }) {
+export function creerAbysses(options) {
+  const etapes = batir(options);
+  for (;;) { const e = etapes.next(); if (e.done) return e.value; }
+}
+
+/** La même carte, bâtie en plusieurs fois : `souffler` (une promesse) est attendu entre deux étapes, pour que la page vive. */
+export async function creerAbyssesParEtapes(options, souffler) {
+  const etapes = batir(options);
+  for (;;) { const e = etapes.next(); if (e.done) return e.value; await souffler(); }
+}
+
+function* batir({ renderer, q = 'high', aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy()), joueur = null, surRemonter = () => { }, surVue = () => { }, chauffe = true }) {
   const scene = new THREE.Scene(), eau = creerEau(), plan = creerPlan();
+  yield;
   const cible = environnement(renderer);
   scene.environment = cible.texture; scene.environmentIntensity = 0.75;
   scene.add(new THREE.HemisphereLight(0x8fe8ee, 0x35606a, 0.85));
@@ -78,31 +95,38 @@ export function creerAbysses({ renderer, q = 'high', aniso = Math.min(8, rendere
   const ch = chantier();
   const coque = batirCoque({ scene, eau, M, ch, matieres: pieces });
   coque.lier(plan.portes);
+  yield;
   const salles = amenager({ scene, eau, plan, M, ch });
+  yield;
   ch.monter(coque.groupe, pieces);
   ch.bilan.grille = eau.rangerLampes();
+  yield;
   const fonds = batirFonds({ scene, eau, q, aniso });
+  yield;
   const sites = batirSites({ scene, eau, fonds, q, aniso });
   salles.maquette(fonds.relief, sites.sites);
   const faune = batirFaune({ scene, eau, q });
+  yield;
   const sous = creerSousMarin({ scene, eau, atelier, relief: fonds.relief, solides: [...fonds.solides, ...sites.solides] });
 
   const voute = eau.voute(), surface = eau.surface(), rayons = eau.rayons(q === 'low' ? 24 : 46);
   const neige = eau.neige(q === 'low' ? 5000 : q === 'med' ? 10000 : 16000);
   scene.add(voute, surface, rayons, neige);
+  yield;
   eau.uniforms.uCarte.value = carteHangar();
+  yield;
   // le reflet du sol mouillé : photographié dès que le vaisseau est là (pour ne pas l'y inclure)
   let sonde = null;
   const photographier = () => { sonde ??= sonder(renderer, scene, eau, [voute, surface]); };
   photographier();
   if (joueur) scene.add(joueur.corps);
 
-  let t = 0, pilotage = false, message = '', finMessage = 0, refus = 0;
+  let t = 0, pilotage = false, message = '', finMessage = 0, refus = 0, dehors = null;
   const decouvertes = new Set(), taille = new THREE.Vector2();
   const fov = () => pilotage ? (sous.etat.vue === 'cockpit' ? 72 : 62) : (joueur?.etat.vue === 'subj' ? 72 : 62);
   const siege = { x: AMARRAGE.x + SIEGE[0], z: AMARRAGE.z + SIEGE[1] };
   const presDuSiege = p => plan.dansCabine(p.x, p.z) && Math.hypot(p.x - siege.x, p.z - siege.z) < 1.4;
-  const presDeLaRampe = p => p.y < 1.2 && Math.hypot(p.x - AMARRAGE.x, p.z - (PUITS.z1 + 0.4)) < 3;
+  const presDeLaRampe = p => plan.navire.aQuai && p.y < 1.2 && Math.hypot(p.x - AMARRAGE.x, p.z - (PUITS.z1 + 0.4)) < 3;
   let dernierRegard = null;
   const presDeLAscenseur = p => Math.hypot(p.x - ASCENSEUR.x, p.z - ASCENSEUR.z) < 2.7;
   /** La caméra est-elle au sec ? */
@@ -124,7 +148,8 @@ export function creerAbysses({ renderer, q = 'high', aniso = Math.min(8, rendere
     if (!pilotage) return;
     pilotage = false;
     sous.amarrerDirect();
-    plan.navire.aQuai = true;
+    plan.navire.aQuai = sous.etat.lieuQuai === 'puits';
+    if (dehors?.debarquer(regard)) return;              // au hangar de la ville : l'hôte pose le voyageur
     const vue = { yaw: Math.PI, pitch: -0.12, fov: 0 };
     if (joueur) {
       joueur.corps.visible = true;
@@ -142,7 +167,7 @@ export function creerAbysses({ renderer, q = 'high', aniso = Math.min(8, rendere
     if (pilotage) {
       if (code === 'KeyE') {
         if (sous.amarrable()) sous.amarrer();
-        else if (sous.etat.phase === 'vol') refus = t + 3;
+        else if (sous.etat.phase === 'vol' && !dehors?.accoster()) refus = t + 3;
         return true;
       }
       if (code === 'KeyV') { sous.etat.vue = sous.etat.vue === 'cockpit' ? 'ext' : 'cockpit'; surVue({ yaw: regard?.yaw ?? sous.etat.yaw, pitch: regard?.pitch ?? 0, fov: fov() }); return true; }
@@ -164,6 +189,8 @@ export function creerAbysses({ renderer, q = 'high', aniso = Math.min(8, rendere
       if (presDeLAscenseur(pos)) return '<b>E</b> : remonter vers la tour';
       return '';
     }
+    const ciel = dehors?.invite();                        // en surface et au-dessus : l'hôte sait quoi dire
+    if (ciel != null) return `${ciel}<br><small>${CREDIT}</small>`;
     const p = sous.etat.pos, loin = Math.hypot(p.x - AMARRAGE.x, p.z - AMARRAGE.z);
     const lignes = [`<b>Le Cauri</b> · profondeur ${Math.max(0, SURFACE - p.y).toFixed(0)} m · base à ${loin.toFixed(0)} m`];
     if (t < finMessage) lignes.push(message);
@@ -173,6 +200,7 @@ export function creerAbysses({ renderer, q = 'high', aniso = Math.min(8, rendere
     else if (phase === 'ouverture') lignes.push('Ouverture de la rampe…');
     else if (sous.amarrable()) lignes.push('<b>E</b> : accostage automatique');
     else if (sous.dansPuits()) lignes.push('<b>Espace</b> : remonter vers le berceau');
+    else if (dehors && SURFACE - p.y < 14) lignes.push('<b>Espace</b> : sortir de l’eau');
     else if (t < refus) lignes.push('Revenez sous le hangar et remontez par le puits pour sortir');
     else if (loin < 20 && p.y < -3) lignes.push('Le puits de lune est au-dessus de l’anneau de lumière');
     lignes.push(`<b>F</b> projecteurs ${sous.etat.projecteurs ? 'allumés' : 'éteints'} · <b>V</b> ${sous.etat.vue === 'cockpit' ? 'vue extérieure' : 'vue cockpit'}`);
@@ -183,15 +211,20 @@ export function creerAbysses({ renderer, q = 'high', aniso = Math.min(8, rendere
   // Mise en chauffe : le pilote graphique ne finit un nuanceur qu'à sa première image. Sans elle, la première visite
   // se fige plusieurs secondes : on dessine donc tout une fois, dès que le vaisseau est monté.
   let aChauffer = false;
-  const vaisseauMonte = () => { aChauffer = true; };
+  const vaisseauMonte = () => { aChauffer = chauffe; };
   sous.pret?.then(vaisseauMonte, vaisseauMonte);
-  function chauffer(camera) {
+  function chauffer(camera, seules = null) {
     aChauffer = false;
-    const etats = [];
+    const etats = [], matieresVues = seules ? lesMatieres().map(m => [m, m.visible]) : [];
     scene.traverse(o => { if (o.isLight) return; etats.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; });
+    for (const [m] of matieresVues) m.visible = seules.has(m);
     renderer.render(scene, camera);
     for (const [o, v, f] of etats) { o.visible = v; o.frustumCulled = f; }
+    for (const [m, v] of matieresVues) m.visible = v;
   }
+  function lesMatieres() { const l = new Set(); scene.traverse(o => { for (const m of [o.material].flat()) if (m) l.add(m); }); return [...l]; }
+  /** Les matières de la carte par petits paquets : chauffer(camera, paquet) les dessine un à la fois. */
+  function paquets(n = 3) { const l = lesMatieres(); return Array.from({ length: Math.ceil(l.length / n) }, (_, i) => new Set(l.slice(i * n, (i + 1) * n))); }
 
   function actualiser(dt, pos, camera) {
     t += dt;
@@ -227,7 +260,13 @@ export function creerAbysses({ renderer, q = 'high', aniso = Math.min(8, rendere
     get pilotage() { return pilotage; },
     piloter: (dt, ctl, regard) => sous.piloter(dt, ctl, regard),
     cadrer: (camera, regard, dt) => sous.cadrer(camera, regard, dt),
-    embarquer, debarquer, touche, invite, actualiser,
+    embarquer, debarquer, touche, invite, actualiser, chauffer, paquets, presAscenseur: presDeLAscenseur,
+    /** Ouvre le ciel au vaisseau (voir sousmarin.js) ; d ajoute accoster(), invite() et debarquer(regard) → pris en charge. */
+    brancher(d) { dehors = d; sous.brancher(d); },
+    /** Range le vaisseau au mouillage de la base ('puits') ou au hangar de la ville ('hangar'). */
+    mouiller(lieu) { sous.mouiller(lieu); plan.navire.aQuai = lieu === 'puits'; },
+    /** Une matière du vaisseau de plus ('air', pour ses copies dans la ville). */
+    matiere: mode => atelier.matiere(mode),
     dispose() {
       if (joueur) scene.remove(joueur.corps);
       sous.dispose();

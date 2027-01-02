@@ -1,6 +1,8 @@
 // Le plan de la base sous-marine et sa physique. Aucun rendu ici : les mêmes polygones servent au décor (base.js)
 // et aux collisions. Repère : plancher à y = 0, le sas au sud (+z), le hangar au nord (-z). Unités : le mètre.
 import { RAYON, pousserHors, dansObstacle, solDisques } from '../mondes/physique.js';
+import { ASCENSEUR } from '../raccord.js';
+import { bordDuVaisseau, PASSAGE } from './navire/bord.js';
 
 export const PORTE_H = 3.2;            // hauteur des ouvertures
 export const EPAIS = 0.3;              // épaisseur des parois
@@ -45,8 +47,8 @@ export const PUITS = { x0: -6, x1: 6, z0: -52, z1: -38, eau: -0.55, fond: -4.6 }
 export const AMARRAGE = { x: 0, y: 1.28, z: -43.7, yaw: 0 };
 export const MILIEU = 1.45;                 // hauteur du centre au-dessus du ventre
 // repère du vaisseau (z vers l'arrière) ramené au monde
-const PLANCHER_BORD = AMARRAGE.y - MILIEU + 0.29, CHARNIERE_Z = 3.75, BOUT_RAMPE = 6.05, PASSAGE = 1.2;
-export const ASCENSEUR = { x: 0, z: 38.1, r: 1.2 };
+const PLANCHER_BORD = AMARRAGE.y - MILIEU + 0.29;
+export { ASCENSEUR };
 /** Les piles qui posent la base sur le fond : [x, z]. */
 export const BEQUILLES = [[-3, 34], [3, 34], [-6, -5], [6, -5], [-6, 5], [6, 5], [-27, -6], [-27, 6], [-18, -6], [-18, 6], [19, -6], [19, 6], [28, -6], [28, 6], [-6.5, -18], [6.5, -18], [-6.5, -24], [6.5, -24], [-11, -34], [11, -34], [-11, -54], [11, -54], [0, 19]];
 
@@ -101,34 +103,14 @@ export function creerPlan() {
   }
   // ------------------------------------------------------------ à bord du vaisseau au mouillage
   const navire = { aQuai: true, dedans: false };
-  const bx = (x, z, w, d, y1 = 3) => ({ x: AMARRAGE.x + x, z: AMARRAGE.z + z, hx: w / 2, hz: d / 2, a: 0, y1 });
-  const bord = [bx(0, -3.35, 3.6, 0.6), { x: AMARRAGE.x, z: AMARRAGE.z - 2.2, r: 0.36, y1: 2 }];
-  for (const s of [-1, 1]) bord.push(
-    bx(s * 1.72, 0.35, 0.22, 6.8),                          // flancs
-    bx(s * 1.33, 1.9, 0.6, 3.5, 1.2),                       // banquettes
-    bx(s * 1.08, -2.8, 0.84, 0.66, 1.4),                    // consoles latérales
-    bx(s * 1.24, -1.0, 1.16, 0.18),                         // cloison
-    bx(s * 1.44, 3.9, 0.58, 0.4),                           // montants de la porte
-    bx(s * 1.2, (CHARNIERE_Z + BOUT_RAMPE) / 2, 0.12, BOUT_RAMPE - CHARNIERE_Z));       // bords de la rampe
+  const bateau = bordDuVaisseau(AMARRAGE.x, AMARRAGE.z, PLANCHER_BORD), bord = bateau.obstacles;
   const portillon = { x: 0, z: PUITS.z1 + 0.3, hx: PASSAGE, hz: 0.08, a: 0, y1: 1.15 };
-  /** Repère du vaisseau, ou null s'il n'est pas là. */
-  const local = (x, z) => navire.aQuai ? [x - AMARRAGE.x, z - AMARRAGE.z] : null;
-  const dansCabine = (x, z) => { const l = local(x, z); return !!l && Math.abs(l[0]) < 1.75 && l[1] > -3.1 && l[1] <= CHARNIERE_Z; };
-  const surRampe = (x, z) => { const l = local(x, z); return !!l && Math.abs(l[0]) < PASSAGE && l[1] > CHARNIERE_Z && l[1] <= BOUT_RAMPE + 0.1; };
+  const dansCabine = (x, z) => navire.aQuai && bateau.dansCabine(x, z);
+  const surRampe = (x, z) => navire.aQuai && bateau.surRampe(x, z);
   /** Hauteur du plancher de bord ou de la rampe sous (x, z), ou null. */
-  const solBord = (x, z) => dansCabine(x, z) ? PLANCHER_BORD
-    : surRampe(x, z) ? PLANCHER_BORD + 0.04 - 0.14 * Math.min(1, (z - AMARRAGE.z - CHARNIERE_Z) / (BOUT_RAMPE - CHARNIERE_Z)) : null;
+  const solBord = (x, z) => navire.aQuai ? bateau.sol(x, z) : null;
   /** La caméra contre la coque : dedans quand le personnage est à bord, dehors sinon. */
-  function pleinBord(q) {
-    if (!navire.aQuai) return false;
-    const x = q.x - AMARRAGE.x, z = q.z - AMARRAGE.z, h = q.y - PLANCHER_BORD;
-    if (navire.dedans) {
-      if (z > CHARNIERE_Z) return !(Math.abs(x) < 0.95 && h > 0.12 && h < 1.95) && z < CHARNIERE_Z + 1.2;
-      if (Math.abs(z + 1.0) < 0.16 && (Math.abs(x) > 0.5 || h > 1.75)) return true;
-      return !(Math.abs(x) < 1.34 && h > 0.15 && h < 2.15 && z > -3.0);
-    }
-    return Math.abs(x) < 2.05 && h < 2.75 && h > -0.4 && z > -4.9 && z < 4.6;
-  }
+  const pleinBord = q => navire.aQuai && bateau.plein(q, navire.dedans);
 
   const portes = OUVERTURES.filter(o => o.porte).map(o => ({ ...o, ouvert: 0 }));
   const barriere = p => ({ x: p.x, z: p.z, hx: p.w / 2, hz: 0.12, a: p.axe === 'x' ? 0 : Math.PI / 2, y1: PORTE_H });

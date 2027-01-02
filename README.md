@@ -6,7 +6,7 @@
 | **La Crique des Mouettes** | `crique/` | Balade sur une île de pêcheurs, hélicoptère et hydravion | aucune |
 | **Tidewater Rescue** | `tidewater/` | Base de sauvetage en mer à explorer | environ 600 Mo |
 | **Perdition** | `zombie/` | Survie contre les morts au Texas, 1887 : une ville et sa mine, puis une évasion de prison | aucune |
-| **Néréide** | `cite/` | Cité futuriste sur l'océan : survol, visite à pied de la grande flèche et anneau vers trois planètes | aucune |
+| **Néréide** | `cite/` | Cité futuriste sur l'océan : survol, visite à pied de la grande flèche, anneau vers trois planètes, base sous-marine et vaisseau qui vole et plonge | aucune |
 
 Les cinq jeux utilisent Three.js r188 (WebGL2), dont une copie est dans `vendor/three/` (paquet npm `three` 0.188.0 : `build/` et `examples/jsm/`).
 
@@ -47,12 +47,31 @@ Une cité sur l'océan, entièrement générée par code. On commence à pied da
 | Maj, Espace | Courir, sauter |
 | V | Vue subjective ou extérieure |
 | E, puis 1 à 9 | Appeler l'ascenseur, choisir l'étage |
+| 0 ou B dans la cabine | Descendre aux abysses, aller au hangar |
 | E au pupitre de l'anneau, puis 1 à 3 | Composer une destination |
 | F | Survol de la cité (à Néréide seulement) |
 | G, puis 1 à 4 | Changer la qualité du rendu |
 | H | Masquer l'affichage |
 
 La salle de l'anneau (étage 2) mène à trois planètes : Akhra, les sables jumeaux ; Vyrn, la nuit de givre ; Oumbé, la forêt géante. Une fois le passage ouvert, franchir l'anneau. Sur chaque planète, le pupitre de l'anneau permet de revenir à Néréide (1) ou de partir vers une autre planète (2 ou 3).
+
+### Abysses, hangar et vaisseau
+
+L'ascenseur de la flèche mène aussi à la base sous-marine (**0**) et au hangar des vaisseaux, sur la jetée de l'ancien héliport (**B**). La première visite de l'un ou de l'autre prépare les deux sous un voile (environ 25 s sur une GTX 1060) ; les suivantes sont immédiates, et rien n'est téléchargé tant qu'on reste dans la tour. À l'ascenseur du sas ou du hangar : **E** ramène au hall, **1 à 9** choisit l'étage, **B** va au hangar, **0** aux abysses.
+
+Le Cauri attend là où l'on arrive. On y monte par la rampe, puis **E** au fauteuil.
+
+| Aux commandes | Action |
+|---|---|
+| ZQSD / WASD, souris | Avancer, virer, viser |
+| Espace, C, Maj | Monter, descendre, aller vite |
+| V | Cockpit ou vue extérieure |
+| F | Projecteurs |
+| E | S'amarrer au puits de lune, rentrer au hangar ou se poser sur une dalle plane (Espace pour redécoller) |
+
+Il sort du hangar par la grande porte ou par la fente du toit, survole la cité et plonge **entre les bouées**, au large de la porte (ailleurs la mer est trop peu profonde : il flotte). Sous l'eau, il reste dans le périmètre de la base ; **Espace** le fait ressortir.
+
+La page http://localhost:8000/cite/abysses.html montre toujours la base seule. Le modèle du vaisseau est sous licence CC BY 4.0 : voir `CREDITS.md`, y compris la réserve sur le design dont il s'inspire.
 
 ### Qualité du rendu
 

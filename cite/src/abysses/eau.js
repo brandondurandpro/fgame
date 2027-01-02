@@ -390,6 +390,12 @@ export function creerEau() {
         }`,
     }));
     m.frustumCulled = false; m.renderOrder = 9;
+    // taille des flocons d'après l'image où l'on dessine, qui peut être plus fine que la toile (sur-échantillonnage)
+    const toile = new THREE.Vector2();
+    m.onBeforeRender = (renderer, scene, camera) => {
+      const cible = renderer.getRenderTarget();
+      u.uEchelle.value = (cible ? cible.height : renderer.getDrawingBufferSize(toile).y) * 0.5 / Math.tan(camera.fov * Math.PI / 360);
+    };
     return m;
   }
 
