@@ -13,14 +13,22 @@ export class Cachettes {
   /** q : { type: 'lit' | 'armoire', x, y (sol), z, ry, w, d, maison } */
   creer(q) {
     let { x, y, z, ry } = q; if (q.maison) { const p = this.maison.localToWorld(V(x, y, z)); x = p.x; y = p.y; z = p.z; ry += this.maison.rotation.y; }
-    const c = { ...q, x, y, z, ry }; c.action = { w: V(x, y + 1, z), rayon: 1.7, libelle: q.type === 'lit' ? 'Se cacher sous le lit' : 'Se cacher dans l’armoire', utiliser: () => this.entrer(c) };
+    const c = { ...q, x, y, z, ry }; const moi = this; c.action = { w: V(x, y + 1, z), get rayon() { return moi.portee(c); }, libelle: q.type === 'lit' ? 'Se cacher sous le lit' : 'Se cacher dans l’armoire', utiliser: () => this.entrer(c) };
     this.jeu.actions.push(c.action); this.L.push(c);
+  }
+  /** Rayon de l'invite : rien à travers un mur ; une armoire ne s'ouvre que par devant, le lit du réveil laisse passer l'indice. */
+  portee(c) {
+    const J = this.jeu, dx = c.x - J.x, dz = c.z - J.z, d = Math.hypot(dx, dz), r = c.maison ? 1.1 : 1.7; if (d > r || Math.abs(c.y - J.y) > 0.8) return -1;
+    if (c.type === 'armoire' && (J.x - c.x) * Math.sin(c.ry) + (J.z - c.z) * Math.cos(c.ry) < c.d / 2) return -1;
+    // on vise le bord du meuble, pas son milieu : le meuble lui-même arrêterait le regard
+    const bord = c.type === 'armoire' ? c.d / 2 + 0.06 : c.w / 2 + 0.06, but = Math.max(0, d - bord); if (but < 0.15) return r;
+    const o = V(J.x, J.y + 1.2, J.z), q = V(dx / d, 0, dz / d); return J.monde.libre(o, q, but, 0.01) >= but - 0.05 ? r : -1;
   }
   entrer(c) {
     const J = this.jeu; if (J.cache || J.air || J.transition) return;
     // le devant : la porte de l'armoire, ou le côté du lit d'où l'on vient
     let fx = Math.sin(c.ry), fz = Math.cos(c.ry); if (c.type === 'lit') { [fx, fz] = [fz, -fx]; if ((J.x - c.x) * fx + (J.z - c.z) * fz < 0) { fx = -fx; fz = -fz; } }
-    const vu = !!J.horde?.L.some(m => m.etat === 'suit' && m.d < 4.5 && Math.abs(m.y - J.y) < 1 && !J.barricades?.separe(m, J));
+    const vu = !!J.horde?.L.some(m => m.etat === 'suit' && m.d < 4.5 && Math.abs(m.y - J.y) < 1 && (m.tv = 0, J.horde.vue(m, J, m.d, 0)));
     J.cache = { c, fx, fz, cap: Math.atan2(fx, fz), tour: 0, pente: 0, vu, cy: J.cy, cp: J.cp };
     J.cy = J.cache.cap; J.cp = 0; J.vx = J.vz = 0; J.arme.vise = false; J.barricades?.fermer(); J.son.jouer('porte');
     for (const m of J.horde?.L || []) if (m.etat === 'suit' && !vu) m.attente = Math.min(m.attente, 3);

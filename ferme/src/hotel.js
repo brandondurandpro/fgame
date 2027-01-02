@@ -116,7 +116,7 @@ function restaurant(K) {
   plafonniers(K, [[7, 20, 0], [12.4, 21.4, 1], [17.2, 19.6, 0]], '#e4f0dc', 3.0);
   // ---- bar à desserts, décor
   comptoir(K, 18.4, 19.65, 11.8, 15.4, { corps: '#4a1c14', dessus: '#c8b890' }); for (let z = 12.0; z < 15.2; z += 0.42) flacon(K, 19.0 + r.pm(0.35), F + 1.05, z, { h: r.entre(0.18, 0.3) }); K.poser('wine_bottles_01', 18.9, 14.6, 0.3, { y: F + 1.05, mur: false, occ: null }); for (const z of [12.6, 14.0]) K.poser('bar_chair_round_01', 17.9, z, r() * 6, { occ: null });
-  K.caisson('resto', 10, F + 3.1, 0.42, 0, 0.6, { lueur: 1.0 }); K.panneau('menu', 5.6, F + 1.7, 16.9, PI, 1.0, { sale: 0.5 }); for (const [i, x] of [12.6, 15.4].entries()) K.panneau('portrait' + (i + 1), x, F + 2.5, 16.9, PI, 0.9, { sale: 0.6 });
+  K.caisson('resto', 10, F + 3.1, 0.42, 0, 0.6, { lueur: 1.0 }); K.panneau('menu', 4.35, F + 1.7, 16.9, PI, 1.0, { sale: 0.5 }); for (const [i, x] of [12.6, 15.4].entries()) K.panneau('portrait' + (i + 1), x, F + 2.5, 16.9, PI, 0.9, { sale: 0.6 });
   rideau(K, 0.45, 13.4, 0.45, 16.6, F + 0.05, H - 0.1, '#8a1c28'); rideau(K, 19.55, 2.0, 19.55, 3.6, F + 0.05, H - 0.1, '#8a1c28'); K.panneau('graf1', 0.364, F + 2.3, 9.4, PI / 2, 0.5, { lot: 'affiche2' });
   K.papiers(['menu'], 10, 2, 17, 2, 15.5, 0.26); K.debris(40, 2, 18, 2, 15.5, 0.05);
   munitions(K, [6.2, 23.0, F + 0.5], [18.9, 13.4, F + 1.05]);

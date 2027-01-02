@@ -28,7 +28,7 @@ export class Portes {
     }
     if (rideau) { // trop large pour des battants : un rideau de fer qui descend du linteau
       const pivot = new THREE.Group(); pivot.position.y = h; const m = this.mat('#5c5f5a');
-      for (let i = 0; i < 12; i++) { const o = new THREE.Mesh(new THREE.BoxGeometry(X ? w : 0.06, h / 12 - 0.012, X ? 0.06 : w), m); o.position.y = -(i + 0.5) * h / 12; o.receiveShadow = true; o.layers.enable(1); pivot.add(o); }
+      for (let i = 0; i < 12; i++) { const o = new THREE.Mesh(new THREE.BoxGeometry(X ? e.l + 0.5 : 0.06, h / 12, X ? 0.06 : e.l + 0.5), m); o.position.y = -(i + 0.5) * h / 12; o.receiveShadow = true; o.layers.enable(1); pivot.add(o); }
       g.add(pivot); vantaux.push({ pivot, rideau: true });
     }
     this.scene.add(g);
