@@ -8,8 +8,8 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), PI = Math.PI, amo
 const CHARGEUR = 12, CADENCE = 0.19, DUREE = 1.55, PORTEE = 90, BOUCHE = V(0.178, 0.060, 0), NB = 48;
 const a1 = V(), a2 = V(), a3 = V(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), m1 = new THREE.Matrix4();
 /** Transparence qui laisse intacte la marque de l'image (canal alpha). */
-const VOILE = { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor };
-function toile(n, f) { const c = document.createElement('canvas'); c.width = c.height = n; f(c.getContext('2d'), n); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
+export const VOILE = { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor };
+export function toile(n, f) { const c = document.createElement('canvas'); c.width = c.height = n; f(c.getContext('2d'), n); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
 const trou = () => toile(64, (g, n) => { const h = n / 2, d = (r, c0, c1) => { const q = g.createRadialGradient(h, h, 0, h, h, r); q.addColorStop(0, c0); q.addColorStop(0.55, c0); q.addColorStop(1, c1); g.fillStyle = q; g.beginPath(); for (let i = 0; i <= 18; i++) { const a = i / 18 * 2 * PI, k = r * (0.75 + 0.25 * Math.sin(i * 7.3) * Math.cos(i * 3.1)); g.lineTo(h + Math.cos(a) * k, h + Math.sin(a) * k); } g.fill(); }; d(30, 'rgba(150,140,125,.75)', 'rgba(150,140,125,0)'); d(13, 'rgba(12,10,9,1)', 'rgba(20,16,13,.2)'); });
 const eclair = () => toile(128, (g, n) => { const h = n / 2; g.translate(h, h); for (let i = 0; i < 9; i++) { g.rotate(0.7 + i * 0.13); const l = h * (i % 3 ? 0.55 : 0.95), q = g.createLinearGradient(0, 0, l, 0); q.addColorStop(0, 'rgba(255,240,200,1)'); q.addColorStop(0.4, 'rgba(255,170,70,.7)'); q.addColorStop(1, 'rgba(255,90,10,0)'); g.fillStyle = q; g.beginPath(); g.moveTo(0, -h * 0.13); g.lineTo(l, 0); g.lineTo(0, h * 0.13); g.fill(); } const q = g.createRadialGradient(0, 0, 0, 0, 0, h * 0.4); q.addColorStop(0, 'rgba(255,255,240,1)'); q.addColorStop(1, 'rgba(255,170,60,0)'); g.fillStyle = q; g.fillRect(-h, -h, n, n); });
 
@@ -26,7 +26,11 @@ export class Arme {
     const lire = n => new GLTFLoader().loadAsync(`../assets/models/${n}/${n}.gltf`), [p, b] = await Promise.all([lire('service_pistol'), munitions.length ? lire('ammo_box') : null]), mat = new Map(), hab = m => { if (!mat.has(m)) mat.set(m, this.M.habiller(m, { crasse: 0.25, marque: 0.60 })); return mat.get(m); };
     p.scene.updateMatrixWorld(true); p.scene.traverse(m => { if (!m.isMesh || !/_a$/.test(m.name) && !/_a$/.test(m.parent?.name || '')) return; const x = new THREE.Mesh(m.geometry.clone().applyMatrix4(m.matrixWorld), hab(m.material)); x.castShadow = x.receiveShadow = true; x.name = m.name; (/slide/.test(m.name + m.parent?.name) ? this.gl : this.o).add(x); });
     const bm = []; b?.scene.updateMatrixWorld(true); b?.scene.traverse(m => { if (m.isMesh) bm.push([m.geometry.clone().applyMatrix4(m.matrixWorld), this.M.habiller(m.material, { crasse: 0.35 })]); });
-    for (const q of munitions) { const g = new THREE.Group(); for (const [ge, ma] of bm) { const x = new THREE.Mesh(ge, ma); x.receiveShadow = true; g.add(x); } g.position.set(q.x, q.y, q.z); g.rotation.y = q.ry; g.name = 'munitions'; this.scene.add(g); this.boites.push({ type: 'munitions', o: g, x: q.x, y: q.y, z: q.z, k: q.k, pris: false }); } this.o.traverse(o => o.layers.enable(1));
+    this.modeleMunitions = bm; this.ajouter(munitions); this.o.traverse(o => o.layers.enable(1));
+  }
+  /** Pose des boîtes de munitions supplémentaires (immeuble bâti en cours de route). */
+  ajouter(munitions) {
+    const bm = this.modeleMunitions || []; for (const q of munitions) { const g = new THREE.Group(); for (const [ge, ma] of bm) { const x = new THREE.Mesh(ge, ma); x.receiveShadow = true; g.add(x); } g.position.set(q.x, q.y, q.z); g.rotation.y = q.ry; g.name = 'munitions'; this.scene.add(g); this.boites.push({ type: 'munitions', o: g, x: q.x, y: q.y, z: q.z, k: q.k, bat: q.bat, pris: false }); g.traverse(o => o.layers.enable(1)); }
   }
   degainer(v = !this.sortie) { if (v === this.sortie) return; this.sortie = v; this.rech = 0; this.pret = 0.3; this.son.jouer(v ? 'degaine' : 'rengaine'); }
   recharger() { if (!this.sortie || this.rech > 0 || this.balles >= CHARGEUR || this.reserve <= 0) return; this.rech = DUREE; this.son.jouer('chargeur'); }

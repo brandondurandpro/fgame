@@ -57,7 +57,23 @@ Une cité sur l'océan, entièrement générée par code. On commence à pied da
 
 Une ferme abandonnée un soir d'automne. On incarne un personnage qui explore la maison, conduit le pick-up sur une piste en forêt et descend dans un bunker à trois niveaux pour y rétablir le courant. Bâtiments, pick-up, personnage, arbres et sons sont générés par du code ; les textures, le ciel et une partie du mobilier viennent de Poly Haven.
 
-**La ville** (`?ville`) n'est pas encore reliée à la ferme par une route : on la choisit dans le menu ou par l'adresse, et elle ne se charge (environ 215 Mo de plus) que dans ce cas. **Contenu violent.** À côté du départ, l'immeuble « Le Sirocco » se visite de la rue au toit, par l'escalier ou l'escalator : centre commercial, casino, cinéma, savane, piscine, toit-terrasse. `?ville&etage=casino` démarre à un étage (`commerces`, `casino`, `cinema`, `savane`, `piscine`, `toit`). Les morts-vivants sont lents mais attirés par le bruit, donc par les coups de feu ; une balle dans la tête suffit.
+**La ville** est reliée à la ferme : de l'est de la piste, une route de terre file jusqu'à la grande rue, à pied ou en pick-up. Elle est chargée d'office (environ 215 Mo de plus que la cour seule) ; `?ville`, ou le lien du menu, fait commencer directement sur place. **Contenu violent.** Dans la ville, l'immeuble « Le Sirocco » se visite de la rue au toit, par l'escalier ou l'escalator : centre commercial, casino, cinéma, savane, piscine, toit-terrasse. `?ville&etage=casino` démarre à un étage (`commerces`, `casino`, `cinema`, `savane`, `piscine`, `toit`). Les morts-vivants sont lents mais attirés par le bruit, donc par les coups de feu ; une balle dans la tête suffit.
+
+**Le bourg.** Autour des immeubles : station-service, chapelle, épicerie, snack, maisons, garage et place du marché, dont plusieurs rez-de-chaussée visitables.
+
+**Les toits.** Deux passerelles de fortune (hôpital–Sirocco, muséum–hôtel) et une tyrolienne entre le Sirocco et le muséum (**E** sur l’estrade).
+
+**Butin et inventaire.** Des objets traînent dans la maison, le bunker et la ville ; un éclat les signale. **E** les ramasse, **I** ou **Tab** ouvre le sac (dix cases, **Échap** pour fermer). Les touches **1** à **0** ou la souris utilisent une case : bandages, conserves et eau soignent, les cartouches remplissent la réserve, le reste se garde. « Jeter » repose une pile à vos pieds.
+
+**Rues, commerces et résidence.** Épaves, lampadaires, feux, panneaux, passages piétons et abribus dans les rues ; banque, Burger Express et pizzeria Da Marco ; maisons visitables ; Résidence des Tilleuls et ses douze appartements (`?ville&etage=entree`, puis `premier` à `quatrieme`, `terrasse`).
+
+**Histoire.** Marc se réveille dans sa maison en pleine épidémie : sa femme Claire et leurs enfants sont partis. Sept indices (cinq nécessaires, dans n’importe quel ordre) mènent à eux ; **J** ouvre le journal. Une fois les cinq réunis, sortir de la ville en pick-up par l’est. La partie est sauvegardée dans le navigateur ; « Nouvelle partie » dans le menu (ou `?neuf`) l’efface.
+
+**Outils et fabrication.** La hache est plantée dans un billot près du tas de bois (**E** pour la prendre, **2** pour la sortir, clic pour frapper les arbres). **C** ouvre la fabrication : planches, pelle, bandage, repas, cartouches. La pelle (**3**) creuse hors de la ville et loin de la maison.
+
+**Maisons.** En mode construction (**B**) : **3** plancher, **4** mur, **5** fenêtre, **6** porte, **7** escalier, **8** étage, **9** toit. Les pièces coûtent des planches ; ce qui n’est plus porté s’écroule. En ville, les morts les cassent.
+
+**Barricades et murs.** **B** ouvre le mode construction, **1** barricade de porte, **2** mur, **R** pivote, **E** ou clic pose ou démonte, **B** quitte. Ils coûtent des planches (24 au départ, d’autres à ramasser). Les morts contournent les murs, passent par les portes et cassent ce qui leur barre la route.
 
 | Touche | Action |
 |---|---|
@@ -78,6 +94,7 @@ Une ferme abandonnée un soir d'automne. On incarne un personnage qui explore la
 | `perso.js`, `corps.js`, `conduite.js`, `monde.js` | Personnage, conduite, collisions |
 | `camion.js`, `maison.js`, `interieur.js`, `bunker.js`, `decor.js` | Pick-up, maison, mobilier, bunker, cour |
 | `terrain.js`, `relief.js`, `nature.js`, `feuillage.js` | Sol, collines, arbres, herbes |
+| `route.js` | Liaison entre la cour et la ville : sol du passage, zone où le pick-up peut rouler |
 | `matieres.js`, `rendu.js`, `lumiere.js` | Matières usées, rendu final, lumière précalculée |
 | `ville.js`, `morts.js`, `arme.js` | Rues et façades, morts-vivants, pistolet |
 | `plan.js`, `immeuble.js`, `etages.js`, `enseignes.js`, `animaux.js` | Le Sirocco : cotes, gros œuvre, décors des étages, enseignes et affiches, éléphant et zèbres |

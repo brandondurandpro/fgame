@@ -1,7 +1,7 @@
 // Calcul hors ligne de la lumière : lancer de rayons sur la scène simplifiée en boîtes, dans la carte graphique. Chargé seulement avec ?cuire.
 import * as THREE from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
-import { GRILLE, GRILLE_TOUR } from './lumiere.js';
+import { GRILLE, grilleDe } from './lumiere.js';
 
 const FS = /* glsl */`precision highp float; precision highp int; precision highp sampler2D;
 layout(location=0) out vec4 oA; layout(location=1) out vec4 oB; layout(location=2) out vec4 oC;
@@ -63,8 +63,8 @@ export async function cuire(renderer, partie, { chantier, boitesCamion, soleil, 
   return finir(await grille(renderer, { boites, lampes, dim: d, min: g.min, t: g.t, soleil: partie === 'maison' ? soleil : zero, dirSoleil, ciel: partie === 'maison' ? ciel : zero, passes }), d);
 }
 /** Immeuble de la ville, tranche par tranche. o : { boites, lampes, soleil, dirSoleil, ciel, passes } ; avance(k, ms) est appelé après chaque étage. */
-export async function cuireTour(renderer, { boites, lampes, soleil, dirSoleil, ciel, passes = 128, tuiles = 3, bornes, avance = () => {} }) {
-  const { L, H, P, min, t } = GRILLE_TOUR, n = L * H * P, T = [0, 1, 2].map(() => new Float32Array(n * 4)), dy = t[1] / H, lignes = bornes.map(y => Math.max(0, Math.min(H, Math.round((y - min[1]) / dy)))); lignes[0] = 0; lignes[lignes.length - 1] = H;
+export async function cuireTour(renderer, { bat, boites, lampes, soleil, dirSoleil, ciel, passes = 128, tuiles = 3, bornes, avance = () => {} }) {
+  const { L, H, P, min, t } = grilleDe(bat), n = L * H * P, T = [0, 1, 2].map(() => new Float32Array(n * 4)), dy = t[1] / H, lignes = bornes.map(y => Math.max(0, Math.min(H, Math.round((y - min[1]) / dy)))); lignes[0] = 0; lignes[lignes.length - 1] = H;
   for (let k = 0; k < lignes.length - 1; k++) { const a = lignes[k], h = lignes[k + 1] - a, m = [min[0], min[1] + a * dy, min[2]], e = [t[0], h * dy, t[2]], pres = (y0, y1, d) => y1 > m[1] - d && y0 < m[1] + e[1] + d, B = boites.filter(b => pres(b.y0, b.y1, 2.2)), Lp = lampes.filter(l => pres(l.p[1], l.p[1], 1.0)), d = performance.now(); console.info('étage', k, B.length, 'boîtes', Lp.length, 'lampes', h, 'lignes');
     const R = await grille(renderer, { boites: B, lampes: Lp, dim: [L, h, P], min: m, t: e, soleil, dirSoleil, ciel, passes, tuiles }); for (let i = 0; i < 3; i++) for (let z = 0; z < P; z++) T[i].set(R[i].subarray(z * h * L * 4, (z + 1) * h * L * 4), (z * H + a) * L * 4); avance(k, performance.now() - d | 0, B.length, Lp.length); }
   return finir(T, [L, H, P], 3);
