@@ -84,7 +84,7 @@ function corailBranchu(graine) {
   return g;
 }
 function cerveau() {
-  const g = new THREE.SphereGeometry(1, 28, 14, 0, TAU, 0, Math.PI * 0.55), p = g.attributes.position, v = new THREE.Vector3();
+  const g = new THREE.SphereGeometry(1, 20, 10, 0, TAU, 0, Math.PI * 0.55), p = g.attributes.position, v = new THREE.Vector3();
   for (let i = 0; i < p.count; i++) {
     v.fromBufferAttribute(p, i);
     const k = 1 + 0.07 * Math.sin(v.x * 11 + Math.sin(v.z * 9) * 2.4) * Math.sin(v.z * 10 + Math.sin(v.y * 8) * 2);
@@ -97,7 +97,7 @@ function tubes(graine) {
   const r = rng(graine), l = [];
   for (let i = 0; i < 8; i++) {
     const h = 0.35 + r() * 0.85, e = 0.07 + r() * 0.08, x = (r() - 0.5) * 0.7, z = (r() - 0.5) * 0.7, rz = (r() - 0.5) * 0.35, rx = (r() - 0.5) * 0.35;
-    const t = new THREE.CylinderGeometry(e, e * 0.7, h, 9, 1, true).translate(0, h / 2, 0), c = new THREE.TorusGeometry(e, e * 0.22, 5, 10).rotateX(Math.PI / 2).translate(0, h, 0);
+    const t = new THREE.CylinderGeometry(e, e * 0.7, h, 7, 1, true).translate(0, h / 2, 0), c = new THREE.TorusGeometry(e, e * 0.22, 4, 8).rotateX(Math.PI / 2).translate(0, h, 0);
     for (const g of [t, c]) { g.rotateZ(rz).rotateX(rx).translate(x, -0.05, z); l.push(g.toNonIndexed()); g.dispose(); }
   }
   const g = mergeGeometries(l); l.forEach(x => x.dispose());
@@ -138,10 +138,34 @@ export function batirFonds({ scene, eau, q, aniso }) {
   eau.mouiller(t.mesh.material, { caustiques: 0.72 }); t.mesh.receiveShadow = false; groupe.add(t.mesh);
   const sol = t.sol;
   /** Semis découpé en neuf quartiers : three écarte d'un bloc ceux qui sortent du champ. */
-  const semerParQuartiers = (geometrie, matiere, placements) => {
+  const semis_ = [], oeilVu = new THREE.Vector3(1e9, 0, 0);
+  /** Au-delà de sa portée (m), un plant n'est qu'un point noyé dans l'eau : on ne l'envoie pas à la carte. */
+  const trier = oeil => {
+    if (Math.hypot(oeil.x - oeilVu.x, oeil.z - oeilVu.z) < 4) return;
+    oeilVu.copy(oeil);
+    for (const { mesh, m, c, n, portee } of semis_) {
+      const p2 = portee * portee, sm = mesh.instanceMatrix.array, sc = mesh.instanceColor?.array;
+      let k = 0;
+      for (let i = 0; i < n; i++) {
+        const dx = m[i * 16 + 12] - oeil.x, dz = m[i * 16 + 14] - oeil.z;
+        if (dx * dx + dz * dz > p2) continue;
+        for (let j = 0; j < 16; j++) sm[k * 16 + j] = m[i * 16 + j];
+        if (sc) for (let j = 0; j < 3; j++) sc[k * 3 + j] = c[i * 3 + j];
+        k++;
+      }
+      mesh.count = k; mesh.visible = k > 0;
+      mesh.instanceMatrix.needsUpdate = true; if (sc) mesh.instanceColor.needsUpdate = true;
+    }
+  };
+  const semerParQuartiers = (geometrie, matiere, placements, portee = 90) => {
     const quartiers = new Map(), rang = v => v < -45 ? 0 : v > 45 ? 2 : 1;
     for (const p of placements) { const k = rang(p.x - CENTRE.x) * 3 + rang(p.z - CENTRE.z); (quartiers.get(k) ?? quartiers.set(k, []).get(k)).push(p); }
-    for (const l of quartiers.values()) groupe.add(semer(geometrie, matiere, l, { ombre: false }));
+    for (const l of quartiers.values()) {
+      const mesh = semer(geometrie, matiere, l, { ombre: false }); groupe.add(mesh);
+      if (portee === Infinity) continue;
+      mesh.computeBoundingSphere();                 // sur le semis complet, une fois pour toutes
+      semis_.push({ mesh, m: mesh.instanceMatrix.array.slice(), c: mesh.instanceColor?.array.slice(), n: mesh.count, portee });
+    }
   };
 
   /** Vrai s'il faut laisser la place libre : la base, son puits, les aires des sites. */
@@ -175,7 +199,7 @@ export function batirFonds({ scene, eau, q, aniso }) {
 
   const herbiers = [...forets, [0, 52], [-22, 22], [22, 20], [-18, -34], [20, -40], [-40, -4], [40, -8], [0, -66], ...foyersAlea(34, 12, 110)];
   const herbes = bouquets(5200 * fin | 0, herbiers, 10, 0.6).map(p => ({ x: p.x, y: sol(p.x, p.z) - 0.05, z: p.z, s: 0.8 + r() * 0.7, sy: 0.6 + r() * 1.2, ry: r() * TAU, couleur: coul(0.24 + r() * 0.16, 0.6, 0.45 + r() * 0.25) }));
-  semerParQuartiers(touffe(5), vegetal(0xa8d878, 0x0a1c08, 0.42, 1.25), herbes);
+  semerParQuartiers(touffe(5), vegetal(0xa8d878, 0x0a1c08, 0.42, 1.25), herbes, 62);
 
   // ------------------------------------------------------------ coraux
   const recifs = [[-26, 30], [28, 34], [-42, 2], [42, 12], [-24, -36], [26, -46], [-8, -72], [16, 62], [-58, 36], [62, -20], ...foyersAlea(24, 40, 120), [68, 78], [76, 70]];
@@ -205,7 +229,7 @@ export function batirFonds({ scene, eau, q, aniso }) {
     if (s > 1.1) solides.push({ t: 'sphere', x: p.x, y: sol(p.x, p.z) + s * 0.1, z: p.z, r: s * 0.85 });
     return { x: p.x, y: sol(p.x, p.z) + s * 0.1, z: p.z, s, ry: r() * TAU, sy: s * (0.55 + r() * 0.6), couleur: coul(0.45 + r() * 0.12, 0.08 + r() * 0.15, 0.55 + r() * 0.3) };
   });
-  semerParQuartiers(roc(2), matRoc, rocs);
+  semerParQuartiers(roc(2), matRoc, rocs, Infinity);
 
   // ------------------------------------------------------------ les pilotis de la cité, et ses plateformes vues d'en dessous
   {
@@ -234,5 +258,5 @@ export function batirFonds({ scene, eau, q, aniso }) {
     L.poser(groupe);
   }
 
-  return { groupe, sol, relief, solides, pris, roc, rocMat: matRoc };
+  return { groupe, sol, relief, solides, pris, roc, rocMat: matRoc, trier };
 }

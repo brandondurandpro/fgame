@@ -3,14 +3,13 @@
 // dessus antidérapant de la rampe. Repère du vaisseau : proue vers -z, plancher à y = 0,29, ventre à y = 0.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { preparer, bloc, plaque, rouleau, barre, boulon, transformer, affiner, normale, centre } from './aretes.js';
-import { pastille } from '../../mondes/textures.js';
+import { preparer, bloc, plaque, rouleau, barre, boulon, tube, transformer, affiner, normale, centre } from './aretes.js';
 import { coque, CHARNIERE, PENTE } from './coque.js';
 
 // ---------------------------------------------------------------- les zones de la matière (matiere.js)
 export const Z = {
-  peint: 0, plaque: 1, meca: 2, noir: 3, acier: 4, ventre: 5,
-  cabine: 10, sol: 11, coussin: 12, console: 13, cloison: 14, mecaC: 15, acierC: 16,
+  peint: 0, plaque: 1, meca: 2, noir: 3, acier: 4, ventre: 5, jaune: 6, sombre: 7, grille: 8, bronze: 9,
+  cabine: 10, sol: 11, coussin: 12, console: 13, cloison: 14, mecaC: 15, acierC: 16, noirC: 17, olivec: 18, rougeC: 19, orange: 26, cuir: 27, laque: 28, bois: 29,
   blanc: 20, ambre: 21, cyan: 22, rouge: 23, bandeau: 24, phare: 25,
 };
 
@@ -219,6 +218,14 @@ export function construire(matiere) {
       for (const z of [1.25, 3.8]) for (const x of [2.8, 3.3]) pose(s, Z.acier, boulon([s * x, x < 3 ? 1.54 : 1.19, z], [s * 0.64, 0.77, 0], 0.028));
     }
     B(Z.plaque, 0.14, 0.5, 2.4, 2.96, 0.55, 2.45, 0.05, 0.34);
+    // durites de refroidissement, ailettes fines, tuyère à brides et trappes de visite
+    for (const [z, h] of [[1.9, 0], [2.6, 0.04], [3.3, -0.03]]) pose(s, Z.noir, tube([[s * 2.24, 1.86 + h, z], [s * 2.0, 1.9 + h, z + 0.06], [s * 1.82, 1.62, z + 0.1], [s * 1.72, 1.3, z + 0.08]], 0.05, 8, 18));
+    for (const [y, ray] of [[1.5, 0.028], [1.6, 0.017]]) pose(s, Z.acier, tube([[s * 2.2, y, 1.4], [s * 2.18, y + 0.03, 2.5], [s * 2.2, y, 3.62]], ray, 7, 12));
+    for (const z of [1.9, 2.6, 3.3]) B(Z.meca, 0.1, 0.2, 0.08, 2.2, 1.55, z, 0.02);
+    for (let i = 0; i < 24; i++) B(Z.noir, 0.8, 0.14, 0.018, 2.14, 1.16, 1.38 + i * 0.094, 0.005, -0.62);
+    for (const [ray, e, z] of [[0.2, 0.08, 3.98], [0.15, 0.14, 4.02]]) pose(s, e < 0.1 ? Z.acier : Z.noir, rouleau(ray, e, 16, 0.02, new THREE.Matrix4().makeRotationX(Math.PI / 2).setPosition(s * 2.22, 1.3, z - 0.12)));
+    for (let k = 0; k < 8; k++) pose(s, Z.acier, boulon([s * 2.22 + Math.cos(k * Math.PI / 4) * 0.175, 1.3 + Math.sin(k * Math.PI / 4) * 0.175, 3.9], [0, 0, 1], 0.016));
+    for (const [y, z] of [[1.72, 1.9], [1.72, 2.7], [1.72, 3.3]]) { B(Z.plaque, 0.03, 0.24, 0.34, 2.865, y, z, 0.01); for (const dy of [-0.09, 0.09]) for (const dz of [-0.13, 0.13]) pose(s, Z.acier, boulon([s * 2.88, y + dy, z + dz], [s, 0, 0], 0.012)); }
     // voyants ambrés
     for (const [x, y, z] of [[2.8, 1.18, 1.25], [2.8, 1.18, 3.86], [2.24, 0.72, 3.9]]) { pose(s, Z.meca, rouleau(0.07, 0.08, 12, 0.012, new THREE.Matrix4().makeRotationX(Math.PI / 2).setPosition(s * x, y, z))); pose(s, Z.ambre, rouleau(0.045, 0.04, 12, 0.01, new THREE.Matrix4().makeRotationX(Math.PI / 2).setPosition(s * x, y, z + 0.055))); }
     // bras : la tige suit la nacelle, le fourreau reste sur la coque
@@ -251,7 +258,7 @@ export function construire(matiere) {
       pose('corps', Z.ambre, bloc(0.012, 0.016, 0.18, s * 1.02, 0.46, z, 0.004));
     }
     pose('corps', Z.bandeau, bloc(0.015, 0.025, 3.2, s * 1.06, 0.31, 1.9, 0.005));
-    pose('corps', Z.mecaC, barre([s * 1.4, 1.62, 0.3], [s * 1.4, 1.62, 3.5], 0.025));
+    pose('corps', Z.mecaC, tube([[s * 1.4, 1.62, 0.3], [s * 1.4, 1.62, 1.9], [s * 1.4, 1.62, 3.5]], 0.025, 8, 12));
     // coffres en hauteur et bandeaux lumineux
     for (const [z0, z1] of [[-0.74, 0.58], [0.76, 2.02], [2.2, 3.46]]) {
       // des coffres à faces planes, posés au rayon : leurs arêtes restent nettes
@@ -282,6 +289,68 @@ export function construire(matiere) {
   for (const z of COUPLES) {
     courbe('corps', Z.mecaC, oct(-110 * DEG * R0, z - 0.082, 110 * DEG * R0, z + 0.082, 0.03), -0.125, -0.02, { rayon: rayonInterieur, c: 0.02 });
     for (let a = -96; a <= 96; a += 16) clou(a * DEG, z, -0.125, 'corps', rayonInterieur, true);
+  }
+
+  // faisceaux de câbles sous les coffres et au faîte, tenus par des colliers ; gaines le long des couples
+  {
+    const P = (a, z, retrait) => { const r = rayonInterieur(a * DEG) - retrait; return [Math.sin(a * DEG) * r, AXE + Math.cos(a * DEG) * r, z]; };
+    const arrets = [-0.86, 0.02, 0.67, 1.4, 2.11, 2.82, 3.46];
+    for (const s of [-1, 1]) {
+      for (const [a, ray, zone] of [[33, 0.022, Z.noirC], [36.5, 0.015, Z.noirC], [39, 0.01, Z.olivec], [72, 0.018, Z.noirC], [96, 0.028, Z.noirC]]) {
+        const pts = [];
+        arrets.forEach((z, i) => { pts.push(P(s * a, z, 0.105)); if (i + 1 < arrets.length) pts.push(P(s * (a + (i % 2 ? 0.8 : -0.8)), (z + arrets[i + 1]) / 2, 0.118)); });
+        pose('corps', zone, tube(pts, ray, 5, 42));
+      }
+      for (const z of [0.02, 1.4, 2.82]) for (const a of [36, 72, 96]) { const [x, y] = P(s * a, z, 0.11); pose('corps', Z.acierC, bloc(0.04, 0.16, 0.05, x, y, z, 0.01, 0, 0, -s * a * DEG)); }
+      // deux gaines annelées qui montent du plancher à la voûte
+      for (const z of [0.5, 2.28]) {
+        pose('corps', Z.noirC, tube([108, 92, 76, 60, 46, 30].map((a, i) => P(s * a, z + Math.sin(i * 1.3) * 0.025, 0.115)), 0.032, 7, 30));
+        for (const a of [100, 84, 68, 52, 38]) { const [x, y] = P(s * a, z, 0.115); pose('corps', Z.mecaC, rouleau(0.043, 0.03, 10, 0.006, new THREE.Matrix4().makeRotationZ(-s * (a + 90) * DEG).setPosition(x, y, z))); }
+      }
+    }
+    // le matériel accroché aux parois, au-dessus des dossiers : repère posé sur la paroi (x = vers l'axe)
+    const surParoi = (s, a, z, liste, zone) => {
+      const [x, y] = P(s * a, z, 0.1), m = new THREE.Matrix4().makeRotationZ(s > 0 ? Math.PI - (a - 90) * DEG : (a - 90) * -DEG).setPosition(x, y, z);
+      pose('corps', zone, transformer(liste, m));
+    };
+    const coffret = (s, z, led) => {
+      surParoi(s, 80, z, bloc(0.13, 0.4, 0.5, 0.03, 0, 0, 0.035), Z.olivec);
+      surParoi(s, 80, z, bloc(0.025, 0.32, 0.4, 0.1, 0, 0, 0.012), Z.cloison);
+      surParoi(s, 80, z, bloc(0.04, 0.035, 0.18, 0.125, -0.07, 0, 0.012), Z.noirC);
+      for (const dz of [-0.17, 0.17]) for (const dy of [-0.13, 0.13]) surParoi(s, 80, z + dz, boulon([0.115, dy, 0], [1, 0, 0], 0.014), Z.acierC);
+      surParoi(s, 80, z + 0.12, bloc(0.012, 0.022, 0.05, 0.117, 0.1, 0, 0.003), led);
+    };
+    const grille = (s, z) => {
+      surParoi(s, 78, z, bloc(0.07, 0.42, 0.56, 0.02, 0, 0, 0.022), Z.mecaC);
+      for (let k = -3; k <= 3; k++) surParoi(s, 78, z, bloc(0.03, 0.022, 0.46, 0.065, k * 0.052, 0, 0.007), Z.noirC);
+    };
+    const bouteilles = (s, z) => {
+      for (const dz of [-0.13, 0.13]) {
+        surParoi(s, 82, z + dz, rouleau(0.075, 0.46, 12, 0.035, new THREE.Matrix4().makeTranslation(0.05, 0, 0)), Z.rougeC);
+        surParoi(s, 82, z + dz, rouleau(0.028, 0.08, 8, 0.008, new THREE.Matrix4().makeTranslation(0.05, 0.27, 0)), Z.acierC);
+      }
+      for (const dy of [-0.12, 0.12]) surParoi(s, 82, z, bloc(0.025, 0.04, 0.48, 0.13, dy, 0, 0.008), Z.noirC);
+    };
+    const ecranParoi = (s, z) => {
+      surParoi(s, 78, z, bloc(0.08, 0.34, 0.46, 0.02, 0, 0, 0.028), Z.console);
+      surParoi(s, 78, z, bloc(0.012, 0.22, 0.34, 0.064, 0.02, 0, 0.004), Z.noirC);
+      for (let i = 0; i < 4; i++) surParoi(s, 78, z - 0.04 + (i % 2) * 0.05, bloc(0.006, 0.012, 0.2 - i * 0.025, 0.072, 0.09 - i * 0.045, 0, 0.002), Z.cyan);
+      for (let i = 0; i < 3; i++) surParoi(s, 78, z - 0.1 + i * 0.1, bloc(0.02, 0.03, 0.05, 0.07, -0.135, 0, 0.007), i ? Z.acierC : Z.ambre);
+    };
+    coffret(-1, -0.35, Z.cyan); grille(-1, 1.0); bouteilles(-1, 1.82); coffret(-1, 3.0, Z.ambre);
+    ecranParoi(1, -0.35); coffret(1, 1.02, Z.ambre); grille(1, 1.86); bouteilles(1, 3.05);
+    // harnais sur les dossiers, sangles et boucles
+    for (const s of [-1, 1]) for (let i = 0; i < 4; i++) for (const dz of [-0.17, 0.17]) {
+      const z = 0.62 + i * 0.85 + dz;
+      pose('corps', Z.noirC, bloc(0.018, 0.46, 0.055, s * 1.47, 1.08, z, 0.006, 0, 0, -s * 0.16));
+      pose('corps', Z.acierC, bloc(0.03, 0.05, 0.07, s * 1.455, 0.98, z, 0.008, 0, 0, -s * 0.16));
+    }
+    // trappes de plancher de part et d'autre de l'allée
+    for (const s of [-1, 1]) for (const z of [-0.2, 1.6]) {
+      pose('corps', Z.mecaC, bloc(0.3, 0.012, 0.9, s * 0.82, PLANCHER + 0.004, z, 0.004));
+      for (let k = -3; k <= 3; k++) pose('corps', Z.noirC, bloc(0.24, 0.006, 0.045, s * 0.82, PLANCHER + 0.012, z + k * 0.115, 0.002));
+      for (const dz of [-0.41, 0.41]) for (const dx of [-0.11, 0.11]) pose('corps', Z.acierC, boulon([s * 0.82 + dx, PLANCHER + 0.012, z + dz], [0, 1, 0], 0.014));
+    }
   }
 
   // cloison entre la soute et le poste, avec son passage
@@ -370,10 +439,15 @@ export function construire(matiere) {
 
   // ------------------------------------------------------------ assemblage
   const racine = new THREE.Group();
+  // le vaisseau masque beaucoup et son nuanceur coûte : d'abord sa profondeur seule, puis lui avant tout le reste
+  const profondeur = new THREE.MeshBasicMaterial({ colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2 });
+  const prepasses = [];
   const maille = (l, parent, decalage) => {
     const g = mergeGeometries(l); l.forEach(x => x.dispose());
     if (decalage) g.translate(...decalage.map(v => -v));
-    const m = new THREE.Mesh(g, matiere); parent.add(m); return m;
+    const m = new THREE.Mesh(g, matiere); m.renderOrder = -1; parent.add(m);
+    const p = new THREE.Mesh(g, profondeur); p.renderOrder = -2; m.add(p); prepasses.push(p);
+    return m;
   };
   maille(lots.corps, racine);
   const trappe = new THREE.Group(); trappe.position.set(...CHARNIERE); racine.add(trappe);
@@ -381,13 +455,19 @@ export function construire(matiere) {
   const nacelles = [-1, 1].map(s => { const g = new THREE.Group(); g.userData.s = s; racine.add(g); maille(lots[s], g); return g; });
 
   // le halo des feux blancs
-  const disque = pastille();
+  const disque = (() => {
+    const c = document.createElement('canvas'); c.width = c.height = 128;
+    const g = c.getContext('2d'), d = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+    for (let i = 0; i <= 10; i++) { const t = i / 10; d.addColorStop(t, `rgba(255,255,255,${(Math.exp(-t * t * 6.5) - Math.exp(-6.5)).toFixed(3)})`); }
+    g.fillStyle = d; g.fillRect(0, 0, 128, 128);
+    return new THREE.CanvasTexture(c);
+  })();
   const halo = (parent, x, y, z, taille, force) => {
     const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: disque, color: new THREE.Color(0xcfe8ff).multiplyScalar(force), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
     m.position.set(x, y, z); m.scale.set(taille * 0.8, taille, 1); parent.add(m); return m;
   };
-  const halos = nacelles.map((g, i) => halo(g, (i ? 1 : -1) * 2.5, 1.72, 4.1, 1.5, 0.42));
-  const halosPhares = PHARES.map(([x, y, z]) => halo(racine, x, y, z - 0.14, 0.9, 0.5));
+  const halos = nacelles.map((g, i) => halo(g, (i ? 1 : -1) * 2.5, 1.72, 4.1, 1.7, 0.2));
+  const halosPhares = PHARES.map(([x, y, z]) => halo(racine, x, y, z - 0.14, 1.1, 0.3));
 
   /** La vitre : le contour de la baie, au milieu de l'épaisseur de la paroi. */
   const vitre = (() => {
@@ -397,7 +477,7 @@ export function construire(matiere) {
   })();
 
   return {
-    racine, trappe, nacelles, vitre, halos, halosPhares, textures: [disque],
+    racine, trappe, nacelles, vitre, halos, halosPhares, prepasses, textures: [disque],
     /** ouverture : 0 fermée, 1 posée sur le quai (declivite en radians). */
     rampe(ouverture, declivite = 0.06) { trappe.rotation.x = (Math.PI / 2 + declivite - ANGLE_ARRIERE) * ouverture; },
     /** 0 repliées contre la coque, 1 déployées. */

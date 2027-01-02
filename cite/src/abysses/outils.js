@@ -1,6 +1,7 @@
 // Petits outils de construction partagés par les modules des abysses : fusion par matière, volumes, enseignes.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { ConvexGeometry } from 'three/addons/geometries/ConvexGeometry.js';
 
 export const TAU = Math.PI * 2;
 
@@ -42,7 +43,15 @@ export function uvMetres(g, tuile) {
   return g;
 }
 
-export const boite = (w, h, d, x = 0, y = 0, z = 0, ry = 0) => new THREE.BoxGeometry(w, h, d).rotateY(ry).translate(x, y, z);
+/** Pavé aux arêtes cassées : le chanfrein accroche la lumière (les plaques minces restent de simples boîtes). */
+export function boite(w, h, d, x = 0, y = 0, z = 0, ry = 0) {
+  const c = Math.min(0.025, w * 0.2, h * 0.2, d * 0.2);
+  if (c < 0.008) return new THREE.BoxGeometry(w, h, d).rotateY(ry).translate(x, y, z);
+  const pts = [];
+  for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1])
+    pts.push(new THREE.Vector3(sx * w / 2, sy * (h / 2 - c), sz * (d / 2 - c)), new THREE.Vector3(sx * (w / 2 - c), sy * h / 2, sz * (d / 2 - c)), new THREE.Vector3(sx * (w / 2 - c), sy * (h / 2 - c), sz * d / 2));
+  return new ConvexGeometry(pts).rotateY(ry).translate(x, y, z);
+}
 export const cyl = (r0, r1, h, x = 0, y = 0, z = 0, n = 16, ouvert = false) => new THREE.CylinderGeometry(r0, r1, h, n, 1, ouvert).translate(x, y, z);
 export const boule = (r, x = 0, y = 0, z = 0, n = 14) => new THREE.SphereGeometry(r, n, Math.max(6, n * 0.7 | 0)).translate(x, y, z);
 /** Tore à plat (dans le plan horizontal). */

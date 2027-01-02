@@ -39,7 +39,10 @@ import { creerPlan, PUITS, ASCENSEUR, PIECES, ecart } from './plan.js';
 import { precharger } from './navire/coque.js';
 import { SIEGE } from './navire/modele.js';
 import { matieres, batirCoque } from './base.js';
+import { chantier } from './kit.js';
+import { creerAtelier } from './navire/matiere.js';
 import { amenager } from './salles.js';
+import { carteHangar, sonder } from './hangar.js';
 import { batirFonds } from './fonds.js';
 import { batirSites } from './sites.js';
 import { batirFaune } from './faune.js';
@@ -71,18 +74,27 @@ export function creerAbysses({ renderer, q = 'high', aniso = Math.min(8, rendere
   const soleil = new THREE.DirectionalLight(0xd2fff4, 1.7); soleil.position.copy(SOLEIL).multiplyScalar(100); scene.add(soleil);
 
   const M = matieres(eau, aniso);
-  const coque = batirCoque({ scene, eau, M });
+  const atelier = creerAtelier(eau, aniso), pieces = { interieur: atelier.matiere('interieur'), exterieur: atelier.matiere('exterieur') };
+  const ch = chantier();
+  const coque = batirCoque({ scene, eau, M, ch, matieres: pieces });
   coque.lier(plan.portes);
-  const salles = amenager({ scene, eau, plan, M });
+  const salles = amenager({ scene, eau, plan, M, ch });
+  ch.monter(coque.groupe, pieces);
+  ch.bilan.grille = eau.rangerLampes();
   const fonds = batirFonds({ scene, eau, q, aniso });
   const sites = batirSites({ scene, eau, fonds, q, aniso });
   salles.maquette(fonds.relief, sites.sites);
   const faune = batirFaune({ scene, eau, q });
-  const sous = creerSousMarin({ scene, eau, aniso, relief: fonds.relief, solides: [...fonds.solides, ...sites.solides] });
+  const sous = creerSousMarin({ scene, eau, atelier, relief: fonds.relief, solides: [...fonds.solides, ...sites.solides] });
 
   const voute = eau.voute(), surface = eau.surface(), rayons = eau.rayons(q === 'low' ? 24 : 46);
-  const neige = eau.neige(q === 'low' ? 2500 : q === 'med' ? 5000 : 8000), filets = eau.filets(q === 'low' ? 50 : 100);
-  scene.add(voute, surface, rayons, neige, filets);
+  const neige = eau.neige(q === 'low' ? 5000 : q === 'med' ? 10000 : 16000);
+  scene.add(voute, surface, rayons, neige);
+  eau.uniforms.uCarte.value = carteHangar();
+  // le reflet du sol mouillé : photographié dès que le vaisseau est là (pour ne pas l'y inclure)
+  let sonde = null;
+  const photographier = () => { sonde ??= sonder(renderer, scene, eau, [voute, surface]); };
+  photographier();
   if (joueur) scene.add(joueur.corps);
 
   let t = 0, pilotage = false, message = '', finMessage = 0, refus = 0;
@@ -168,6 +180,19 @@ export function creerAbysses({ renderer, q = 'high', aniso = Math.min(8, rendere
     return lignes.join('<br>');
   }
 
+  // Mise en chauffe : le pilote graphique ne finit un nuanceur qu'à sa première image. Sans elle, la première visite
+  // se fige plusieurs secondes : on dessine donc tout une fois, dès que le vaisseau est monté.
+  let aChauffer = false;
+  const vaisseauMonte = () => { aChauffer = true; };
+  sous.pret?.then(vaisseauMonte, vaisseauMonte);
+  function chauffer(camera) {
+    aChauffer = false;
+    const etats = [];
+    scene.traverse(o => { if (o.isLight) return; etats.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; });
+    renderer.render(scene, camera);
+    for (const [o, v, f] of etats) { o.visible = v; o.frustumCulled = f; }
+  }
+
   function actualiser(dt, pos, camera) {
     t += dt;
     eau.uniforms.uT.value = t;
@@ -177,7 +202,9 @@ export function creerAbysses({ renderer, q = 'high', aniso = Math.min(8, rendere
     voute.position.copy(camera.position);
     surface.position.set(camera.position.x, SURFACE, camera.position.z);
     // hors pilotage, si personne ne marche (caméra de démonstration), les portes doivent quand même vivre
-    coque.actualiser();
+    coque.actualiser(camera.position);
+    sous.trier(camera.position);
+    fonds.trier(camera.position);
     if (sous.actualiser(dt, t, decouvertes.size, sites.sites.length) && pilotage) debarquer();
     salles.actualiser(t, sous.etat.pos);
     sites.actualiser(t);
@@ -189,13 +216,14 @@ export function creerAbysses({ renderer, q = 'high', aniso = Math.min(8, rendere
         message = `Découverte ${decouvertes.size}/${sites.sites.length} : <b>${s.nom}</b>`; finMessage = t + 7;
       }
     }
+    if (aChauffer) chauffer(camera);
   }
 
   return {
     id: 'abysses', nom: 'Les abysses de Néréide',
     scene, monde: plan.monde, plan, exposition: 1,
     arrivee: { x: 0, y: 0, z: 33.4, yaw: 0 },
-    sousmarin: sous, pret: sous.pret, faune, sites: sites.sites, decouvertes, relief: fonds.relief,
+    sousmarin: sous, pret: sous.pret, bilan: ch.bilan, faune, sites: sites.sites, decouvertes, relief: fonds.relief,
     get pilotage() { return pilotage; },
     piloter: (dt, ctl, regard) => sous.piloter(dt, ctl, regard),
     cadrer: (camera, regard, dt) => sous.cadrer(camera, regard, dt),
@@ -205,7 +233,9 @@ export function creerAbysses({ renderer, q = 'high', aniso = Math.min(8, rendere
       sous.dispose();
       liberer(scene);
       for (const m of Object.values(M)) { for (const v of Object.values(m)) if (v?.isTexture) v.dispose(); m.dispose(); }
-      eau.uniforms.uCaust.value.dispose();
+      eau.uniforms.uCaust.value.dispose(); eau.uniforms.uGrille.value.dispose();
+      eau.uniforms.uCarte.value.dispose(); eau.uniforms.uSonde.value = null; sonde?.dispose();
+      atelier.dispose();
       cible.dispose();
       scene.environment = null; scene.clear();
     },

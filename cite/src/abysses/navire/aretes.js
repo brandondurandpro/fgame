@@ -108,6 +108,7 @@ export function preparer(liste, zone = 0) {
   for (const l of aretes.values()) {
     if (l.length < 2) { seules++; continue; }
     for (const [i, k] of l) {
+      if (liste[i].lisse) continue;                 // tubes : surface continue, aucun arrondi à simuler
       // la face voisine la plus écartée de la nôtre
       let j = -1, m = 2;
       for (const [o] of l) if (o !== i) { const d = point(N[i], N[o]); if (d < m) { m = d; j = o; } }
@@ -197,10 +198,27 @@ export function barre(a, b, r, n = 10) {
   return rouleau(r, l, n, r * 0.3, m);
 }
 
-/** Boulon à tête hexagonale posé en p, d'axe nor. */
+/** Tuyau ou câble lisse passant par des points (rayon r, n côtés), avec ses normales exactes. */
+export function tube(points, r, n = 6, pas = 10) {
+  const courbe = new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(...p)));
+  const g = new THREE.TubeGeometry(courbe, pas, r, n, false), p = g.attributes.position, q = g.attributes.normal, idx = g.index, l = [];
+  for (let i = 0; i < idx.count; i += 3) {
+    const v = [0, 1, 2].map(k => idx.getX(i + k));
+    const t = v.map(j => [p.getX(j), p.getY(j), p.getZ(j)]);
+    t.n = v.map(j => [q.getX(j), q.getY(j), q.getZ(j)]); t.lisse = true;
+    l.push(t);
+  }
+  g.dispose();
+  return l;
+}
+
+/** Boulon à tête hexagonale posé en p, d'axe nor : la tête seule, sans fond (16 triangles, on en pose des milliers). */
 export function boulon(p, nor, r = 0.028) {
   const m = new THREE.Matrix4().compose(new THREE.Vector3(...p), new THREE.Quaternion().setFromUnitVectors(HAUT, new THREE.Vector3(...nor).normalize()), new THREE.Vector3(1, 1, 1));
-  return rouleau(r, r * 0.9, 6, r * 0.25, m);
+  const coin = (k, y) => [Math.cos(-k * Math.PI / 3) * r, y, Math.sin(-k * Math.PI / 3) * r], h = r * 0.45, l = [];
+  for (let k = 0; k < 6; k++) { const a = coin(k, -h), b = coin(k + 1, -h), c = coin(k + 1, h), d = coin(k, h); l.push([a, b, c], [a, c, d]); }
+  for (let k = 1; k < 5; k++) l.push([coin(0, h), coin(k, h), coin(k + 1, h)]);
+  return transformer(l, m);
 }
 
 /** Applique une matrice à des triangles (les miroirs retournent l'enroulement). */
@@ -208,6 +226,11 @@ export function transformer(liste, m) {
   const v = new THREE.Vector3(), miroir = m.determinant() < 0;
   return liste.map(t => {
     const u = t.map(p => v.set(...p).applyMatrix4(m).toArray());
-    return miroir ? [u[0], u[2], u[1]] : u;
+    const s = miroir ? [u[0], u[2], u[1]] : u;
+    if (t.n) {
+      const nm = new THREE.Matrix3().getNormalMatrix(m), n = t.n.map(x => v.set(...x).applyMatrix3(nm).normalize().toArray());
+      s.n = miroir ? [n[0], n[2], n[1]] : n; s.lisse = t.lisse;
+    }
+    return s;
   });
 }

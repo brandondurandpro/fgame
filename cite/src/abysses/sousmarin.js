@@ -8,7 +8,6 @@ import { PUITS, PIECES, ASCENSEUR, BEQUILLES, AMARRAGE, MILIEU } from './plan.js
 import { RAYON_MONDE, CENTRE } from './fonds.js';
 import { precharger } from './navire/coque.js';
 import { construire, OEIL, PHARES } from './navire/modele.js';
-import { creerMatiere } from './navire/matiere.js';
 import { lot, boite, cyl, tige } from './outils.js';
 
 export { AMARRAGE };
@@ -90,7 +89,7 @@ function berceau(eau) {
   };
 }
 
-export function creerSousMarin({ scene, eau, aniso, relief, solides }) {
+export function creerSousMarin({ scene, eau, atelier, relief, solides }) {
   const groupe = new THREE.Group(); groupe.rotation.order = 'YXZ'; scene.add(groupe);
   const quai = berceau(eau); scene.add(quai.groupe);
   const plein = [...volumesBase(), ...solides];
@@ -114,8 +113,7 @@ export function creerSousMarin({ scene, eau, aniso, relief, solides }) {
   let navire = null, matiere = null, cones = [], libere = false;
   function monter() {
     if (navire || libere) return;
-    matiere = creerMatiere(eau, aniso);
-    matiere.userData.u.uChaud.value.setRGB(1.3, 0.98, 0.76, THREE.LinearSRGBColorSpace);   // sous la mer, l'olive reste olive
+    matiere = atelier.matiere('navire');
     navire = construire(matiere);
     navire.racine.position.y = -MILIEU;
     const vitre = new THREE.Mesh(navire.vitre, eau.verre(0x9fd8e0, 0.035)); vitre.renderOrder = 7; navire.racine.add(vitre);
@@ -314,6 +312,8 @@ export function creerSousMarin({ scene, eau, aniso, relief, solides }) {
       const u = matiere.userData.u;
       u.uPhares.value = allume ? 1.6 : 0.12;
       u.uMouille.value = clamp((0.6 - p.y) / 1.0, 0, 1);
+      // son ombre sur le pont et sur le bassin, tant qu'il est au berceau
+      eau.uniforms.uQuai.value = clamp(1.5 - Math.hypot(p.x - AMARRAGE.x, p.y - AMARRAGE.y, p.z - AMARRAGE.z) * 0.5, 0, 1);
       navire.halosPhares.forEach(h => h.visible = allume);
     }
     // les projecteurs : de la lumière calculée (aucune recompilation quand on les éteint)
@@ -330,14 +330,16 @@ export function creerSousMarin({ scene, eau, aniso, relief, solides }) {
   /** Vrai si l'accostage automatique peut prendre la main : sous le puits ou dedans, à peu près au droit du berceau. */
   const amarrable = () => etat.phase === 'vol' && Math.abs(etat.pos.x - AMARRAGE.x) < 4.5 && Math.abs(etat.pos.z - AMARRAGE.z) < 4.5 && etat.pos.y > -9.5;
 
+  /** La prépasse de profondeur ne sert que de près, quand le vaisseau couvre l'écran. */
+  const trier = oeil => { const pres = oeil.distanceTo(groupe.position) < 11; for (const p of navire?.prepasses ?? []) p.visible = pres; };
+
   return {
-    etat, groupe, pret, piloter, cadrer, actualiser, amarrable, amarrer, partir, amarrerDirect, camPleine,
+    trier, etat, groupe, pret, piloter, cadrer, actualiser, amarrable, amarrer, partir, amarrerDirect, camPleine,
     dansPuits: () => dansPuits(etat.pos.x, etat.pos.z),
     dispose() {
       libere = true;
       eau.uniforms.uNavireOn.value = 0;
       tex.dispose();
-      if (matiere) for (const x of matiere.userData.textures) x.dispose();
       for (const x of navire?.textures ?? []) x.dispose();
     },
   };
