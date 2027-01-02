@@ -11,10 +11,15 @@ import { equiper } from './matieres.js';
 import { V, clamp, lerp } from './outils.js';
 import { VILLAGES, vers, BOUCLE } from './relief.js';
 import { toile, texture, mot, fond } from './enseignes.js';
-import { Bati, matieres, touffe, CASE, PONT, VOLEE } from './perche-bati.js';
+import { Bati, matieres, ecorce, touffe, CASE, PONT, VOLEE } from './perche-bati.js';
 
 const PI = Math.PI;
-export function creerPerche({ jeu, M, monde, maison, nature, camera }) {
+/** Ôte le piquet planté au milieu du sentier, et les fils des deux travées qui y tenaient ; les piquets voisins restent. Les places sont celles du semis de decor.js. */
+function ouvrirCloture(decor) {
+  const P = [[28.99, 24.12], [36.55, 25.85], [40.05, 26.28]], dans = (x, y, z) => { if (y > 2.4 || x < P[0][0] - 0.5 || x > P[2][0] + 0.5 || z < 23 || z > 27.5) return false; if (Math.hypot(x - P[1][0], z - P[1][1]) < 0.5) return true; if (Math.hypot(x - P[0][0], z - P[0][1]) < 0.3 || Math.hypot(x - P[2][0], z - P[2][1]) < 0.3) return false; return Math.abs(vers(P, x, z)[0]) < 0.3; };
+  for (const m of decor?.children || []) { const g = m.geometry, p = g.attributes.position, ix = g.index.array, garde = []; for (let i = 0; i < ix.length; i += 3) { const a = ix[i], b = ix[i + 1], c = ix[i + 2]; if (!dans((p.getX(a) + p.getX(b) + p.getX(c)) / 3, (p.getY(a) + p.getY(b) + p.getY(c)) / 3, (p.getZ(a) + p.getZ(b) + p.getZ(c)) / 3)) garde.push(a, b, c); } if (garde.length < ix.length) g.setIndex(garde); }
+}
+export function creerPerche({ jeu, scene, M, monde, maison, nature, camera }) {
   const Q = VILLAGES.find(q => q.cle === 'perche'), X = u => Q.x + u, Z = w => Q.z + w, sol = (u, w) => monde.hauteur(X(u), Z(w)), G = sol(0, 0);
   const B = new Bati(monde), r = B.r, groupe = new THREE.Group(), menu = new THREE.Group(); groupe.name = 'hautes-branches'; groupe.add(menu);
   /** Hauteurs des tabliers, absolues. */
@@ -39,7 +44,7 @@ export function creerPerche({ jeu, M, monde, maison, nature, camera }) {
     bas: B.pont('x', X(-9), X(-4), Z(13), Y.p5, Y.p4, 0.2), long: B.pont('z', Z(-3), Z(8), X(-11), Y.p2, Y.p5, 0.42),
   };
   // haubans : les tabliers et les ponts tiennent aussi par le haut des troncs
-  const hauban = (k, u, y, w, h) => { const t = tronc[k], a = Math.atan2(Z(w) - t.z, X(u) - t.x); B.corde([[t.x + Math.cos(a) * t.R * 0.9, y + h, t.z + Math.sin(a) * t.R * 0.9], [X(u), y + 0.1, Z(w)]], 0.035); };
+  const hauban = (k, u, y, w, h) => { const t = tronc[k], a = Math.atan2(Z(w) - t.z, X(u) - t.x); B.corde([[t.x + Math.cos(a) * t.R * 0.9, y + h, t.z + Math.sin(a) * t.R * 0.9], [X(u), y + 0.1, Z(w)]], 0.022); };
   for (const [k, y, pts] of [['p1', Y.p1, [[-3, -11], [-3, 3], [9, 3]]], ['p2', Y.p2, [[-8, -12], [-8, -3], [-18, -3]]], ['p3', Y.p3, [[23, -7], [23, 3]]], ['p4', Y.p4, [[10, 21], [-4, 21], [10, 11]]], ['p5', Y.p5, [[-19, 17], [-9, 17], [-19, 8]]], ['v', Y.v, [[18, 16], [24, 16], [24, 11]]]]) for (const [u, w] of pts) hauban(k, u, y, w, 6.5);
 
   // ---------------------------------------------------------------- escaliers : l'entrée (deux volées et un palier) puis la montée à la vigie
@@ -54,17 +59,17 @@ export function creerPerche({ jeu, M, monde, maison, nature, camera }) {
 
   // ---------------------------------------------------------------- les cabanes
   const HUTTES = [
-    [-18, -14.8, -9.2, -5.2, Y.p2, 'e', Z(-7), { fanion: '#2f7a80' }], [3.8, 9, -11, -7, Y.p1, 's', X(6.4), { mur: '#9a7444', paille: '#b89450', cadre: '#8a2f22', fanion: '#b0392a' }],
+    [-18, -14.8, -9.2, -5.2, Y.p2, 'e', Z(-7), { fanion: '#2f7a80' }], [3.8, 9, -11, -7, Y.p1, 's', X(6.4), { mur: '#9a7444', paille: '#96783c', cadre: '#8a2f22', fanion: '#b0392a' }],
     [14.6, 18.6, -7, -3.6, Y.p3, 's', X(16.6), { fanion: '#d99a2b' }], [14, 17.6, -0.4, 3, Y.p3, 'n', X(15.8), { mur: '#b08c56', cadre: '#2f5a5e', fanion: '#6f4a8a' }],
-    [-4, -0.4, 15.4, 19.6, Y.p4, 'e', Z(17.5), { paille: '#c2a862', fanion: '#4f7a34' }], [6.2, 10, 14.6, 19, Y.p4, 'o', Z(16.8), { mur: '#93703f', cadre: '#6a4a80', fanion: '#d99a2b' }],
-    [-19, -15.4, 9.4, 13.6, Y.p5, 'e', Z(11.5), { mur: '#8f8a52', paille: '#a8a060', cadre: '#3f6a3a', fanion: '#8a3a6a' }],
+    [-4, -0.4, 15.4, 19.6, Y.p4, 'e', Z(17.5), { paille: '#a8904e', fanion: '#4f7a34' }], [6.2, 10, 14.6, 19, Y.p4, 'o', Z(16.8), { mur: '#93703f', cadre: '#6a4a80', fanion: '#d99a2b' }],
+    [-19, -15.4, 9.4, 13.6, Y.p5, 'e', Z(11.5), { mur: '#8f8a52', paille: '#8c8648', cadre: '#3f6a3a', fanion: '#8a3a6a' }],
   ];
   for (const [u0, u1, w0, w1, y, cote, p, o] of HUTTES) {
     const x0 = X(u0), x1 = X(u1), z0 = Z(w0), z1 = Z(w1); B.cabane(x0, x1, z0, z1, y, cote, p, o);
     // dedans : natte, paillasse, étagère, lanterne ; dehors : lanterne et herbes à l'égout
     const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, dx = cote === 'e' ? 1 : cote === 'o' ? -1 : 0, dz = cote === 's' ? 1 : cote === 'n' ? -1 : 0, fx = dx ? (dx > 0 ? x0 + 0.62 : x1 - 0.62) : cx, fz = dz ? (dz > 0 ? z0 + 0.62 : z1 - 0.62) : cz;
     B.tissu(o.fanion, false).boite(1.7, 0.012, 1.4, { x: cx, y: y + 0.007, z: cz, ch: 0 }); B.tissu('#c9b88a', false).boite(1.25, 0.02, 0.95, { x: cx, y: y + 0.012, z: cz, ch: 0 });
-    { const lx = dx ? 0.75 : 1.8, lz = dx ? 1.8 : 0.75, px = dx ? fx - dx * 0.05 : x0 + 1.05, pz = dz ? fz - dz * 0.05 : z0 + 1.05; B.caisse(px, y, pz, lx, 0.24, lz, { dur: false }); B.tissu('#b8a67c', false).boite(lx - 0.08, 0.1, lz - 0.08, { x: px, y: y + 0.29, z: pz, ch: 0.04 }); B.tissu(o.fanion, false).boite(dx ? lx - 0.04 : lx * 0.62, 0.05, dx ? lz * 0.62 : lz - 0.04, { x: px + (dx ? 0 : lx * 0.18), y: y + 0.36, z: pz + (dx ? lz * 0.18 : 0), ch: 0.02 }); B.boite('gardes', px - lx / 2, px + lx / 2, y, y + 0.7, pz - lz / 2, pz + lz / 2); }
+    { const lx = dx ? 0.75 : 1.8, lz = dx ? 1.8 : 0.75, px = dx ? fx - dx * 0.05 : x0 + 1.05, pz = dz ? fz - dz * 0.05 : z0 + 1.05; B.caisse(px, y, pz, lx, 0.24, lz, { dur: false }); B.tissu('#b8a67c', false).boite(lx - 0.08, 0.1, lz - 0.08, { x: px, y: y + 0.29, z: pz, ch: 0.04 }); B.tissu(o.fanion, false).boite(dx ? lx - 0.04 : lx * 0.62, 0.05, dx ? lz * 0.62 : lz - 0.04, { x: px + (dx ? 0 : lx * 0.18), y: y + 0.36, z: pz + (dx ? lz * 0.18 : 0), ch: 0.02 }); B.boite('gardes', px - lx / 2, px + lx / 2, y, y + 1.6, pz - lz / 2, pz + lz / 2); }
     { const ex = dx ? fx : x1 - 0.5, ez = dz ? fz : z1 - 0.5; for (const h of [0.95, 1.4]) { B.poutre([ex - (dx ? 0.1 : 0.35), y + h, ez - (dx ? 0.35 : 0.1)], [ex + (dx ? -0.1 : 0.35), y + h, ez + (dx ? 0.35 : -0.1)], 0.22, 0.04, { haut: V(dx ? 1 : 0, 0, dx ? 0 : 1) }); for (let i = 0; i < 3; i++) B.jarre(ex + (dx ? 0 : (i - 1) * 0.24), y + h + 0.02, ez + (dx ? (i - 1) * 0.24 : 0), r.entre(0.35, 0.6), r.choix(['#9a5a36', '#6a7a4a', '#c0a070', '#4a6a7a'])); } }
     B.lanterne(cx, y + 2.34, cz, { fil: 0.12 });
     const mx = dx ? (dx > 0 ? x1 + 0.3 : x0 - 0.3) : p, mz = dz ? (dz > 0 ? z1 + 0.3 : z0 - 0.3) : p; B.lanterne(mx + (dz ? 1.05 : 0), y + 2.28, mz + (dx ? 1.05 : 0), { fil: 0.14 }); for (let i = 0; i < 4; i++) B.botte(mx - (dz ? 0.9 + i * 0.22 : 0), y + 2.24, mz - (dx ? 0.9 + i * 0.22 : 0));
@@ -76,14 +81,14 @@ export function creerPerche({ jeu, M, monde, maison, nature, camera }) {
   for (const [u, y, w, n, h, c] of [[-1.2, Y.p1, 3, [0, 1], 1.9, '#b0392a'], [7, Y.p1, 3, [0, 1], 1.6, '#d99a2b'], [-3, Y.p1, -9, [-1, 0], 1.7, '#2f7a80'], [1, Y.p4, 21, [0, 1], 1.8, '#6f4a8a'], [7.5, Y.p4, 21, [0, 1], 2.1, '#b0392a'], [-18, Y.p2, -10.5, [-1, 0], 1.5, '#d99a2b'], [-16, Y.p5, 17, [0, 1], 1.7, '#4f7a34'], [23, Y.p3, -3, [1, 0], 1.6, '#2f7a80'], [21, Y.v, 16, [0, 1], 2.2, '#b0392a']]) B.banniere(X(u), y - 0.32, Z(w), n, 0.85, h, c);
   // lanternes sous les rives et aux têtes de pont
   for (const [u, y, w] of [[-3, Y.p1, -11], [9, Y.p1, 3], [-3, Y.p1, 3], [-8, Y.p2, -12], [-18, Y.p2, -3], [14, Y.p3, 3], [23, Y.p3, -7], [10, Y.p4, 11], [-4, Y.p4, 21], [-9, Y.p5, 17], [-19, Y.p5, 8]]) B.lanterne(X(u), y - 0.3, Z(w), { fil: 0.5 + r() * 0.5, c: r.choix(['#ffb050', '#ff9a3a', '#ffc87a']) });
-  for (const p of Object.values(ponts)) for (const q of [p[0], p[p.length - 1]]) { const h = Math.abs(p[0][0] - p[p.length - 1][0]) > 0.1; B.lanterne(q[0] + (h ? 0 : PONT / 2 + 0.28), q[1] + 1.5, q[2] + (h ? PONT / 2 + 0.28 : 0), { fil: 0.08 }); }
+  for (const p of Object.values(ponts)) for (const q of [p[0], p[p.length - 1]]) { const h = Math.abs(p[0][0] - p[p.length - 1][0]) > 0.1; const s = PONT / 2 + 0.18, d = s + 0.34; B.poutre([q[0] + (h ? 0 : s), q[1] + 1.48, q[2] + (h ? s : 0)], [q[0] + (h ? 0 : d + 0.04), q[1] + 1.5, q[2] + (h ? d + 0.04 : 0)], 0.05, 0.05); B.lanterne(q[0] + (h ? 0 : d), q[1] + 1.47, q[2] + (h ? d : 0), { fil: 0.08, k: 2.2 }); }
   // grande place : table basse et coussins tressés, tambour, réserve d'eau
   const coussin = (u, y, w, c) => { B.tissu(c, false).entrer(X(u), y + 0.012, Z(w)).tour([[0, 0], [0.3, 0], [0.34, 0.05], [0.26, 0.1], [0, 0.09]], 12).sortir(); };
-  B.bois(0.7).entrer(X(-0.6), Y.p1, Z(2.1)).tour([[0, 0.28], [0.55, 0.28], [0.56, 0.34], [0, 0.34]], 18).tour([[0.09, 0], [0.07, 0.28]], 8).sortir(); B.boite('gardes', X(-1.05), X(-0.15), Y.p1, Y.p1 + 0.7, Z(1.65), Z(2.55));
+  B.bois(0.7).entrer(X(-0.6), Y.p1, Z(2.1)).tour([[0, 0.28], [0.55, 0.28], [0.56, 0.34], [0, 0.34]], 18).tour([[0.09, 0], [0.07, 0.28]], 8).sortir(); B.boite('gardes', X(-1.05), X(-0.15), Y.p1, Y.p1 + 1.6, Z(1.65), Z(2.55));
   for (const [i, [u, w]] of [[-1, 1], [-1.9, 2], [0.6, 2.2]].entries()) coussin(u, Y.p1, w, ['#b0392a', '#d99a2b', '#2f7a80'][i]); for (let i = 0; i < 3; i++) B.jarre(X(-0.6 + r.pm(0.3)), Y.p1 + 0.34, Z(2.1 + r.pm(0.3)), 0.45);
-  for (const [u, y, w, k] of [[-2.5, Y.p1, -10.4, 1.5], [-1.9, Y.p1, -10.5, 1.15], [22.4, Y.p3, -6.3, 1.4], [9.4, Y.p4, 11.7, 1.5], [-18.3, Y.p5, 16.3, 1.6], [-8.7, Y.p2, -11.3, 1.4]]) { B.jarre(X(u), y, Z(w), k, r.choix(['#9a5a36', '#b0764a', '#6a5a46'])); B.boite('gardes', X(u) - 0.15 * k, X(u) + 0.15 * k, y, y + 0.7, Z(w) - 0.15 * k, Z(w) + 0.15 * k); }
+  for (const [u, y, w, k] of [[-2.5, Y.p1, -10.4, 1.5], [-1.9, Y.p1, -10.5, 1.15], [22.4, Y.p3, -6.3, 1.4], [9.4, Y.p4, 11.7, 1.5], [-18.3, Y.p5, 16.3, 1.6], [-8.7, Y.p2, -11.3, 1.4]]) { B.jarre(X(u), y, Z(w), k, r.choix(['#9a5a36', '#b0764a', '#6a5a46'])); B.boite('gardes', X(u) - 0.15 * k, X(u) + 0.15 * k, y, y + 1.6, Z(w) - 0.15 * k, Z(w) + 0.15 * k); }
   // vigie : parasol de chaume autour du tronc, cloche d'alerte, longue-vue
-  { const x = X(21), z = Z(13.8), L = () => B.mat('#b89450', 'chaume'), n = 10; for (let i = 0; i < n; i++) { const a = i / n * PI * 2, b = (i + 1) / n * PI * 2, P = (t, R, y) => V(x + Math.cos(t) * R, Y.v + y, z + Math.sin(t) * R); B.face(L(), [P(a, 2.9, 2.75), P(b, 2.9, 2.75), P(b, 0.75, 3.9), P(a, 0.75, 3.9)], [[i * 1.8, 1.6], [(i + 1) * 1.8, 1.6], [(i + 0.75) * 1.8, 0], [(i + 0.25) * 1.8, 0]]); B.corde([[...P(a, 0.8, 3.86).toArray()], [...P(a, 2.9, 2.73).toArray()]], 0.035, false, '#7a5c30'); } }
+  { const x = X(21), z = Z(13.8), L = () => B.mat('#9a7c3e', 'chaume'), n = 10; for (let i = 0; i < n; i++) { const a = i / n * PI * 2, b = (i + 1) / n * PI * 2, P = (t, R, y) => V(x + Math.cos(t) * R, Y.v + y, z + Math.sin(t) * R); B.face(L(), [P(a, 2.9, 2.75), P(b, 2.9, 2.75), P(b, 0.75, 3.9), P(a, 0.75, 3.9)], [[i * 1.8, 1.6], [(i + 1) * 1.8, 1.6], [(i + 0.75) * 1.8, 0], [(i + 0.25) * 1.8, 0]]); B.corde([[...P(a, 0.8, 3.86).toArray()], [...P(a, 2.9, 2.73).toArray()]], 0.035, false, '#7a5c30'); } }
   B.tissu('#b08a3a', false).entrer(X(19.2), Y.v + 1.75, Z(11.5)).tour([[0.17, 0], [0.16, 0.04], [0.11, 0.12], [0.07, 0.26], [0, 0.28]], 14).sortir(); B.corde([[X(19.2), Y.v + 2.03, Z(11.5)], [X(19.2), Y.v + 2.9, Z(11.9)]], 0.012);
   B.bois(0.9, true).tube([V(X(23.3), Y.v + 1.2, Z(12.5)), V(X(23.75), Y.v + 1.28, Z(12.4))], 0.055, { seg: 8, pas: 0.2 }); B.poutre([X(23.4), Y.v, Z(12.5)], [X(23.4), Y.v + 1.16, Z(12.5)], 0.07, 0.07);
 
@@ -124,14 +129,17 @@ export function creerPerche({ jeu, M, monde, maison, nature, camera }) {
   // ---------------------------------------------------------------- lanternes au sol le long de l'allée
   for (const [u, w] of [[-11.5, -24], [-7, -19.5], [5, -10], [-8, -2], [8.2, 3.6]]) { const y = gy(u, w); B.poutre([X(u), y - 0.1, Z(w)], [X(u), y + 1.9, Z(w)], 0.09, 0.09); B.poutre([X(u), y + 1.86, Z(w)], [X(u) + 0.38, y + 1.9, Z(w)], 0.06, 0.06); B.lanterne(X(u) + 0.34, y + 1.86, Z(w), { fil: 0.12 }); monde.obstacles.push({ x: X(u), z: Z(w), r: 0.07, y0: y - 1, y1: y + 2 }); }
 
+  // ---------------------------------------------------------------- trouée dans les barbelés de la piste (decor.js), qui barrent le départ du sentier
+  ouvrirCloture(scene.getObjectByName('decor'));
+
   // ---------------------------------------------------------------- à ramasser : dans des coffres et sur des caisses, à des places fixes (la sauvegarde s'y repère)
   { const coffre = (u, y, w) => { B.caisse(X(u), y, Z(w), 0.5, 0.4, 0.38, { c: '#7a5634' }); B.tissu('#b08a3a', false).boite(0.52, 0.045, 0.4, { x: X(u), y: y + 0.4, z: Z(w) }); };
     for (const [u, y, w] of [[-17.45, Y.p2, -5.9], [8.35, Y.p1, -10.35], [-3.45, Y.p4, 19.0], [-18.4, Y.p5, 13.0], [23.1, Y.v, 15.2], [21.9, Y.p3, -6.1]]) coffre(u, y, w);
     jeu.inventaire?.ajouter([[-17.45, Y.p2 + 0.43, -5.9, 'argent', 18], [8.35, Y.p1 + 0.43, -10.35, 'conserve', 2], [-3.45, Y.p4 + 0.43, 19.0, 'eau', 1], [-18.4, Y.p5 + 0.43, 13.0, 'bandage', 2], [23.1, Y.v + 0.43, 15.2, 'munitions', 12], [21.9, Y.p3 + 0.43, -6.1, 'cle', 1], [-1.5, gy(-1.5, 8.6) + 0.35, 8.6, 'repas', 1], [-6.5, gy(-6.5, -14.4) + 0.9, -14.4, 'planches', 6]].map(([u, y, w, objet, n]) => ({ x: X(u), y, z: Z(w), objet, n })), 'semis'); }
 
   // ---------------------------------------------------------------- maillages
-  const mats = matieres(), ecorce = nature.foret.lots[0].pres[0].material, matF = nature.foret.lots[0].pres[1].material, ajouter = (g, k, m, ombre = true) => { if (!B.L[k].nb) return; const o = B.L[k].maillage(m, 'perche-' + k); o.castShadow = ombre; g.add(o); };
-  ajouter(groupe, 'bois', M.bois); ajouter(groupe, 'ecorce', ecorce); ajouter(groupe, 'tresse', mats.tresse); ajouter(groupe, 'chaume', mats.chaume); ajouter(groupe, 'tissu', M.tissu); ajouter(groupe, 'lueur', M.lueur, false); ajouter(menu, 'bois2', M.bois, false); ajouter(menu, 'tissu2', M.tissu, false);
+  const mats = matieres(), matE = ecorce(nature.foret.lots[0].pres[0].material), matF = nature.foret.lots[0].pres[1].material, ajouter = (g, k, m, ombre = true) => { if (!B.L[k].nb) return; const o = B.L[k].maillage(m, 'perche-' + k); o.castShadow = ombre; if (k === 'ecorce') o.receiveShadow = false; /* à l'ombre des houppiers les fûts viraient au noir */ g.add(o); };
+  ajouter(groupe, 'bois', M.bois); ajouter(groupe, 'ecorce', matE); ajouter(groupe, 'tresse', mats.tresse); ajouter(groupe, 'chaume', mats.chaume); ajouter(groupe, 'tissu', M.tissu); ajouter(groupe, 'lueur', M.lueur, false); ajouter(menu, 'bois2', M.bois, false); ajouter(menu, 'tissu2', M.tissu, false);
   const semis = (g, liste, f, ombre) => { const o = new THREE.InstancedMesh(g, matF, liste.length), m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), c = new THREE.Color(); liste.forEach((p, i) => { const [pos, s, col] = f(p, i); o.setMatrixAt(i, m.compose(pos, q.setFromEuler(e.set(r.pm(0.25), r() * 6.3, r.pm(0.25))), s)); o.setColorAt(i, c.setRGB(...col)); }); o.castShadow = ombre; o.receiveShadow = true; o.computeBoundingSphere(); o.layers.enable(1); return o; };
   const AUTOMNE = [[1.1, 0.92, 0.7], [1.0, 0.96, 0.82], [1.15, 1.04, 0.7], [0.92, 0.98, 0.86]];
   { const grand = touffe(41, 46, [CASE.roux, CASE.roux, CASE.clair], 0.72), o = semis(grand, feuilles, ([p, R]) => { const k = r.entre(2.0, 2.9) * (0.8 + R * 0.2), t = r.choix(AUTOMNE), w = r.entre(0.75, 1.12); return [p, V(k, k * r.entre(0.6, 0.8), k), [t[0] * w, t[1] * w, t[2] * w]]; }, true); o.name = 'perche-feuillage'; groupe.add(o); }
@@ -177,6 +185,8 @@ export function creerPerche({ jeu, M, monde, maison, nature, camera }) {
   return {
     cle: 'perche', nom: 'Les Hautes-Branches', groupe, postes, chemins,
     maj(dt) {
+      // jeu.js ne retient un plancher qu'à 44 cm au-dessus des pieds : en sautant dans la montée d'une volée on passerait dessous, puis à travers. La rampe porte toujours.
+      if (jeu.mode === 'pied') for (const v of B.rampes) { if (jeu.x < v.x0 || jeu.x > v.x1 || jeu.z < v.za || jeu.z > v.zb) continue; const h = lerp(v.ya, v.yb, (jeu.z - v.za) / (v.zb - v.za)); if (jeu.y < h - 0.02 && jeu.y > h - 1.6) { jeu.y = h; if (jeu.vy <= 0) { jeu.vy = 0; jeu.air = false; } } }
       const p = camera.position, d = Math.hypot(p.x - Q.x, p.z - Q.z); menu.visible = d < 95;
       if (d < 70 && (fumee -= dt) <= 0) { fumee = 0.22; jeu.poussiere?.jeter(X(-3) + r.pm(0.15), G + 1.0, Z(7) + r.pm(0.15), 0.25 + r.pm(0.1), 0.7 + r() * 0.3, 0.1 + r.pm(0.1), { d: 3.5, s0: 0.15, s1: 1.4, o: 0.14, c: [0.36, 0.34, 0.32] }); }
     },
