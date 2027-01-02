@@ -117,6 +117,7 @@ function repos(P, quoi, t) {
   else if (quoi === 'jardine') { const k = 0.5 + 0.5 * Math.sin(t * 2.4); P[HY] = 0.86; P[HZ] = -0.05; P[TX] = 0.48 + k * 0.16; P[TY] = 0; P[KX] = -0.15; P[KY] = 0; P[ADX] = -0.85 - (1 - k) * 0.75; P[CDX] = -0.35; P[AGX] = -0.75 - (1 - k) * 0.65; P[CGX] = -0.75; P[AGZ] = -0.22; P[ADZ] = 0.06; jambe(P, LG, 0.17, 0.09, 0.84); jambe(P, LG + 3, -0.14, 0.09, 0.84); }
   else if (quoi === 'cuisine') { P[TX] = 0.20; P[TY] = Math.sin(t * 2.1) * 0.05; P[KX] = 0.15; P[KY] *= 0.3; P[ADX] = -0.80 + Math.sin(t * 2.6) * 0.14; P[ADZ] = -0.06 + Math.cos(t * 2.6) * 0.16; P[CDX] = -0.75; P[AGX] = -0.15; P[CGX] = -0.5; P[AGZ] = 0.2; }
   else if (quoi === 'assis') { P[HY] = 0.545; P[TX] = 0.06 + r * 0.015; P[AGX] = P[ADX] = -0.42; P[CGX] = P[CDX] = -0.85; P[AGZ] = -0.02; P[ADZ] = 0.02; for (const i of [LG, LG + 3]) { P[i] = -1.48; P[i + 1] = 1.48 + Math.sin(t * 0.4 + i) * 0.05; P[i + 2] = 0; } }
+  else if (quoi === 'coussin') { P[HY] = 0.19; P[TX] = 0.16 + r * 0.015; P[AGX] = P[ADX] = -0.75; P[CGX] = P[CDX] = -0.65; P[AGZ] = -0.03; P[ADZ] = 0.03; for (const i of [LG, LG + 3]) { P[i] = -2.08; P[i + 1] = 1.55 + Math.sin(t * 0.3 + i) * 0.04; P[i + 2] = 0.5; } }
   else if (quoi === 'enfant') { const s = Math.max(0, Math.sin(t * 2.2)) * Math.max(0, Math.sin(t * 0.31)); P[HY] = 0.935 - s * 0.05; P[AGX] = -s * 2.4; P[ADX] = Math.sin(t * 1.3) * 0.25; P[AGZ] = 0.12 + s * 0.2; P[KY] = Math.sin(t * 1.1) * 0.6; }
 }
 

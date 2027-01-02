@@ -84,6 +84,22 @@ const COMMUNAUTES = {
     offres: [{ donne: ['planches', 6], recoit: ['eau', 2] }, { donne: ['conserve', 2], recoit: ['bandage', 2] }, { donne: ['bois', 4], recoit: ['conserve', 1] }, { donne: ['eau', 3], recoit: ['repas', 1], ami: true }, { donne: ['pierre', 6], recoit: ['bandage', 1], ami: true }],
   },
 };
+/** Dessus le plus haut, entre y0 et y1, de ce qui est bâti sous chaque point [x, z] (−∞ si rien). Un seul passage sur les triangles : les maillages fusionnés d'un village sont trop gros pour un rayon par siège. */
+function hauteurs(groupe, points, y0, y1) {
+  const out = points.map(() => -Infinity), X0 = Math.min(...points.map(q => q[0])), X1 = Math.max(...points.map(q => q[0])), Z0 = Math.min(...points.map(q => q[1])), Z1 = Math.max(...points.map(q => q[1])), a = V(), b = V(), c = V(); groupe?.updateMatrixWorld(true);
+  groupe?.traverse(o => {
+    if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh) return; const g = o.geometry, P = g.attributes.position, I = g.index; if (!g.boundingBox) g.computeBoundingBox(); const B = g.boundingBox.clone().applyMatrix4(o.matrixWorld); if (B.min.x > X1 || B.max.x < X0 || B.min.z > Z1 || B.max.z < Z0 || B.min.y > y1 || B.max.y < y0) return;
+    for (let i = 0, n = I ? I.count : P.count; i < n; i += 3) {
+      a.fromBufferAttribute(P, I ? I.getX(i) : i).applyMatrix4(o.matrixWorld); b.fromBufferAttribute(P, I ? I.getX(i + 1) : i + 1).applyMatrix4(o.matrixWorld); c.fromBufferAttribute(P, I ? I.getX(i + 2) : i + 2).applyMatrix4(o.matrixWorld);
+      if (Math.min(a.x, b.x, c.x) > X1 || Math.max(a.x, b.x, c.x) < X0 || Math.min(a.z, b.z, c.z) > Z1 || Math.max(a.z, b.z, c.z) < Z0) continue;
+      const det = (b.z - c.z) * (a.x - c.x) + (c.x - b.x) * (a.z - c.z); if (Math.abs(det) < 1e-9) continue;
+      points.forEach(([x, z], k) => { const u = ((b.z - c.z) * (x - c.x) + (c.x - b.x) * (z - c.z)) / det, v = ((c.z - a.z) * (x - c.x) + (a.x - c.x) * (z - c.z)) / det; if (u < 0 || v < 0 || u + v > 1) return; const y = u * a.y + v * b.y + (1 - u - v) * c.y; if (y >= y0 && y <= y1 && y > out[k]) out[k] = y; });
+    }
+  });
+  return out;
+}
+/** Le métier dit parfois si l'on cherche une femme (true) ou un homme (false) ; null : peu importe. */
+const genre = m => !m ? null : /(euse|ière|maraîchère|tisserande|doyenne)(?![a-zà-ÿ])/i.test(m) ? true : /(portier|forgeron|veilleur|chasseur|maraîcher|conteur|guetteur|cordier|jardinier|cuisinier|tisserand)(?![a-zà-ÿ])/i.test(m) ? false : null;
 const quantite = (o, n) => { const d = OBJETS[o]; return `${n} × ${d.nom.toLowerCase()}`; };
 
 // ------------------------------------------------------------------ le réseau des chemins d'un village
@@ -139,22 +155,30 @@ export class Habitants {
       // des flâneurs sur les chemins quand le village a peu de postes
       for (let essai = 0; R.E.length && postes.length < 12 && essai < 200; essai++) { const q = R.hasard(r), [x, y, z] = q.p; if (postes.every(o => Math.hypot(o.x - x, o.y - y, o.z - z) > 2.2)) postes.push({ x, y, z, cap: r() * 2 * PI, activite: 'repos', flaneur: true }); }
       if (!postes.some(q => q.activite === 'marchand')) { const q = postes.find(q => q.activite !== 'enfant'); if (q) q.activite = 'marchand'; }
-      let adultes = 0, petits = 0; for (const q of postes) { const role = C.roles[q.activite] ? q.activite : 'repos', enfant = role === 'enfant', noms = enfant ? C.enfants : C.noms, k = enfant ? petits++ : adultes++, nom = noms[k % noms.length], f = FEMMES.has(nom.split(' ')[0]), h = HABITS[v.cle](r, role, f);
+      let petits = 0; const libres = [...C.noms]; for (const q of postes) { const role = C.roles[q.activite] ? q.activite : 'repos', enfant = role === 'enfant', g = genre(q.metier), i = enfant ? -1 : Math.max(0, libres.findIndex(n => g === null || FEMMES.has(n) === g)), nom = enfant ? C.enfants[petits++ % C.enfants.length] : libres.splice(i, 1)[0] || C.noms[0], f = FEMMES.has(nom.split(' ')[0]), h = HABITS[v.cle](r, role, f);
         Object.assign(h, { peau: pris(r, PEAUX), cheveux: pris(r, CHEVEUX) }, enfant ? { taille: 0.64 + r() * 0.08, tete: 1.2, barbe: false, carrure: 0.92, outil: null } : { taille: (f ? 0.95 : 1.0) + r.pm(0.035) }); if (f) h.carrure = (h.carrure || 1) * 0.93;
         const y = this.appui(q.x, q.y, q.z), p = { v: v.cle, C, nom, role, metier: q.metier, corps: new Corps(h, this.matiere), base: [q.x, q.y, q.z], x: q.x, y, z: q.z, cap: q.cap || 0, capPoste: q.cap || 0, taille: h.taille, R, lien: R.E.length ? R.lier([q.x, q.y, q.z], q.flaneur ? 0.5 : 1.8) : null, etat: 'poste', t: r.entre(2, 25), temps: r() * 60, phi: r(), allure: 0, peur: 0, dec: [0, 0], vitesse: enfant ? 1.5 : r.entre(0.75, 0.95), attente: 0, flaneur: !!q.flaneur, r, visites: 0 };
         p.marcheur = !!p.lien && (p.flaneur || ['garde', 'repos', 'enfant', 'jardine', 'cuisine'].includes(role)); p.marchand = role === 'marchand';
-        // banc : une bûche sous ceux qui sont assis, sauf si le village en fournit un (poste.banc)
-        if (role === 'assis' && !q.banc) { const b = new THREE.Mesh(this.buche ||= new THREE.CylinderGeometry(0.17, 0.19, 0.45, 10).translate(0, 0.225, -0.03), this.boisBuche ||= this.matiereBuche()); b.castShadow = b.receiveShadow = true; p.corps.o.add(b); b.scale.setScalar(1 / h.taille); }
+        // assis : sur le banc ou le coussin du village s'il y en a un, sinon sur une bûche qu'on apporte
+        if (role === 'assis' && !q.banc && !this.asseoir(p, v.groupe)) { const b = new THREE.Mesh(this.buche ||= new THREE.CylinderGeometry(0.17, 0.19, 0.45, 10).translate(0, 0.225, -0.03), this.boisBuche ||= this.matiereBuche()); b.castShadow = b.receiveShadow = true; p.corps.o.add(b); b.scale.setScalar(1 / h.taille); }
         p.corps.o.position.set(p.x, p.y, p.z); p.corps.o.rotation.y = p.cap; p.corps.animer(0, { quoi: this.pose(p), t: p.temps, phi: 0, allure: 0 }); this.groupe.add(p.corps.o);
         const moi = this; p.action = { type: 'habitant', qui: p, w: V(p.x, p.y + 1, p.z), rayon: 2.3, get libelle() { return `Parler à ${p.nom}${p.marchand ? ' (troc)' : ''}`; }, utiliser: () => moi.parler(p) };
         this.jeu.actions.push(p.action); this.actions.push(p.action); this.gens.push(p); lieu.gens.push(p);
       }
     }
   }
+  /** Cherche sous le poste (ou juste derrière) un siège déjà bâti ; y installe l'habitant et renvoie vrai. */
+  asseoir(p, groupe) {
+    const sx = Math.sin(p.cap), sz = Math.cos(p.cap), ou = [0, 0.5].map(d => [p.base[0] - sx * d, p.base[2] - sz * d]), haut = hauteurs(groupe, ou, p.y + 0.03, p.y + 0.75);
+    for (let k = 0; k < 2; k++) { const h = haut[k] - p.y, [x, z] = ou[k];
+      if (h > 0.36 && h < 0.56) { p.base = [x, p.base[1], z]; p.x = x; p.z = z; return true; }
+      if (!k && h > 0.05 && h < 0.22) { p.coussin = true; p.y += h; p.pose0 = h; return true; } }
+    return false;
+  }
   matiereBuche() { const m = this.matiere.clone(); m.vertexColors = false; m.color.set('#4a321c'); m.userData = {}; m.onBeforeCompile = this.matiere.onBeforeCompile; m.customProgramCacheKey = () => 'ferme-habitant-buche'; return m; }
   /** Sol sous les pieds : la hauteur du chemin, ajustée au plancher ou au terrain s'il en est tout près. */
   appui(x, y, z) { const h = this.monde.sol(x, z, y + 0.05, 0.3); return Math.abs(h - y) < 0.35 ? h : y; }
-  pose(p) { return p.etat === 'poste' && !p.flaneur ? (p.role === 'repos' && p.v === 'fort' ? 'bras-croises' : p.role) : p.role === 'enfant' ? 'enfant' : p.role === 'garde' ? 'garde' : 'repos'; }
+  pose(p) { return p.etat === 'poste' && !p.flaneur ? (p.coussin ? 'coussin' : p.role === 'repos' && p.v === 'fort' ? 'bras-croises' : p.role) : p.role === 'enfant' ? 'enfant' : p.role === 'garde' ? 'garde' : 'repos'; }
 
   /** Avance la promenade d'un habitant. */
   promener(p, dt) {
@@ -170,7 +194,7 @@ export class Habitants {
       const c = p.route[p.i]; if (!c) break; const d = dist3(de, c); if (d > 1e-3) p.dir = [c[0] - de[0], c[2] - de[2]];
       if (d <= reste) { de.splice(0, 3, ...c); reste -= d; fait += d; p.i++; } else { de.splice(0, 3, ...milieu(de, c, reste / d)); fait += reste; reste = 0; }
     }
-    if (p.i >= p.route.length) { if (p.etat === 'aller') { p.etat = 'pause'; p.t = p.role === 'enfant' ? p.r.entre(0.5, 3) : p.r.entre(4, 11); } else { p.etat = 'poste'; p.t = p.role === 'enfant' || p.flaneur || p.role === 'garde' ? p.r.entre(4, 14) : p.r.entre(20, 60); p.pos = null; } }
+    if (p.i >= p.route.length) { if (p.etat === 'aller') { p.etat = 'pause'; p.t = p.role === 'enfant' ? p.r.entre(0.5, 3) : p.r.entre(4, 11); } else { p.etat = 'poste'; p.t = p.role === 'enfant' || p.flaneur ? p.r.entre(4, 14) : p.r.entre(20, 60); p.pos = null; } }
     return fait;
   }
   animer(p, dt) {
@@ -179,14 +203,14 @@ export class Habitants {
     const marche = fait > 1e-5; p.allure += ((marche ? 1 : 0) - p.allure) * (1 - Math.exp(-9 * dt)); p.phi += fait / (FOULEE * p.taille);
     // position : sur le chemin, un peu à droite pour se croiser
     const route = p.etat !== 'poste' && p.pos, droite = route && p.dir && p.i > 1 && p.i < p.route.length - 1, n = droite ? Math.hypot(...p.dir) || 1 : 1, k = 1 - Math.exp(-3 * dt);
-    p.dec[0] += ((droite ? -p.dir[1] / n * 0.16 : 0) - p.dec[0]) * k; p.dec[1] += ((droite ? p.dir[0] / n * 0.16 : 0) - p.dec[1]) * k;
-    const [x, y, z] = route ? p.pos : p.base; p.x = x + p.dec[0]; p.z = z + p.dec[1]; p.y = this.appui(p.x, y, p.z);
+    p.dec[0] += ((droite ? -p.dir[1] / n * 0.12 : 0) - p.dec[0]) * k; p.dec[1] += ((droite ? p.dir[0] / n * 0.12 : 0) - p.dec[1]) * k;
+    const [x, y, z] = route ? p.pos : p.base; p.x = x + p.dec[0]; p.z = z + p.dec[1]; p.y = this.appui(p.x, y, p.z) + (route ? 0 : p.pose0 || 0);
     // cap : la marche, le joueur, ou la tâche
     const assis = p.role === 'assis' && p.etat === 'poste', face = (pres || parle || p.peur > 0) && !assis, but = face ? Math.atan2(jx, jz) : marche ? Math.atan2(p.dir[0], p.dir[1]) : p.etat === 'poste' ? p.capPoste : p.cap;
     p.cap = angle(p.cap + angle(but - p.cap) * (1 - Math.exp(-(marche ? 9 : 5) * dt)));
     let regard = null; if (d < (parle ? 8 : 4.5) && Math.abs(J.y - p.y) < 2) { const lacet = angle(Math.atan2(jx, jz) - p.cap); if (Math.abs(lacet) < 2) regard = [clamp(-Math.atan2(J.y + 1.6 - p.y - 1.62 * p.taille, d), -0.6, 0.5), clamp(lacet, -1.15, 1.15)]; }
     p.corps.o.position.set(p.x, p.y, p.z); p.corps.o.rotation.y = p.cap;
-    p.corps.animer(dt, { quoi: face || p.attente ? (p.role === 'garde' ? 'garde' : p.role === 'assis' && assis ? 'assis' : p.v === 'fort' && this.confiance.fort < AMI ? 'bras-croises' : p.role === 'enfant' ? 'enfant' : 'repos') : this.pose(p), t: p.temps, phi: p.phi, allure: p.allure, regard, peur: p.peur });
+    p.corps.animer(dt, { quoi: face || p.attente ? (p.role === 'garde' ? 'garde' : assis ? (p.coussin ? 'coussin' : 'assis') : p.v === 'fort' && this.confiance.fort < AMI ? 'bras-croises' : p.role === 'enfant' ? 'enfant' : 'repos') : this.pose(p), t: p.temps, phi: p.phi, allure: p.allure, regard, peur: p.peur });
   }
 
   // ------------------------------------------------------------------ conversation
@@ -247,10 +271,12 @@ export class Habitants {
         const d = loin ? 999 : Math.hypot(cam.x - p.x, cam.y - p.y - 1, cam.z - p.z), vu = p.corps.o.visible = d < 90; p.action.w.y = -999; if (!vu) continue;
         // au loin, quelques images par seconde suffisent
         p.retard = (p.retard || 0) + dt; if (d < 40 || p.retard > 0.09) { this.animer(p, Math.min(p.retard, 0.2)); p.retard = 0; }
-        p.corps.maille.castShadow = d < 35; p.action.w.set(p.x, Math.abs(J.y - p.y) < 0.9 ? p.y + 1 : -999, p.z);
+        p.corps.maille.castShadow = d < 35; p.action.w.set(p.x, Math.abs(J.y - p.y) < 0.9 && !this.cache(p) ? p.y + 1 : -999, p.z);
       }
     }
   }
+  /** Un mur entre le joueur et lui : on ne lui parle pas à travers (les garde-corps et les étals ne comptent pas). */
+  cache(p) { const J = this.jeu, dx = p.x - J.x, dy = p.y - J.y - 0.1, dz = p.z - J.z, l = Math.hypot(dx, dy, dz); return l < 2.6 && l > 0.4 && !!this.monde.rayon(V(J.x, J.y + 1.3, J.z), V(dx / l, dy / l, dz / l), l - 0.25); }
   // ------------------------------------------------------------------ sauvegarde
   etat() { return { confiance: { ...this.confiance }, connus: [...this.connus] }; }
   restaurer(e) { for (const k in this.confiance) this.confiance[k] = e.confiance?.[k] || 0; this.connus = new Set(e.connus); this.fermer(); }
