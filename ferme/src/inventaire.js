@@ -41,7 +41,7 @@ const VILLE = [
   [300, 0.17, -12.5, 'bandage', 1], [312.5, 0.17, -7.5, 'conserve', 2], [297.5, 0.17, -17.5, 'eau', 1], [315, 0.17, -25, 'batterie', 1], [305, 0.17, -22.5, 'argent', 45], [312.5, 0.17, -22.5, 'cle', 1], [300, 0.17, -22.5, 'munitions', 24],
   // armes : l’arbalète au carrefour, le fusil à pompe, la carabine et la mitraillette au rez-de-chaussée du Sirocco
   [311.6, 0.15, -49.8, 'arbalete', 1], [312.4, 0.15, -49.8, 'carreaux', 4], [312.5, 0.17, -9.0, 'pompe', 1], [311.6, 0.17, -9.0, 'chevrotine', 12], [315, 0.17, -23.4, 'carabine', 1], [315, 0.17, -22.4, 'balles', 10], [297.5, 0.17, -19.2, 'mitraillette', 1],
-  [309, 0.15, -49.8, 'ferraille', 6], [327, 0.01, -33, 'ferraille', 8], [338, -0.03, -37.4, 'ferraille', 7], [300, 0.17, -10.8, 'ferraille', 8], [312.5, 0.17, -20.8, 'ferraille', 9], [352, 0.15, -33, 'chevrotine', 6]];
+  [308.8, 0.15, -51.0, 'ferraille', 6], [327, 0.01, -33, 'ferraille', 8], [338, -0.03, -37.4, 'ferraille', 7], [300, 0.17, -10.8, 'ferraille', 8], [312.5, 0.17, -20.8, 'ferraille', 9], [352, 0.15, -33, 'chevrotine', 6]];
 export const ICONES = {
   bandage: '<circle cx="12" cy="12" r="9" fill="#e9e4d6"/><path d="M10 6h4v4h4v4h-4v4h-4v-4H6v-4h4z" fill="#b3261e"/>',
   conserve: '<rect x="6" y="4" width="12" height="16" rx="2" fill="#a9a9a4"/><rect x="6" y="8" width="12" height="8" fill="#b4542c"/>',
