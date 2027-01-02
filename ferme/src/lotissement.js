@@ -37,7 +37,8 @@ export function creerLotissement({ M, facade, hauteur, sauve }) {
   const r = hasard(8123), H = hauteur, groupe = new THREE.Group(); groupe.name = 'lotissement';
   const blocs = [], gardes = [], tabliers = [], planchers = [], obstacles = [], butin = [], morts = [], entrees = [], portes = [], emprises = [], maisons = [];
   // les parcelles où le joueur avait déjà bâti restent nues
-  const deja = batisAnciens(sauve?.modules?.construction), vides = sauve?.modules?.lotissement?.vides ?? PARCELLES.filter(p => deja.some(q => croise(p, q))).map(p => p.cle);
+  // relevé une fois pour toutes, à la première partie qui découvre le lotissement : ce qu’on bâtit ensuite dans un jardin ne fait rien disparaître
+  const memo = sauve?.modules?.lotissement, deja = memo ? memo.deja || [] : batisAnciens(sauve?.modules?.construction), vides = memo?.vides ?? PARCELLES.filter(p => deja.some(q => croise(p, q))).map(p => p.cle);
   const libre = (x0, x1, z0, z1) => !deja.some(q => croise({ x0, x1, z0, z1 }, q));
 
   // ---------------------------------------------------------------- styles
@@ -55,7 +56,7 @@ export function creerLotissement({ M, facade, hauteur, sauve }) {
   const solide = (L, x0, x1, z0, z1, y0, y1) => L.push({ x0, x1, y0, y1, z0, z1 });
   const rond = (x, z, k, h = 1.2) => obstacles.push({ x, z, r: k, y0: -0.5, y1: h });
   const panneau = (i, x, y, z, ry, w, h = w / 8, u0 = 0, u1 = 1) => {
-    const v0 = 1 - (i + 1) / 8, v1 = 1 - i / 8, N = V(0, 0, 1), a = X.affiche.style({ c: [1, 1, 1], u: [0, 0.35, r(), 0.15], l: [0, 0, 0, 0] }).entrer(x, y, z, ry), q = [a.sommet(V(-w / 2, -h / 2, 0.022), N, u0, v0), a.sommet(V(w / 2, -h / 2, 0.022), N, u1, v0), a.sommet(V(w / 2, h / 2, 0.022), N, u1, v1), a.sommet(V(-w / 2, h / 2, 0.022), N, u0, v1)]; a.tri(q[0], q[1], q[2]); a.tri(q[0], q[2], q[3]); a.sortir();
+    const v0 = 1 - (i + 1) / 8, v1 = 1 - i / 8, N = V(0, 0, 1), a = X.affiche.style({ c: [1, 1, 1], u: [0, 0, r(), 0], l: [0, 0, 0, 0] }).entrer(x, y, z, ry), q = [a.sommet(V(-w / 2, -h / 2, 0.022), N, u0, v0), a.sommet(V(w / 2, -h / 2, 0.022), N, u1, v0), a.sommet(V(w / 2, h / 2, 0.022), N, u1, v1), a.sommet(V(-w / 2, h / 2, 0.022), N, u0, v1)]; a.tri(q[0], q[1], q[2]); a.tri(q[0], q[2], q[3]); a.sortir();
     X.bois.style(bois('#4a3a2a', 0.6)).boite(w + 0.05, h + 0.05, 0.02, { x, y, z, ry, ch: 0 });
   };
   /** Vitre sale : rectangle vertical entre deux points du sol. */
@@ -157,7 +158,7 @@ export function creerLotissement({ M, facade, hauteur, sauve }) {
     };
     if (o.condamnee) { // porte clouée, croix à la bombe, écriteau
       for (const [y, rz] of [[0.75, 0.5], [1.3, -0.48], [1.75, 0.06]]) { const [x0, x1] = R(porteA - 0.1, porteA + 1.2, 0, 0.1); X.bois.style(bois('#8a6a44', 0.35)).boite(x1 - x0 + 0.25, 0.18, 0.04, { x: (x0 + x1) / 2, y: F + y, z: Z(-0.09), rz, ch: 0 }); }
-      panneau(3, X0 + porteA + 0.55, F + 2.55, Z(-0.06), s > 0 ? 0 : PI, 2.1);
+      panneau(3, X0 + porteA + 0.55, F + 2.42, Z(-0.06), s > 0 ? 0 : PI, 2.1);
       fini(); return;
     }
 
@@ -266,8 +267,8 @@ export function creerLotissement({ M, facade, hauteur, sauve }) {
     n1: { ...COMMUNS, num: 1, mur: [1.15, 0.82, 0.68], couche: BRIQUE, tuile: '#4a4e55', papier: '#b9b29c', volet: '#3a5a4a', couleurPorte: '#5a2a22', cloture: 'piquets', voiture: [10.4, '#4a6a8a'], meubler: plain(0) },
     n2: { ...ETAGES, num: 3, mur: [1.12, 1.04, 0.86], tuile: '#7a3a28', papier: '#a8b0a4', volet: '#6a2a22', couleurPorte: '#2f4a4a', cloture: 'muret', voiture: [10, '#7a2a22'], meubler: duplex(({ mort }) => mort(3.4, 2.7, PI)) },
     n3: { porte: 1.5, derriere: 3.6, av: [3.6, 6.2], ar: [0.8, 6.2], cloison: 5.2, num: 5, mur: [0.86, 0.93, 1.0], tuile: '#5a3428', papier: '#b8a890', volet: '#8a7a58', couleurPorte: '#6a5a3a', cloture: 'lisses',
-      meubler: ({ obj, lit, armoire, canape, table, chaise, commode, cuisine, frigo, etagere, loot, mort, W }) => { cuisine(obj(1.4, D - E - 0.32, 0, -1), 2.2); table(obj(2.5, 3.4, 0, -1)); chaise(obj(1.5, 3.4, 1, 0)); chaise(obj(3.5, 3.4, -1, 0)); canape(obj(E + 0.45, 1.9, 1, 0)); etagere(obj(5.0, D - E - 0.2, 0, -1), 0.9); lit(obj(W - E - 0.75, D - E - 1.1, 0, -1), 0.9); armoire(obj(W - E - 0.32, 1.7, -1, 0)); loot(2.5, 3.4, 'conserve', 1, 0.78); loot(0.9, D - E - 0.32, 'eau', 2, 0.92); loot(5.7, 1.0, 'munitions', 18); mort(6.6, 2.6, -PI / 2); },
-      garage: ({ obj, etagere, caisse, loot, W, F, B, X0, Z, auto }) => { etagere(obj(W + 1.0, 6.4 - E - 0.2, 0, -1), 1.4); caisse(obj(W + 2.9, 6.4 - E - 0.4, 0, -1)); loot(W + 2.2, 5.7, 'ferraille', 7); loot(W + 2.9, 5.78, 'essence', 1, 0.5); loot(W + 0.5, 5.6, 'planches', 10); auto(X0 + W + 2.0, Z(3.75), 0, '#5a6a4a'); } },
+      meubler: ({ obj, lit, armoire, canape, table, chaise, commode, cuisine, frigo, etagere, loot, mort, W }) => { cuisine(obj(1.4, D - E - 0.32, 0, -1), 2.2); table(obj(2.5, 3.4, 0, -1)); chaise(obj(1.5, 3.4, 1, 0)); chaise(obj(3.5, 3.4, -1, 0)); canape(obj(E + 0.45, 1.9, 1, 0)); etagere(obj(4.96, 2.4, -1, 0), 0.9); lit(obj(W - E - 0.75, D - E - 1.1, 0, -1), 0.9); armoire(obj(W - E - 0.32, 1.7, -1, 0)); loot(2.5, 3.4, 'conserve', 1, 0.78); loot(0.9, D - E - 0.32, 'eau', 2, 0.92); loot(5.7, 1.0, 'munitions', 18); mort(6.6, 2.6, -PI / 2); },
+      garage: ({ obj, etagere, caisse, loot, W, X0, Z, auto }) => { etagere(obj(W + 1.0, 6.4 - E - 0.2, 0, -1), 1.4); caisse(obj(W + 0.4, 4.4, 1, 0), 0.6); loot(W + 0.4, 4.4, 'essence', 1, 0.5); loot(W + 0.45, 5.3, 'ferraille', 7); loot(W + 0.7, 2.6, 'planches', 10); auto(X0 + W + 2.35, Z(3.75), 0, '#5a6a4a'); } },
     n4: { porte: 2.1, av: [0.6, 3.8, 6.6], ar: [0.8, 6.6], num: 7, mur: [0.9, 0.86, 0.8], tuile: '#3a342e', papier: '#999', cadre: '#8a8272', couleurPorte: '#3a342e', cloture: 'lisses', condamnee: true },
     s1: { ...COMMUNS, num: 2, mur: [1.14, 0.96, 0.7], tuile: '#6a2e22', papier: '#c0ae94', volet: '#3a4a6a', couleurPorte: '#3a3a4a', cloture: 'piquets', meubler: plain(1, ({ loot }) => { loot(4.6, 5.6, 'planches', 8); loot(4.9, D - E - 0.5, 'chevrotine', 4); }) },
     s2: { porte: 1.7, av: [3.5, 5.7], ar: [0.9, 5.4], num: 4, mur: [0.98, 0.76, 0.66], couche: BRIQUE, tuile: '#44464a', papier: '#999', cadre: '#6a6254', couleurPorte: '#3a342e', cloture: 'muret', condamnee: true, vendre: true },
@@ -306,7 +307,7 @@ export function creerLotissement({ M, facade, hauteur, sauve }) {
   {
     const pts = []; for (let i = 0; i < RUE.length - 1; i++) { const [ax, az] = RUE[i], [bX, bz] = RUE[i + 1], n = Math.ceil(Math.hypot(bX - ax, bz - az)); for (let k = 0; k < n; k++) pts.push([ax + (bX - ax) * k / n, az + (bz - az) * k / n]); } pts.push(RUE[RUE.length - 1]);
     const N = pts.map((p, i) => { const a = pts[Math.max(0, i - 2)], b = pts[Math.min(pts.length - 1, i + 2)], l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [-(b[1] - a[1]) / l, (b[0] - a[0]) / l]; }), haut = V(0, 1, 0);
-    const ruban = (d0, d1, dy, st, i0 = 0, i1 = pts.length - 1) => { X.deco.style(st); let av = null; for (let i = i0; i <= i1; i++) { const q = [d0, (d0 + d1) / 2, d1].map(d => { const x = pts[i][0] + N[i][0] * d, z = pts[i][1] + N[i][1] * d; return X.deco.sommet(V(x, H(x, z) + dy, z), haut, x, z); }); if (av) for (let k = 0; k < 2; k++) { X.deco.tri(av[k], av[k + 1], q[k + 1]); X.deco.tri(av[k], q[k + 1], q[k]); } av = q; } };
+    const ruban = (d0, d1, dy, st, i0 = 0, i1 = pts.length - 1) => { X.deco.style(st); let av = null; for (let i = i0; i <= i1; i++) { const m = Math.max(1, Math.ceil(Math.abs(d1 - d0) / 0.7)), q = Array.from({ length: m + 1 }, (_, k) => { const d = d0 + (d1 - d0) * k / m, x = pts[i][0] + N[i][0] * d, z = pts[i][1] + N[i][1] * d, y = Math.max(H(x, z), H(x + 0.4, z), H(x - 0.4, z), H(x, z + 0.4), H(x, z - 0.4)); return X.deco.sommet(V(x, y + dy, z), haut, x, z); }); if (av) for (let k = 0; k < m; k++) { X.deco.tri(av[k], av[k + 1], q[k + 1]); X.deco.tri(av[k], q[k + 1], q[k]); } av = q; } };
     ruban(-2.5, 2.5, 0.022, deco('enduit', '#3a3834', { e: 0.9, rug: 0.93, teint: 0.9, sale: 0.5 }));
     const debut = pts.findIndex(p => p[0] > 13); for (const k of [-1, 1]) { ruban(k * 2.5, k * 3.5, 0.034, deco('dalle', '#8a857a', { e: 0.6 }), debut, pts.findIndex(p => p[0] > 85)); ruban(k * 2.46, k * 2.56, 0.05, deco('enduit', '#b4ae9e', { e: 0.6 }), debut, pts.findIndex(p => p[0] > 85)); }
     for (let x = 36; x < 84; x += 4.2) if (r() < 0.85) bx(X.deco, deco('enduit', '#c8c2b0'), x, x + 2, -0.02, H(x, -10) + 0.03, -10.07, -9.93);
@@ -326,14 +327,20 @@ export function creerLotissement({ M, facade, hauteur, sauve }) {
   return {
     groupe, butin, morts, entrees, portes, vides, emprises: emprises.map(([x0, x1, z0, z1]) => [x0 - VILLE.x, x1 - VILLE.x, z0 - VILLE.z, z1 - VILLE.z]), jeu: null, ancienne: !!sauve && !sauve.modules?.lotissement,
     brancher(monde) { for (const [L, M2] of [[blocs, monde.blocs], [gardes, monde.gardes], [tabliers, monde.tabliers], [planchers, monde.planchers], [obstacles, monde.obstacles]]) for (const b of L) M2.push(b); },
-    /** Une partie d’avant le lotissement : qui s’y trouvait est reposé dans la rue, jamais dans un mur. */
+    /** Une partie d’avant le lotissement : qui s’y trouvait est reposé dans la rue, jamais dans un mur ni contre une voiture. */
     degager() {
-      const J = this.jeu, P = J.pickup, sur = x => { const u = Math.min(82, Math.max(36, x)); return Math.abs(u - 67) < 5 ? 58 : u; };
-      if (dans(P.x, P.z, 2.8)) { Object.assign(P, { x: sur(P.x), z: -9.4, cap: PI / 2, vx: 0, vz: 0, v: 0 }); P.poser(true); P.appliquer(0.016, { gaz: 0 }); }
-      if (J.y < 2 && J.y > -0.4 && dans(J.x, J.z, 0.5)) { J.x = sur(J.x) - 3; J.z = -11.8; J.y = J.py = J.pivotY = J.monde.sol(J.x, J.z, 1); J.S.reset = true; }
+      const J = this.jeu, P = J.pickup;
+      // un disque touche-t-il un mur, une épave, une clôture ou un poteau d’ici
+      const bute = (x, z, k) => blocs.some(b => b.y1 > 0.3 && b.y0 < 1.5 && Math.hypot(Math.max(b.x0 - x, 0, x - b.x1), Math.max(b.z0 - z, 0, z - b.z1)) < k) || obstacles.some(o => { let u = o.x, v = o.z; if (o.a) { const dx = o.b[0] - o.a[0], dz = o.b[1] - o.a[1], t = Math.max(0, Math.min(1, ((x - o.a[0]) * dx + (z - o.a[1]) * dz) / (dx * dx + dz * dz))); u = o.a[0] + dx * t; v = o.a[1] + dz * t; } return Math.hypot(x - u, z - v) < k + o.r; });
+      const auPickup = (x, z, cap, f) => [-2.2, -1.1, 0, 1.1, 2.2].some(v => f(x + v * Math.sin(cap), z + v * Math.cos(cap)));
+      const ancien = (x, z, k) => deja.some(q => x > q.x0 - k && x < q.x1 + k && z > q.z0 - k && z < q.z1 + k);
+      /** La place libre de la rue la plus proche de x. */
+      const place = (x, zs, f) => { const u = Math.min(82, Math.max(36, x)); for (let i = 0; i < 90; i++) { const a = u + (i % 2 ? 0.5 : -0.5) * i; if (a < 34 || a > 85) continue; for (const z of zs) if (f(a, z)) return [a, z]; } return [36, zs[0]]; };
+      if (dans(P.x, P.z, 2.8) || auPickup(P.x, P.z, P.cap, (x, z) => bute(x, z, 1))) { const [x, z] = place(P.x, [-9.4, -10.6, -8.8], (x, z) => !auPickup(x, z, PI / 2, (a, b) => bute(a, b, 1.1) || ancien(a, b, 1.1))); Object.assign(P, { x, z, cap: PI / 2, vx: 0, vz: 0, v: 0 }); P.poser(true); P.appliquer(0.016, { gaz: 0 }); }
+      if (J.y < 2 && J.y > -0.4 && (dans(J.x, J.z, 0.5) || bute(J.x, J.z, 0.35))) { const [x, z] = place(J.x - 3, [-11.8, -9.6, -8], (x, z) => !bute(x, z, 0.45) && !ancien(x, z, 0.45) && !auPickup(P.x, P.z, P.cap, (a, b) => Math.hypot(a - x, b - z) < 1.5)); J.x = x; J.z = z; J.y = J.py = J.pivotY = J.monde.sol(x, z, 1); J.S.reset = true; }
     },
     maj() { const J = this.jeu; if (this.ancienne && J?.sauvegarde?.prete) { this.ancienne = false; this.degager(); } },
-    etat() { return { vides }; },
+    etat() { return { vides, deja }; },
     /** dehors : faux sous terre ou au refuge. Les intérieurs ne sont montrés que de près. */
     voir(p, dehors) { groupe.visible = dehors && p.x < 240 && p.x > -150; if (groupe.visible) for (const m of maisons) m.g.visible = (p.x - m.x) ** 2 + (p.z - m.z) ** 2 < 900; },
   };
