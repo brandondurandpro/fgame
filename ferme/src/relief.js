@@ -64,6 +64,24 @@ export function colline(x, z) { const r = Math.hypot(x, z), a = Math.atan2(z, x)
 export const RAYONS = Array.from({ length: 64 }, (_, i) => 172 * Math.pow(1500 / 172, i / 63));
 export function anneau(na, i0, i1) { const o = new Float32Array((i1 - i0) * (na + 1)); let k = 0; for (let i = i0; i < i1; i++) for (let j = 0; j <= na; j++) { const a = j / na * Math.PI * 2, r = RAYONS[i], x = Math.cos(a) * r, z = Math.sin(a) * r; let h = colline(x, z); if (Math.max(Math.abs(x), Math.abs(z)) < DEMI + 3) h -= 1.2; else if (x > PASSAGE.x0 - 8 && x < PASSAGE.x1 && z > PASSAGE.z0 && z < PASSAGE.z1) h -= x < PASSAGE.x1 - 8 && z > PASSAGE.z0 + 12 && z < PASSAGE.z1 - 12 ? 1.2 : 0.3; o[k++] = h; } return o; }
 
+/** Le lotissement des Pommiers, entre la cour et la piste : la rue (chaussée et trottoirs) et les huit parcelles. Tout est déjà plat là. */
+export const RUE = [[9.6, -2], [18, -3.4], [23, -7], [28, -9.4], [34, -10], [88.6, -10]];
+export const PARCELLES = [['n1', 30, 43], ['n2', 43, 56], ['n3', 56, 69], ['n4', 69, 82], ['s1', 28.8, 39], ['s2', 39, 52], ['s3', 52, 65], ['s4', 65, 78]].map(([cle, x0, x1]) => {
+  const nord = cle[0] === 'n', s = nord ? 1 : -1, x = { n1: 31.2, n2: 44.2, n3: 56.2, n4: 71, s1: 29.4, s2: 42, s3: 53.2, s4: 66.4 }[cle], w = { n2: 8, s2: 8, s3: 8 }[cle] || 9;
+  return { cle, x0, x1, z0: nord ? -26 : -6.2, z1: nord ? -13.8 : { s3: 9, s4: 6.5 }[cle] || 9, s, x, w, zf: nord ? -16.5 : -3.5 };
+});
+/** Le point est-il dans le lotissement (à m près) : une parcelle ou la rue. */
+export const lotissement = (x, z, m = 0) => x > 9 - m && x < 90 + m && z > -26 - m && z < 9 + m && (PARCELLES.some(p => x > p.x0 - m && x < p.x1 + m && z > p.z0 - m && z < p.z1 + m) || Math.abs(vers(RUE, x, z)[0]) < 3.6 + m);
+/** Sous une maison (ou son garage) : rien n'y pousse. */
+export const dansMaison = (x, z, m = 0) => x > 28 && x < 82 && PARCELLES.some(p => { const b = p.zf - p.s * 7; return x > p.x - m && x < p.x + p.w + (p.cle === 'n3' ? 3.6 : 0) + m && z > Math.min(p.zf, b) - m && z < Math.max(p.zf, b) + m; });
+/** Sur la chaussée ou ses trottoirs. */
+export const surRue = (x, z, m = 3.5) => x > 9 && x < 90 && z > -15 && z < 3 && Math.abs(vers(RUE, x, z)[0]) < m;
+/** Le segment qui part de o (direction d, longueur l) survole-t-il le lotissement : pour les balles et la caméra tirées de loin. */
+export function versLotissement(o, d, l) {
+  let a = 0, b = l; for (const [p, v, m, M] of [[o.x, d.x, 8, 90], [o.z, d.z, -28, 11]]) { if (Math.abs(v) < 1e-7) { if (p < m || p > M) return false; continue; } const u = (m - p) / v, w = (M - p) / v; a = Math.max(a, Math.min(u, w)); b = Math.min(b, Math.max(u, w)); }
+  return a <= b;
+}
+
 // ---------------------------------------------------------------- la ville, à l'est : repère local (u vers l'est, v vers le sud), centre en VILLE
 export const VILLE = { x: 330, z: -40, u0: -100, u1: 175, v0: -40, v1: 150 }, TROTTOIR = 0.15;
 /** Îlots bordés d'un trottoir : [u0, v0, u1, v1, rayon des coins]. */

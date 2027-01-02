@@ -67,7 +67,7 @@ function matiereFacade(T) {
   });
 }
 /** Accumulateur de façades : boîtes à fenêtres et blocs de maçonnerie dans une même géométrie. */
-class Murs {
+export class Murs {
   constructor() { this.a = { position: [], normal: [], color: [], aF: [], aG: [], aK: [], aD: [] }; this.i = []; }
   quad(P, n, F, s) { const A = this.a, b = A.position.length / 3; P.forEach((p, k) => { A.position.push(...p); A.normal.push(...n); A.color.push(...s.c); A.aF.push(...F[k]); A.aG.push(...(s.g || [1, 1, 0, 0])); A.aK.push(s.couche || 0, s.graine || 0, s.casse ?? 0.3, s.rdc || 0); A.aD.push(...(s.d || [0, 0, 0, 0])); }); this.i.push(b, b + 1, b + 2, b, b + 2, b + 3); }
   /** Boîte entre deux coins. faces : 'nseo' avec fenêtres (s.g), h : haut, b : bas. Sans s.g, maçonnerie pleine. */
