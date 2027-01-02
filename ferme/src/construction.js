@@ -102,7 +102,7 @@ function forme({ sorte, i, j, n, o, base, bas = base - 0.3, s = 1 }) {
       }
     }
     // dehors (côté s) : le talus de terre des murs de béton, des sacs de sable de part et d'autre de la porte (elle s'ouvre vers s, le dehors est à l'opposé)
-    if (sorte === 'murb' || sorte === 'meurtriere') { pl(3.3, 1.2, 0.16, 0, 0.44, s * 0.38, 10, 0, -s * 0.34); pl(3.3, 0.66, 0.3, 0, 0.24, s * 0.27, 10); pl(3.3, 0.7, 0.5, 0, -0.3, s * 0.37, 10); boite(-1.5, 1.5, Math.min(s * 0.13, s * 0.56), Math.max(s * 0.13, s * 0.56), -0.08, 0.8, { mur: true }); }
+    if (sorte === 'murb' || sorte === 'meurtriere') { pl(3.3, 1.2, 0.16, 0, 0.44, s * 0.38, 10, 0, -s * 0.34); pl(3.3, 0.66, 0.3, 0, 0.24, s * 0.27, 10); pl(3.3, 0.24, 0.12, 0, 0.68, s * 0.17, 10); pl(3.3, 0.7, 0.5, 0, -0.3, s * 0.37, 10); boite(-1.5, 1.5, Math.min(s * 0.13, s * 0.56), Math.max(s * 0.13, s * 0.56), -0.08, 0.8, { mur: true }); }
     if (sorte === 'porteb') for (const c of [-1, 1]) { for (let k = 0; k < 4; k++) pl(0.56 - (k % 2) * 0.06, 0.19, 0.34, c * 1.1, -0.1 + k * 0.2, -s * 0.33, 12); boite(c < 0 ? -1.38 : 0.82, c < 0 ? -0.82 : 1.38, Math.min(-s * 0.13, -s * 0.5), Math.max(-s * 0.13, -s * 0.5), -0.08, 0.6, { mur: true }); }
   }
   const murs = B.filter(q => !q.plat), R = murs.length ? murs : B, bloc = { x0: Math.min(...R.map(q => q.x0)), x1: Math.max(...R.map(q => q.x1)), z0: Math.min(...R.map(q => q.z0)), z1: Math.max(...R.map(q => q.z1)), y0: y - 0.2, y1: y + ETAGE };
