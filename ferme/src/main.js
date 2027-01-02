@@ -108,7 +108,7 @@ async function start() {
   const poussiere = new Poussiere(scene, soleil), son = new Son(), arme = new Arme({ scene, M, perso, monde, son, poussiere, spot: { t: 0 } }); await chrono('arme', () => arme.charger(!AVEC_VILLE ? [] : [...tour5.munitions, { x: VILLE.x - 19.5, y: 0.2, z: VILLE.z - 8.2, ry: 0.5, k: -1 }].map(q => ({ ...q, y: Math.max(q.y, monde.sol(q.x, q.z, q.y + 0.3)) })))); const jeu = new Jeu({ arme, renderer, scene, camera, pickup, perso, monde, maison, sol: { userData: terrain }, actions: [...CM.actions, ...CB.actions], lieux: [...CB.lieux, ...CM.lieux], groupe: maison.localToWorld(CB.groupe.clone()), spots, S, secteur, son, poussiere, etat });
   if (AVEC_VILLE) { jeu.horde = new Horde(corpsMorts, { groupe: scene, monde, son, nb: 14, places: tour5.morts, visible: (b, k) => quartier.voit(b, k) }); quartier.horde = jeu.horde; quartier.arme = arme; }
   // passerelles et tyrolienne entre les toits, puis ce qu'on peut ramasser
-  const passerelles = AVEC_VILLE ? creerPasserelles({ scene, M, monde, quartier }) : null; jeu.passerelles = passerelles; if (passerelles) jeu.actions.push(...passerelles.actions);
+  const passerelles = AVEC_VILLE ? creerPasserelles({ scene, M, monde, quartier }) : null; ville.spirale?.brancher(monde, jeu); /* avant de semer : le butin se pose sur ses planchers */ jeu.passerelles = passerelles; if (passerelles) jeu.actions.push(...passerelles.actions);
   jeu.inventaire = new Inventaire({ jeu, scene, M, monde }); if (AVEC_VILLE) jeu.inventaire.semer([...(ville.butin || []), ...passerelles.butin]);
   if (AVEC_VILLE) jeu.barricades = new Barricades({ jeu, scene, M, monde, entrees: ville.entrees });
   // histoire, outils, fabrication, terrassement et construction : chaque module reçoit touches, clics et images, et se sauvegarde
@@ -116,7 +116,7 @@ async function start() {
     jeu.artisanat = new Artisanat(o); jeu.outillage = new Outillage(o); jeu.pelle = new Pelle(o); jeu.construction = new Construction(o); jeu.histoire = new Histoire(o);
     jeu.villages = [await creerFort(o), await creerPerche(o)]; for (const v of jeu.villages) scene.add(v.groupe); jeu.habitants = new Habitants({ ...o, villages: jeu.villages });
     jeu.cachettes = new Cachettes(o); if (AVEC_VILLE) jeu.portes = new Portes({ ...o, entrees: ville.entrees, emprises: ville.emprises });
-    jeu.modules = [jeu.cachettes, ...(jeu.portes ? [jeu.portes] : []), jeu.histoire, jeu.habitants, { maj: dt => jeu.villages.forEach(v => v.maj?.(dt)) }, jeu.artisanat, jeu.outillage, jeu.pelle, jeu.construction];
+    jeu.modules = [jeu.cachettes, ...(jeu.portes ? [jeu.portes] : []), jeu.histoire, jeu.habitants, { maj: dt => jeu.villages.forEach(v => v.maj?.(dt)) }, jeu.artisanat, jeu.outillage, jeu.pelle, jeu.construction, ...(ville.spirale ? [ville.spirale] : [])];
     jeu.sauvegarde = new Sauvegarde(jeu, { inventaire: jeu.inventaire, outillage: jeu.outillage, pelle: jeu.pelle, construction: jeu.construction, histoire: jeu.histoire, habitants: jeu.habitants, ...(jeu.portes ? { portes: jeu.portes } : {}) }); }
   // au départ de la ferme : la route à prendre, dans le menu et la liste des choses à faire
   const versLaVille = AVEC_VILLE && !DEPART_VILLE; if (versLaVille) { jeu.taches.push(['ville', 'Rejoindre la ville par la route']); $('taches').insertAdjacentHTML('beforeend', '<li id="t-ville">Rejoindre la ville par la route</li>'); document.querySelector('#menu p').append(' Au bout de la piste, une route file vers l’est jusqu’à la ville.'); }
