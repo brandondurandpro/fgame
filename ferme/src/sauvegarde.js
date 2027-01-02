@@ -14,14 +14,16 @@ export class Sauvegarde {
     const d = this.lire();
     const J = this.jeu; if (d) {
       for (const [k, m] of Object.entries(this.modules)) if (d.modules[k] != null) try { m.restaurer?.(d.modules[k]); } catch (e) { console.warn('restauration ' + k + ' : ' + e.message); }
-      const p = d.joueur; if (p) { J.x = p.x; J.z = p.z; J.y = J.py = J.pivotY = p.y; J.cap = J.cy = p.cap; J.vie = p.vie; J.arme.balles = p.balles; J.arme.reserve = p.reserve; J.S.reset = true; this.dernier = p; if (p.y > 1.5) this.attente = { ...p }; }
+      const p = d.joueur; if (p) { J.x = p.x; J.z = p.z; J.y = J.py = J.pivotY = p.y; J.cap = J.cy = p.cap; J.vie = p.vie; J.S.reset = true; this.dernier = p; if (p.y > 1.5) this.attente = { ...p }; }
+      // les anciennes sauvegardes ne connaissent que le pistolet : ses balles et sa réserve suivent le joueur
+      J.arme.restaurer(d.armes || { mags: { pistolet: p?.balles }, res: { munitions: p?.reserve } });
       const c = d.pickup; if (c) { Object.assign(J.pickup, { x: c.x, z: c.z, cap: c.cap, vx: 0, vz: 0, v: 0 }); J.pickup.poser(true); J.pickup.appliquer(0.016, { gaz: 0 }); }
     }
     this.modules.histoire?.commencer?.();
   }
   /** Où reposer le joueur : à pied, sa place ; au volant, à côté de la portière. */
   joueur() {
-    const J = this.jeu, P = J.pickup, balles = { vie: J.vie ?? 1, balles: J.arme.balles, reserve: J.arme.reserve };
+    const J = this.jeu, P = J.pickup, balles = { vie: J.vie ?? 1, balles: J.arme.mags.pistolet, reserve: J.arme.res.munitions };
     if (J.mode === 'pied' && !J.air) this.dernier = { x: J.x, y: J.y, z: J.z, cap: J.cap, ...balles };
     else if (J.mode === 'volant') this.dernier = { x: P.x + 1.6 * Math.cos(P.cap), y: P.y, z: P.z - 1.6 * Math.sin(P.cap), cap: P.cap, ...balles };
     return this.dernier;
@@ -29,7 +31,7 @@ export class Sauvegarde {
   ecrire() {
     const J = this.jeu; if (!this.active || !this.prete) return; const modules = {}; for (const [k, m] of Object.entries(this.modules)) modules[k] = m.etat?.() ?? null;
     const P = J.pickup;
-    try { localStorage.setItem(CLE, JSON.stringify({ modules, joueur: this.attente || this.joueur(), pickup: { x: P.x, z: P.z, cap: P.cap } })); } catch (e) { console.warn('sauvegarde impossible : ' + e.message); }
+    try { localStorage.setItem(CLE, JSON.stringify({ modules, armes: J.arme.sauver(), joueur: this.attente || this.joueur(), pickup: { x: P.x, z: P.z, cap: P.cap } })); } catch (e) { console.warn('sauvegarde impossible : ' + e.message); }
   }
   /** La partie est chargée au premier pas de jeu, quand tout est construit. */
   maj(dt) {

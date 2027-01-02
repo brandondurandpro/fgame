@@ -1,7 +1,7 @@
 // Inventaire du personnage : objets semés dans le monde, ramassage, sac à dix cases et sauvegarde. Les outils sont à part (outillage.js).
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { VOILE, toile } from './arme.js';
+import { VOILE, toile, pieces, TEINTES, ARMES } from './arme.js';
 import { deMaison } from './relief.js';
 
 const CASES = 10, PI = Math.PI, $ = id => document.getElementById(id), V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -22,17 +22,26 @@ export const OBJETS = {
   repas: { nom: 'Repas chaud', pile: 5, soin: 0.7, verbe: 'Manger', texte: 'Des haricots réchauffés sur un feu de bois. Ça remet debout.' },
   ferraille: { nom: 'Ferraille', pile: 50, verbe: 'Examiner', texte: 'Tôles, tubes et boulons. De quoi renforcer un bunker ou monter une arme.' },
   chevrotine: { nom: 'Chevrotine', pile: 60, calibre: 'chevrotine', verbe: 'Garnir', texte: 'Des cartouches de chasse, pour le fusil à pompe.' },
-  balles: { nom: 'Balles de carabine', pile: 90, calibre: 'balles', verbe: 'Garnir', texte: 'Longues et lourdes, pour la carabine.' }
+  balles: { nom: 'Balles de carabine', pile: 90, calibre: 'balles', verbe: 'Garnir', texte: 'Longues et lourdes, pour la carabine.' },
+  carreaux: { nom: 'Carreaux', pile: 30, calibre: 'carreaux', verbe: 'Garnir', texte: 'Des traits courts et raides, pour l’arbalète.' },
+  // les armes trouvées ne passent pas par le sac (arme : laquelle)
+  ...Object.fromEntries(Object.entries(ARMES).filter(([k]) => k !== 'pistolet').map(([k, F]) => [k, { nom: F.nom, pile: 1, arme: k, verbe: 'Examiner', texte: '' }]))
 };
 const cleDe = q => `${q.objet}|${q.x.toFixed(1)}|${q.z.toFixed(1)}|${q.y.toFixed(1)}`;
 /** Butin de la ferme, repère de la maison : [u, hauteur du dessus qui le porte, v, objet, quantité]. */
 const FERME = [
   [2.45, 1.30, -1.55, 'bandage', 1], [-2.45, 1.10, -1.90, 'cle', 1], [-2.30, 0.55, -5.15, 'eau', 1], [1.40, 0.55, -4.30, 'batterie', 1], [3.60, 0.55, -4.20, 'munitions', 12], [-4.75, 0.47, -3.20, 'essence', 1], [0.15, 0.55, -2.30, 'argent', 15],
+  // armes, munitions et ferraille à trouver : la maison et ses abords, puis le bunker, du premier niveau au dernier
+  [0.75, 0.55, -2.30, 'carabine', 1], [1.15, 0.55, -2.30, 'balles', 10], [4.90, 0.0, -1.20, 'arbalete', 1], [4.70, 0.0, -2.90, 'carreaux', 4], [-5.40, 0.0, -2.00, 'ferraille', 6], [3.20, 0.0, 1.10, 'ferraille', 5],
+  [-13.00, -3.45, -3.30, 'pompe', 1], [-11.40, -3.45, -3.30, 'chevrotine', 12], [-6.60, -3.45, -3.80, 'ferraille', 8], [-6.20, -6.65, -3.60, 'ferraille', 10], [-9.20, -6.65, -6.00, 'chevrotine', 6], [-8.60, -11.70, -2.10, 'mitraillette', 1], [-7.80, -11.70, -2.10, 'balles', 8],
   [-6.75, -2.70, -5.45, 'bandage', 2], [-13.38, -2.66, -5.60, 'munitions', 24], [-12.10, -3.45, -3.20, 'conserve', 2], [-5.50, -3.45, -3.75, 'eau', 2], [-4.00, -5.74, -4.00, 'batterie', 1], [-12.50, -6.65, -3.70, 'conserve', 3], [-9.90, -6.65, -6.00, 'munitions', 24], [-5.20, -6.65, -3.60, 'essence', 1], [-6.50, -11.20, -2.90, 'cle', 1], [-8.30, -11.20, -0.90, 'argent', 60]];
 /** Butin de la ville, repère monde : au carrefour et au rez-de-chaussée du Sirocco. */
 const VILLE = [
   [310.5, 0.15, -49.8, 'bandage', 1], [318, 0.04, -34.5, 'conserve', 1], [327, 0.01, -31.5, 'munitions', 12], [338, -0.03, -36, 'essence', 1], [352, 0.15, -31.4, 'eau', 1], [324, 0.03, -20, 'argent', 20],
-  [300, 0.17, -12.5, 'bandage', 1], [312.5, 0.17, -7.5, 'conserve', 2], [297.5, 0.17, -17.5, 'eau', 1], [315, 0.17, -25, 'batterie', 1], [305, 0.17, -22.5, 'argent', 45], [312.5, 0.17, -22.5, 'cle', 1], [300, 0.17, -22.5, 'munitions', 24]];
+  [300, 0.17, -12.5, 'bandage', 1], [312.5, 0.17, -7.5, 'conserve', 2], [297.5, 0.17, -17.5, 'eau', 1], [315, 0.17, -25, 'batterie', 1], [305, 0.17, -22.5, 'argent', 45], [312.5, 0.17, -22.5, 'cle', 1], [300, 0.17, -22.5, 'munitions', 24],
+  // armes : l’arbalète au carrefour, le fusil à pompe, la carabine et la mitraillette au rez-de-chaussée du Sirocco
+  [311.6, 0.15, -49.8, 'arbalete', 1], [312.4, 0.15, -49.8, 'carreaux', 4], [312.5, 0.17, -9.0, 'pompe', 1], [311.6, 0.17, -9.0, 'chevrotine', 12], [315, 0.17, -23.4, 'carabine', 1], [315, 0.17, -22.4, 'balles', 10], [297.5, 0.17, -19.2, 'mitraillette', 1],
+  [308.8, 0.15, -51.0, 'ferraille', 6], [327, 0.01, -33, 'ferraille', 8], [338, -0.03, -37.4, 'ferraille', 7], [300, 0.17, -10.8, 'ferraille', 8], [312.5, 0.17, -20.8, 'ferraille', 9], [352, 0.15, -33, 'chevrotine', 6]];
 export const ICONES = {
   bandage: '<circle cx="12" cy="12" r="9" fill="#e9e4d6"/><path d="M10 6h4v4h4v4h-4v4h-4v-4H6v-4h4z" fill="#b3261e"/>',
   conserve: '<rect x="6" y="4" width="12" height="16" rx="2" fill="#a9a9a4"/><rect x="6" y="8" width="12" height="8" fill="#b4542c"/>',
@@ -50,6 +59,11 @@ export const ICONES = {
   balles: '<path d="M6 8l2-6 2 6v13H6zM14 8l2-6 2 6v13h-4z" fill="#c89a46"/>',
   pierre: '<path d="M3 19l2-7 6-2 4 4 0 5z" fill="#8f8a80"/><path d="M12 11l4-5 5 3 1 8-6 1z" fill="#6d6961"/>',
   repas: '<path d="M4 11h16q-1 9-8 9t-8-9z" fill="#b9b6ad"/><ellipse cx="12" cy="11" rx="8" ry="2.4" fill="#b4542c"/><path d="M9 7q-2-2 0-4M14 7q-2-2 0-4" fill="none" stroke="#e9e4d6" stroke-width="1.4"/>',
+  carreaux: '<path d="M5 20L17 6M9 21L20 9" stroke="#a47c4c" stroke-width="2" fill="none"/><path d="M15 4l5-2-2 5zM18 7l4-2-2 5z" fill="#b9b6ad"/><path d="M3 18l4 0-1 4zM7 19l4 0-1 4z" fill="#a8301f"/>',
+  pompe: '<path d="M1 17l3-6 5-1 1-2h13v3H13v2h-3l-1 3-2-1v-2l-3 1-1 3z" fill="#a47c4c"/><path d="M10 8h13v3H10z" fill="#8e8d86"/><path d="M13 11h6v2.4h-6z" fill="#6b4a2c"/>',
+  carabine: '<path d="M1 18l3-6 6-1h8v2h-7l-2 4-2-1v-2l-3 1-1 3z" fill="#a47c4c"/><path d="M10 11h13v1.6H10z" fill="#8e8d86"/><path d="M8 7h9v2.6H8zM10 9h1.6v2H10zM14 9h1.6v2H14z" fill="#b9b6ad"/>',
+  mitraillette: '<path d="M6 8h13v5H6zM19 9.5h4v2h-4z" fill="#8e8d86"/><path d="M12 13h3v8h-3zM6 13h4l-2 6H5z" fill="#b9b6ad"/><path d="M1 8h5v1.5H2.5v3H6V14H1z" fill="#8e8d86"/>',
+  arbalete: '<path d="M1 14l4-3h13v3H8l-2 4-3-1 1-3z" fill="#a47c4c"/><path d="M17 3q5 9 0 19" fill="none" stroke="#8e8d86" stroke-width="2.4"/><path d="M17 3L9 12l8 10" fill="none" stroke="#e9e4d6" stroke-width="1"/><path d="M8 11h15v1.4H8z" fill="#b9b6ad"/>',
   hache: '<path d="M6 21L15 8l2 1.4L8.4 22z" fill="#a47c4c"/><path d="M12 5l5-3q5 2 5 8l-4-1-2 2-5-3.6z" fill="#b9b6ad"/>',
   pelle: '<path d="M4 2h6v2H8v11H6V4H4z" fill="#a47c4c"/><path d="M3 14h8v4q-1 4-4 5-3-1-4-5z" fill="#b9b6ad"/>'
 };
@@ -77,6 +91,9 @@ function formes(M) {
   F.terre = [[new THREE.SphereGeometry(0.14, 12, 6, 0, PI * 2, 0, PI / 2).scale(1, 0.6, 1), terre], ...[[0.14, 0.05], [-0.1, 0.12], [0.02, -0.15]].map(([x, z]) => [bloc(0.035, x, 0.02, z), terre])];
   F.pierre = [[bloc(0.085, -0.03, 0.05, 0), roche], [bloc(0.06, 0.08, 0.035, 0.05), roche], [bloc(0.05, 0.03, 0.03, -0.09), roche]];
   F.repas = [[C(0.11, 0.075, 0.07, 0, 0.035, 0, 18), metal], [C(0.098, 0.098, 0.008, 0, 0.068, 0, 18), ocre], [B(0.012, 0.006, 0.17, 0.05, 0.078, 0.05), metal]];
+  F.carreaux = [-0.03, 0, 0.03].flatMap((z, i) => [[C(0.005, 0.005, 0.30, 0, 0, 0, 8).rotateZ(PI / 2).rotateY((i - 1) * 0.06).translate(0, 0.012, z), aubier], [B(0.05, 0.004, 0.022, -0.125, 0.014, z), rouge], [C(0.001, 0.011, 0.04, 0, 0, 0, 8).rotateZ(-PI / 2).translate(0.165, 0.012, z + (i - 1) * -0.009), metal]]);
+  // les armes, couchées sur le flanc (l’arbalète reste sur sa crosse, l’arc à plat)
+  const teintes = {}; for (const nom in ARMES) { if (nom === 'pistolet') continue; const a = nom === 'arbalete'; F[nom] = pieces(nom).filter(([, , q]) => q !== 'decharge').map(([g, m]) => [a ? g.translate(0, 0.075, 0) : g.rotateX(-PI / 2).translate(0, 0.028, 0), teintes[m] ||= mat(TEINTES[m][0], { roughness: TEINTES[m][1], metalness: TEINTES[m][2], emissiveIntensity: 0.10 })]); }
   for (const k in F) { const lots = new Map(); for (const [g, m] of F[k]) { if (!lots.has(m)) lots.set(m, []); lots.get(m).push(g); } F[k] = [...lots].map(([m, g]) => [mergeGeometries(g.some(x => !x.index) ? g.map(x => x.index ? x.toNonIndexed() : x) : g), m]); }
   return F;
 }
@@ -124,7 +141,7 @@ export class Inventaire {
   /** Ôte n unités, en commençant par les dernières cases. */
   retirer(objet, n) { for (let i = CASES - 1; i >= 0 && n > 0; i--) { const s = this.sac[i]; if (s?.objet !== objet) continue; const k = Math.min(n, s.n); s.n -= k; n -= k; if (!s.n) this.sac[i] = null; } }
   prendre(it) {
-    if (it.pris) return; const d = OBJETS[it.objet], k = this.mettre(it.objet, it.n); if (!k) { this.jeu.son.jouer('vide'); return this.avis('Le sac est plein'); } it.n -= k; if (it.cle) this.pris.set(it.cle, it.n); this.jeu.son.jouer(it.objet === 'munitions' ? 'munitions' : 'chargeur');
+    if (it.pris) return; const d = OBJETS[it.objet]; if (d.arme) { if (it.cle) this.pris.set(it.cle, 0); this.oter(it); return this.jeu.arme.obtenir(d.arme); } const k = this.mettre(it.objet, it.n); if (!k) { this.jeu.son.jouer('vide'); return this.avis('Le sac est plein'); } it.n -= k; if (it.cle) this.pris.set(it.cle, it.n); this.jeu.son.jouer(it.objet === 'munitions' ? 'munitions' : 'chargeur');
     this.avis(`+ ${k}${d.unite || ' ×'} ${d.unite ? '' : d.nom}${it.n ? ' (le sac est plein)' : ''}`.trim()); if (!it.n) this.oter(it);
   }
   oter(it) { it.pris = true; this.scene.remove(it.o); this.objets.splice(this.objets.indexOf(it), 1); }
@@ -139,7 +156,7 @@ export class Inventaire {
   utiliser(i) {
     const s = this.sac[i]; if (!s) return; const d = OBJETS[s.objet], j = this.jeu;
     if (d.soin) { if ((j.vie ?? 1) >= 0.995) return this.avis('Tu n’es pas blessé'); j.vie = Math.min(1, (j.vie ?? 1) + d.soin); s.n--; j.son.jouer('chargeur'); this.avis(`${d.nom} : santé à ${Math.round(j.vie * 100)} %`); }
-    else if (s.objet === 'munitions') { j.arme.reserve += s.n; this.avis(`+ ${s.n} cartouches dans la réserve (${j.arme.reserve})`); s.n = 0; j.son.jouer('munitions'); } else if (d.calibre && j.arme.garnir) { j.arme.garnir(d.calibre, s.n); this.avis(`+ ${s.n} ${d.nom.toLowerCase()} dans la réserve`); s.n = 0; j.son.jouer('munitions'); } else if (s.objet === 'planches' && j.barricades) { this.fermer(); j.barricades.ouvrir(); return; } else return this.avis(d.texte);
+    else if (s.objet === 'munitions') { j.arme.garnir('munitions', s.n); this.avis(`+ ${s.n} cartouches dans la réserve (${j.arme.res.munitions})`); s.n = 0; j.son.jouer('munitions'); } else if (d.calibre) { j.arme.garnir(d.calibre, s.n); this.avis(`+ ${s.n} ${d.nom.toLowerCase()} dans la réserve (${j.arme.res[d.calibre]})`); s.n = 0; j.son.jouer('munitions'); } else if (s.objet === 'planches' && j.barricades) { this.fermer(); j.barricades.ouvrir(); return; } else return this.avis(d.texte);
     if (s.n <= 0) this.sac[i] = null; this.dessiner();
   }
   /** Repose une case entière aux pieds du personnage. */
