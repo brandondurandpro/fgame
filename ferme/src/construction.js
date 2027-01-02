@@ -11,6 +11,7 @@ import { OBJETS } from './inventaire.js';
 import { RECETTES } from './artisanat.js';
 import { PLANS } from './ensembles.js';
 import { Recuperation } from './recuperation.js';
+import { Apercus } from './apercus.js';
 
 const CASE = 3, ETAGE = 2.6, HMAX = 3, PI = Math.PI, LARGE = 0.6, LINTEAU = 2.12, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const SORTES = ['sol', 'mur', 'fenetre', 'porte', 'escalier', 'etage', 'toit'];
@@ -19,7 +20,7 @@ const bois = planches => ({ planches });
 export const PIECES = { sol: { nom: 'Plancher', cout: bois(4) }, mur: { nom: 'Mur', cout: bois(3), pv: 10 }, fenetre: { nom: 'Mur à fenêtre', cout: bois(3), pv: 8 }, porte: { nom: 'Porte', cout: bois(4), pv: 9 }, escalier: { nom: 'Escalier', cout: bois(6) }, etage: { nom: 'Plancher d’étage', cout: bois(4) }, toit: { nom: 'Toit', cout: bois(4) },
   pente: { nom: 'Toit de tuiles', cout: bois(4) }, lit: { nom: 'Lit', cout: bois(3) }, marche: { nom: 'Marche', cout: bois(2) },
   dalleb: { nom: 'Dalle de béton', cout: { terre: 3, pierre: 1 } }, murb: { nom: 'Mur de béton', cout: { terre: 4, ferraille: 3 }, pv: 100 }, meurtriere: { nom: 'Meurtrière', cout: { terre: 3, ferraille: 3 }, pv: 80 }, porteb: { nom: 'Porte blindée', cout: { ferraille: 8 }, pv: 75 }, toitb: { nom: 'Toit de béton', cout: { terre: 6, pierre: 1, ferraille: 2 } }, marcheb: { nom: 'Seuil de béton', cout: { terre: 2 } } };
-const AIDE = '1 barricade · 2 mur bas · 3 plancher · 4 mur · 5 fenêtre · 6 porte · 7 escalier · 8 étage · 9 toit · R tourner · lever les yeux : un étage plus haut';
+const AIDE = 'Les chiffres choisissent la pièce · lève les yeux pour bâtir un étage plus haut';
 const DALLES = new Set(['sol', 'etage', 'toit', 'pente', 'dalleb', 'toitb']), PAROIS = new Set(['mur', 'fenetre', 'porte', 'murb', 'meurtriere', 'porteb']), PREFIXE = { escalier: 'e', lit: 'f', marche: 's', marcheb: 's' };
 const dalle = s => DALLES.has(s), paroi = s => PAROIS.has(s), battante = s => s === 'porte' || s === 'porteb', seuil = s => s === 'marche' || s === 'marcheb';
 /** Quarts de tour : +z, +x, -z, -x ; côtés d'une case comptés depuis le fond ; pente des toits de tuiles. */
@@ -30,7 +31,7 @@ const cleDe = p => paroi(p.sorte) ? `m:${p.o},${p.i},${p.j},${p.n}` : `${PREFIXE
 const liste = cout => Object.entries(cout).map(([o, n]) => `${n} ${OBJETS[o].nom.toLowerCase()}`).join(', ');
 /** Ce que coûte un bâtiment : la somme de ses pièces, si bien qu'on ne récupère jamais plus qu'on n'a mis. */
 export const prix = plan => { const c = {}; for (const p of plan.pieces) for (const [o, n] of Object.entries(PIECES[p.sorte].cout)) c[o] = (c[o] || 0) + n; return c; };
-for (const P of PLANS) { P.cout = prix(P); RECETTES.push({ nom: P.nom, cat: 'constructions', differe: true, icone: P.cle, texte: P.texte, cout: P.cout, faire: jeu => jeu.construction.projeter(P) }); }
+for (const P of PLANS) { P.cout = prix(P); RECETTES.push({ nom: P.nom, plan: P, cat: 'constructions', differe: true, icone: P.cle, texte: P.texte, cout: P.cout, faire: jeu => jeu.construction.projeter(P) }); }
 
 /** Forme d'une pièce, dans son repère : planches à dessiner, volumes et sol à donner au monde. bas : point le plus bas du terrain sous un plancher. */
 function forme({ sorte, i, j, n, o, base, bas = base - 0.3, s = 1 }) {
@@ -385,6 +386,36 @@ export class Construction {
     this.payer(q.plan.cout); for (const f of q.formes) this.ajouter(f); J.son.jouer('coup'); J.son.jouer('craque'); J.son.jouer('choc', 2); J.horde?.appel((q.zone.x0 + q.zone.x1) / 2, (q.zone.z0 + q.zone.z1) / 2, 16, q.base);
     this.annuler(); this.inv.avis(`${q.plan.nom} : c’est monté. E ouvre la porte`);
   }
+  // ------------------------------------------------------------------ ce que montrent les menus : les mêmes formes, donc rien qui diffère de ce qui se bâtit
+  get images() { return this.atelierImages ||= new Apercus(this.renderer, this.scene.environment); }
+  planches(formes) { return formes.flatMap(f => f.planches.map(q => [this.mats[q.m], this.matrice(f, q).clone()])); }
+  /** Le bâtiment posé à plat, façade vers -z. */
+  modele(plan) { return (this.modeles ||= new Map()).get(plan) || this.modeles.set(plan, this.images.modele(this.planches(this.disposer({ plan, d: 0, i0: 0, j0: 0 }).map(q => forme({ ...q, base: 0, bas: -0.08 }))), -0.08)).get(plan); }
+  vignette(plan) { return (this.vignettes ||= new Map()).get(plan) || this.vignettes.set(plan, this.images.vignette(this.modele(plan))).get(plan); }
+  /** La barricade ou le mur bas, montés par barricades.js sur un faux monde : rien n'est posé. */
+  barricade(sorte) {
+    const B = this.B, L = []; let g; const faux = { mats: B.mats, fer: B.fer, boite: B.boite, scene: { add: o => g = o }, monde: { poses: [] }, pieces: [], jeu: { actions: [] }, rebatir() {} };
+    B.creer.call(faux, { sorte, x: 0, y: 0, z: 0, axe: 'x', l: sorte === 'mur' ? 2 : 1.5, cout: 0 }); g.updateMatrixWorld(true);
+    g.traverse(o => { if (!o.isMesh) return; const d = o.geometry.parameters; L.push([o.material, o.matrixWorld.clone().scale(V(d.width, d.height, d.depth))]); o.geometry.dispose(); }); return L;
+  }
+  /** Les neuf pièces du mode construction (B), dans l'ordre des touches. */
+  catalogue() {
+    return this.neuf ||= ['porte', 'mur', ...SORTES].map((s, k) => {
+      const plat = k > 1 && !paroi(s) && s !== 'escalier', m = this.images.modele(k < 2 ? this.barricade(s) : this.planches([forme({ sorte: s, i: 0, j: 0, n: 0, o: paroi(s) ? 'x' : 0, base: 0 })]));
+      return { nom: k === 0 ? 'Barricade' : k === 1 ? 'Mur bas' : s === 'etage' ? 'Étage' : PIECES[s].nom, cout: k === 0 ? 0 : k === 1 ? 3 : PIECES[s].cout.planches, image: this.images.vignette(m, s === 'escalier' ? PI + 1.15 : PI + 0.55, plat ? 0.55 : 0.28) };
+    });
+  }
+  /** La bande des pièces au bas de l'écran, la pièce en main en avant. */
+  palette(actif) {
+    const el = this.bande ||= document.getElementById('palette'), montrer = actif && !this.ens; el.hidden = !montrer; if (!montrer) return;
+    const main = this.choix ? SORTES.indexOf(this.choix) + 2 : this.B.sorte === 'porte' ? 0 : 1, stock = this.inv.compter('planches'), etat = `${main},${stock}`; if (etat === this.etatBande) return; this.etatBande = etat;
+    el.innerHTML = this.catalogue().map((p, k) => `<div class="${k === main ? 'main' : ''}"><img src="${p.image}" alt=""><kbd>${k + 1}</kbd><b>${p.nom}</b><small class="${stock < (p.cout || 2) ? 'court' : ''}">${p.cout ? p.cout + ' planches' : 'selon la largeur'}</small></div>`).join('');
+  }
+  /** Ce qu'on dit d'un bâtiment avant de le poser : tout vient de ses pièces. */
+  fiche({ W, D, etages, pieces }) {
+    const n = new Map(), pv = new Map(); for (const p of pieces) { const P = PIECES[p.sorte], nom = P.nom.toLowerCase(); n.set(nom, (n.get(nom) || 0) + 1); if (P.pv) pv.set(nom, P.pv); }
+    return { taille: `${W * CASE} × ${D * CASE} m au sol · ${etages > 1 ? etages + ' niveaux' : 'de plain-pied'}`, contenu: [...n].map(([nom, k]) => `${k} × ${nom}`).join(' · '), solidite: [...pv].map(([nom, k]) => `${nom} ${k}`).join(' · ') };
+  }
   // ------------------------------------------------------------------ ce que les morts demandent
   /** Proie à un autre niveau : l'escalier à prendre, { droit: point } ou { vers: { x, y, z } }, ou null. */
   passage(z, J) {
@@ -411,7 +442,7 @@ export class Construction {
       if (p.action) { const a = p.action.pivot.rotation.y; if (a !== p.angle) { p.angle = a; this.sale = true; } const ouverte = !!p.battant.off; if (ouverte !== p.franchie) { p.franchie = ouverte; p.marge = ouverte ? 0.27 : 0; B.sale(); } }
       if (volant && paroi(p.sorte) && [1.62, 0, -1.62].some(k => p.boites.some(b => !b.off && b.y1 > P.y + 0.5 && b.y0 < P.y + 1.4 && dist(b, P.x + Math.sin(P.cap) * k, P.z + Math.cos(P.cap) * k) < 1.15))) this.frapper(p, P.choc * 2);
     }
-    if (actif && this.choix) this.apercu(); else { this.cacher(); if (actif && B.texte) B.texte += ' · 3 à 9 : maison'; }
+    if (actif && this.choix) this.apercu(); else this.cacher(); this.palette(actif);
     if (this.aDegager.length) this.degager(); if (this.sale) this.dessiner();
   }
   // ------------------------------------------------------------------ sauvegarde
