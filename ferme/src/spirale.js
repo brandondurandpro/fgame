@@ -136,7 +136,7 @@ export function creerSpirale({ M }) {
   etagere(5.4, Y(2), 0.35); loot(3.2, 1.5, Y(2) + 0.47, 'bandage', 2); loot(3.2, 4.3, Y(2) + 0.47, 'bandage'); loot(2.6, 5.5, Y(2), 'batterie');
   // salle 3, l'atelier : établi, fûts et caisses
   table(3.4, 2.8, Y(3), 2.0, 0.8, 0.9); for (const [t, c] of [[4.3, '#6a3a22'], [4.65, '#3a4a42']]) { const q = pt(3.6, t, 0); acier.style(metal(c, 0.5)).cylindre(V(q.x, Y(3), q.z), V(q.x, Y(3) + 0.92, q.z), 0.3, 0.3, 14); dur(3.6, t, Y(3), 0.3, 0.92); }
-  caisse(3.5, 1.4, Y(3)); caisse(3.6, 1.65, Y(3) + 0.57, 0.5); loot(3.4, 2.65, Y(3) + 0.9, 'ferraille', 8); loot(3.4, 2.98, Y(3) + 0.9, 'cle'); loot(2.6, 4.4, Y(3), 'essence'); loot(2.8, 1.1, Y(3), 'ferraille', 6);
+  caisse(3.5, 1.4, Y(3)); caisse(3.5, 1.42, Y(3) + 0.6, 0.5); loot(3.4, 2.65, Y(3) + 0.9, 'ferraille', 8); loot(3.4, 2.98, Y(3) + 0.9, 'cle'); loot(2.6, 4.4, Y(3), 'essence'); loot(2.8, 1.1, Y(3), 'ferraille', 6);
   // salle 4, la vigie : table des cartes et caisses de munitions
   table(2.6, 3.1, Y(4), 1.6, 1.1, 0.82); meuble(2.6, 3.1, Y(4), B => B(tissu, toile('#d8cca4'), 1.3, 0.012, 0.85, 0, 0.828, 0));
   for (const t of [1.5, 1.9, 4.8]) caisse(3.7, t, Y(4), 0.55, '#4a5036'); loot(3.7, 1.5, Y(4) + 0.44, 'chevrotine', 12); loot(3.7, 1.9, Y(4) + 0.44, 'balles', 20); loot(3.7, 4.8, Y(4) + 0.44, 'munitions', 36); loot(2.6, 3.1, Y(4) + 0.84, 'argent', 35);
@@ -148,7 +148,7 @@ export function creerSpirale({ M }) {
     loot(1.7, t - 0.3, H, 'ferraille', 30); loot(1.7, t + 0.3, H, 'munitions', 60); loot(3.5, t - 0.6, H, 'bandage', 3); loot(3.5, t + 0.6, H, 'repas', 2); }
   { const t = 2.4, q = pt(3.5, t, 0); acier.style(metal('#3a4240', 0.2)); for (let i = 0; i < 3; i++) { const a = i * TAU / 3; acier.tube([V(q.x + Math.cos(a) * 0.3, H, q.z + Math.sin(a) * 0.3), V(q.x, H + 1.2, q.z)], 0.022, { seg: 5, pas: 1 }); } const d = pt(1, t, 0); acier.style(metal('#b9a05a', 0.1)).cylindre(V(q.x - d.x * 0.25, H + 1.2, q.z - d.z * 0.25), V(q.x + d.x * 0.42, H + 1.3, q.z + d.z * 0.42), 0.06, 0.095, 12); dur(3.5, t, H, 0.22, 1.3); }
   banc(3.4, 5.4, H); banc(3.4, 3.3, H);
-  { const q = pt(1.4, 0.9, 0); acier.style(metal('#6a6a62')).cylindre(V(q.x, H, q.z), V(q.x, H + 4.2, q.z), 0.04, 0.025, 8); dur(1.4, 0.9, H, 0.08, 3); tissu.style(toile('#8a2a1c')).nappe(suite(0, 1.5, 12), suite(0, 0.85, 5), (u, v) => V(q.x + u, H + 3.25 + v - 0.06 * u, q.z + Math.sin(u * 4.2) * 0.1 * u), { uv: (u, v) => [u, v] }); }
+  { const q = pt(3.4, 0.9, 0); /* hors de la vrille de tôle qui coiffe la terrasse */ acier.style(metal('#6a6a62')).cylindre(V(q.x, H, q.z), V(q.x, H + 4.2, q.z), 0.04, 0.025, 8); dur(3.4, 0.9, H, 0.08, 3); tissu.style(toile('#8a2a1c')).nappe(suite(0, 1.5, 12), suite(0, 0.85, 5), (u, v) => V(q.x + u, H + 3.25 + v - 0.06 * u, q.z + Math.sin(u * 4.2) * 0.1 * u), { uv: (u, v) => [u, v] }); }
 
   // ---------------------------------------------------------------- l'enseigne : sur un poteau au pied de la rampe, et au-dessus de l'arche
   const panneau = (x, y, z, ry, w) => { const h = w / 2; aff.style({ c: [1, 1, 1], u: [0.25, 0.15, r(), 0], l: [0, 0, 0, 0] }).entrer(x, y, z, ry); const N = V(0, 0, 1), q = [aff.sommet(V(-w / 2, -h / 2, 0), N, 0, 0), aff.sommet(V(w / 2, -h / 2, 0), N, 1, 0), aff.sommet(V(w / 2, h / 2, 0), N, 1, 1), aff.sommet(V(-w / 2, h / 2, 0), N, 0, 1)]; aff.tri(q[0], q[1], q[2]); aff.tri(q[0], q[2], q[3]); aff.sortir(); acier.style(metal('#2c3432', 0.4)).boite(w + 0.1, h + 0.1, 0.06, { x: x - Math.sin(ry) * 0.04, y, z: z - Math.cos(ry) * 0.04, ry, ch: 0.01 }); };
