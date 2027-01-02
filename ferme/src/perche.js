@@ -185,6 +185,8 @@ export function creerPerche({ jeu, scene, M, monde, maison, nature, camera }) {
   return {
     cle: 'perche', nom: 'Les Hautes-Branches', groupe, postes, chemins,
     maj(dt) {
+      // jeu.js ne retient un plancher qu'à 44 cm au-dessus des pieds : en sautant dans la montée d'une volée on passerait dessous, puis à travers. La rampe porte toujours.
+      if (jeu.mode === 'pied') for (const v of B.rampes) { if (jeu.x < v.x0 || jeu.x > v.x1 || jeu.z < v.za || jeu.z > v.zb) continue; const h = lerp(v.ya, v.yb, (jeu.z - v.za) / (v.zb - v.za)); if (jeu.y < h - 0.02 && jeu.y > h - 1.6) { jeu.y = h; if (jeu.vy <= 0) { jeu.vy = 0; jeu.air = false; } } }
       const p = camera.position, d = Math.hypot(p.x - Q.x, p.z - Q.z); menu.visible = d < 95;
       if (d < 70 && (fumee -= dt) <= 0) { fumee = 0.22; jeu.poussiere?.jeter(X(-3) + r.pm(0.15), G + 1.0, Z(7) + r.pm(0.15), 0.25 + r.pm(0.1), 0.7 + r() * 0.3, 0.1 + r.pm(0.1), { d: 3.5, s0: 0.15, s1: 1.4, o: 0.14, c: [0.36, 0.34, 0.32] }); }
     },

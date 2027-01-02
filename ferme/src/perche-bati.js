@@ -113,6 +113,7 @@ export class Bati {
   volee(x, za, ya, zb, yb, gy) {
     const r = this.r, l = VOLEE / 2, n = Math.max(1, Math.ceil((zb - za) / 0.55)), h = t => lerp(ya, yb, t), m = (yb - ya) / (zb - za);
     this.sol(x - l, x + l, za, zb, ya, yb, 'z');
+    (this.rampes ||= []).push({ x0: x - l, x1: x + l, za, zb, ya, yb });
     for (let i = 0; i < n; i++) {
       const z0 = lerp(za, zb, i / n), z1 = lerp(za, zb, (i + 1) / n), bas = Math.min(h(i / n), h((i + 1) / n)), haut = Math.max(h(i / n), h((i + 1) / n)), fond = bas < gy + 2.6 ? gy - 0.2 : bas - 0.4;
       for (const s of [-1, 1]) this.boite('gardes', s < 0 ? x - l - 0.18 : x + l, s < 0 ? x - l : x + l + 0.18, fond, haut + 2.6, z0, z1);
