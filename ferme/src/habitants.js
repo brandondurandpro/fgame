@@ -1,7 +1,7 @@
 // Les habitants des villages : qui ils sont, leurs promenades le long des chemins, ce qu'ils disent (E) et le troc avec les marchands.
 // new Habitants({ jeu, scene, monde, villages }). Contrat commun des modules : touche, clic, maj, etat, restaurer.
 import * as THREE from 'three';
-import { Corps, matiereGens, FOULEE } from './gens.js';
+import { Corps, matiereGens, FOULEE, raccourci } from './gens.js';
 import { OBJETS, ICONES } from './inventaire.js';
 import { clamp, hasard } from './calcul.js';
 
@@ -84,16 +84,23 @@ const COMMUNAUTES = {
     offres: [{ donne: ['planches', 6], recoit: ['eau', 2] }, { donne: ['conserve', 2], recoit: ['bandage', 2] }, { donne: ['bois', 4], recoit: ['conserve', 1] }, { donne: ['eau', 3], recoit: ['repas', 1], ami: true }, { donne: ['pierre', 6], recoit: ['bandage', 1], ami: true }],
   },
 };
-/** Dessus le plus haut, entre y0 et y1, de ce qui est bâti sous chaque point [x, z] (−∞ si rien). Un seul passage sur les triangles : les maillages fusionnés d'un village sont trop gros pour un rayon par siège. */
-function hauteurs(groupe, points, y0, y1) {
-  const out = points.map(() => -Infinity), X0 = Math.min(...points.map(q => q[0])), X1 = Math.max(...points.map(q => q[0])), Z0 = Math.min(...points.map(q => q[1])), Z1 = Math.max(...points.map(q => q[1])), a = V(), b = V(), c = V(); groupe?.updateMatrixWorld(true);
+/** Pour chaque point [x, z, y0, y1] : le dessus le plus haut de ce qui est bâti là, entre y0 et y1 (−∞ si rien). Un seul passage pour tout un village : ses maillages fusionnés sont trop gros pour un rayon par siège. */
+function hauteurs(groupe, points) {
+  const out = points.map(() => -Infinity); if (!points.length) return out;
+  const X0 = Math.min(...points.map(q => q[0])), X1 = Math.max(...points.map(q => q[0])), Z0 = Math.min(...points.map(q => q[1])), Z1 = Math.max(...points.map(q => q[1])), S = [V(), V(), V()], un = new THREE.Matrix4(); groupe?.updateMatrixWorld(true);
   groupe?.traverse(o => {
-    if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh) return; const g = o.geometry, P = g.attributes.position, I = g.index; if (!g.boundingBox) g.computeBoundingBox(); const B = g.boundingBox.clone().applyMatrix4(o.matrixWorld); if (B.min.x > X1 || B.max.x < X0 || B.min.z > Z1 || B.max.z < Z0 || B.min.y > y1 || B.max.y < y0) return;
+    if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh) return; const g = o.geometry, P = g.attributes.position, I = g.index, M = o.matrixWorld.equals(un) ? null : o.matrixWorld; if (!g.boundingBox) g.computeBoundingBox();
+    const B = g.boundingBox.clone().applyMatrix4(o.matrixWorld); if (B.min.x > X1 || B.max.x < X0 || B.min.z > Z1 || B.max.z < Z0) return;
     for (let i = 0, n = I ? I.count : P.count; i < n; i += 3) {
-      a.fromBufferAttribute(P, I ? I.getX(i) : i).applyMatrix4(o.matrixWorld); b.fromBufferAttribute(P, I ? I.getX(i + 1) : i + 1).applyMatrix4(o.matrixWorld); c.fromBufferAttribute(P, I ? I.getX(i + 2) : i + 2).applyMatrix4(o.matrixWorld);
-      if (Math.min(a.x, b.x, c.x) > X1 || Math.max(a.x, b.x, c.x) < X0 || Math.min(a.z, b.z, c.z) > Z1 || Math.max(a.z, b.z, c.z) < Z0) continue;
-      const det = (b.z - c.z) * (a.x - c.x) + (c.x - b.x) * (a.z - c.z); if (Math.abs(det) < 1e-9) continue;
-      points.forEach(([x, z], k) => { const u = ((b.z - c.z) * (x - c.x) + (c.x - b.x) * (z - c.z)) / det, v = ((c.z - a.z) * (x - c.x) + (a.x - c.x) * (z - c.z)) / det; if (u < 0 || v < 0 || u + v > 1) return; const y = u * a.y + v * b.y + (1 - u - v) * c.y; if (y >= y0 && y <= y1 && y > out[k]) out[k] = y; });
+      for (let k = 0; k < 3; k++) { S[k].fromBufferAttribute(P, I ? I.getX(i + k) : i + k); if (M) S[k].applyMatrix4(M); }
+      const [a, b, c] = S, x0 = Math.min(a.x, b.x, c.x), x1 = Math.max(a.x, b.x, c.x); if (x0 > X1 || x1 < X0) continue;
+      const z0 = Math.min(a.z, b.z, c.z), z1 = Math.max(a.z, b.z, c.z); if (z0 > Z1 || z1 < Z0) continue;
+      for (let k = 0; k < points.length; k++) {
+        const [x, z, bas, haut] = points[k]; if (x < x0 || x > x1 || z < z0 || z > z1) continue;
+        const det = (b.z - c.z) * (a.x - c.x) + (c.x - b.x) * (a.z - c.z); if (Math.abs(det) < 1e-9) continue;
+        const u = ((b.z - c.z) * (x - c.x) + (c.x - b.x) * (z - c.z)) / det, v = ((c.z - a.z) * (x - c.x) + (a.x - c.x) * (z - c.z)) / det; if (u < 0 || v < 0 || u + v > 1) continue;
+        const y = u * a.y + v * b.y + (1 - u - v) * c.y; if (y >= bas && y <= haut && y > out[k]) out[k] = y;
+      }
     }
   });
   return out;
@@ -158,22 +165,24 @@ export class Habitants {
       let petits = 0; const libres = [...C.noms]; for (const q of postes) { const role = C.roles[q.activite] ? q.activite : 'repos', enfant = role === 'enfant', g = genre(q.metier), i = enfant ? -1 : Math.max(0, libres.findIndex(n => g === null || FEMMES.has(n) === g)), nom = enfant ? C.enfants[petits++ % C.enfants.length] : libres.splice(i, 1)[0] || C.noms[0], f = FEMMES.has(nom.split(' ')[0]), h = HABITS[v.cle](r, role, f);
         Object.assign(h, { peau: pris(r, PEAUX), cheveux: pris(r, CHEVEUX) }, enfant ? { taille: 0.64 + r() * 0.08, tete: 1.2, barbe: false, carrure: 0.92, outil: null } : { taille: (f ? 0.95 : 1.0) + r.pm(0.035) }); if (f) h.carrure = (h.carrure || 1) * 0.93;
         const y = this.appui(q.x, q.y, q.z), p = { v: v.cle, C, nom, role, metier: q.metier, corps: new Corps(h, this.matiere), base: [q.x, q.y, q.z], x: q.x, y, z: q.z, cap: q.cap || 0, capPoste: q.cap || 0, taille: h.taille, R, lien: R.E.length ? R.lier([q.x, q.y, q.z], q.flaneur ? 0.5 : 1.8) : null, etat: 'poste', t: r.entre(2, 25), temps: r() * 60, phi: r(), allure: 0, peur: 0, dec: [0, 0], vitesse: enfant ? 1.5 : r.entre(0.75, 0.95), attente: 0, flaneur: !!q.flaneur, r, visites: 0 };
-        p.marcheur = !!p.lien && (p.flaneur || ['garde', 'repos', 'enfant', 'jardine', 'cuisine'].includes(role)); p.marchand = role === 'marchand';
-        // assis : sur le banc ou le coussin du village s'il y en a un, sinon sur une bûche qu'on apporte
-        if (role === 'assis' && !q.banc && !this.asseoir(p, v.groupe)) { const b = new THREE.Mesh(this.buche ||= new THREE.CylinderGeometry(0.17, 0.19, 0.45, 10).translate(0, 0.225, -0.03), this.boisBuche ||= this.matiereBuche()); b.castShadow = b.receiveShadow = true; p.corps.o.add(b); b.scale.setScalar(1 / h.taille); }
+        p.banc = q.banc; p.marcheur = !!p.lien && (p.flaneur || ['garde', 'repos', 'enfant', 'jardine', 'cuisine'].includes(role)); p.marchand = role === 'marchand';
         p.corps.o.position.set(p.x, p.y, p.z); p.corps.o.rotation.y = p.cap; p.corps.animer(0, { quoi: this.pose(p), t: p.temps, phi: 0, allure: 0 }); this.groupe.add(p.corps.o);
         const moi = this; p.action = { type: 'habitant', qui: p, w: V(p.x, p.y + 1, p.z), rayon: 2.3, get libelle() { return `Parler à ${p.nom}${p.marchand ? ' (troc)' : ''}`; }, utiliser: () => moi.parler(p) };
         this.jeu.actions.push(p.action); this.actions.push(p.action); this.gens.push(p); lieu.gens.push(p);
       }
+      this.asseoir(lieu.gens.filter(p => p.role === 'assis' && !p.banc), v.groupe);
     }
   }
-  /** Cherche sous le poste (ou juste derrière) un siège déjà bâti ; y installe l'habitant et renvoie vrai. */
-  asseoir(p, groupe) {
-    const sx = Math.sin(p.cap), sz = Math.cos(p.cap), ou = [0, 0.5].map(d => [p.base[0] - sx * d, p.base[2] - sz * d]), haut = hauteurs(groupe, ou, p.y + 0.03, p.y + 0.75);
-    for (let k = 0; k < 2; k++) { const h = haut[k] - p.y, [x, z] = ou[k];
-      if (h > 0.36 && h < 0.56) { p.base = [x, p.base[1], z]; p.x = x; p.z = z; return true; }
-      if (!k && h > 0.05 && h < 0.22) { p.coussin = true; p.y += h; p.pose0 = h; return true; } }
-    return false;
+  /** Installe les assis : sur le banc ou le coussin déjà bâti sous leur poste (ou juste derrière), sinon sur une bûche qu'on apporte. */
+  asseoir(assis, groupe) {
+    const points = assis.flatMap(p => [0, 0.5].map(d => [p.base[0] - Math.sin(p.cap) * d, p.base[2] - Math.cos(p.cap) * d, p.y + 0.03, p.y + 0.75])), haut = hauteurs(groupe, points);
+    assis.forEach((p, i) => {
+      const y = p.y, [banc, coussin] = [h => h > 0.36 && h < 0.56, h => h > 0.05 && h < 0.22], k = [0, 1].find(k => banc(haut[2 * i + k] - y) || !k && coussin(haut[2 * i] - y));
+      if (k === undefined) { const b = new THREE.Mesh(this.buche ||= new THREE.CylinderGeometry(0.17, 0.19, 0.45, 10).translate(0, 0.225, -0.03), this.boisBuche ||= this.matiereBuche()); b.castShadow = b.receiveShadow = true; b.scale.setScalar(1 / p.taille); p.corps.o.add(b); return; }
+      const h = haut[2 * i + k] - y, [x, z] = points[2 * i + k]; p.base = [x, p.base[1], z]; p.x = x; p.z = z;
+      if (coussin(h)) { p.coussin = true; p.pose0 = h; p.y += h; p.corps.pose = null; p.corps.animer(0, { quoi: 'coussin', t: p.temps, phi: 0, allure: 0 }); }
+      p.corps.o.position.set(p.x, p.y, p.z);
+    });
   }
   matiereBuche() { const m = this.matiere.clone(); m.vertexColors = false; m.color.set('#4a321c'); m.userData = {}; m.onBeforeCompile = this.matiere.onBeforeCompile; m.customProgramCacheKey = () => 'ferme-habitant-buche'; return m; }
   /** Sol sous les pieds : la hauteur du chemin, ajustée au plancher ou au terrain s'il en est tout près. */
@@ -191,7 +200,7 @@ export class Habitants {
     }
     let reste = p.vitesse * dt, fait = 0; const de = p.pos ||= [...p.base];
     while (reste > 0) {
-      const c = p.route[p.i]; if (!c) break; const d = dist3(de, c); if (d > 1e-3) p.dir = [c[0] - de[0], c[2] - de[2]];
+      const c = p.route[p.i]; if (!c) break; const d = dist3(de, c); if (d > 1e-3) { p.dir = [c[0] - de[0], c[2] - de[2]]; p.montee = clamp((c[1] - de[1]) / (Math.hypot(...p.dir) || 1), -0.9, 0.9); }
       if (d <= reste) { de.splice(0, 3, ...c); reste -= d; fait += d; p.i++; } else { de.splice(0, 3, ...milieu(de, c, reste / d)); fait += reste; reste = 0; }
     }
     if (p.i >= p.route.length) { if (p.etat === 'aller') { p.etat = 'pause'; p.t = p.role === 'enfant' ? p.r.entre(0.5, 3) : p.r.entre(4, 11); } else { p.etat = 'poste'; p.t = p.role === 'enfant' || p.flaneur ? p.r.entre(4, 14) : p.r.entre(20, 60); p.pos = null; } }
@@ -200,7 +209,9 @@ export class Habitants {
   animer(p, dt) {
     const J = this.jeu, jx = J.x - p.x, jz = J.z - p.z, d = Math.hypot(jx, jz), pres = J.mode === 'pied' && Math.abs(J.y - p.y) < 1.4 && d < 2.6, parle = this.qui === p && this.ouvert; let fait = 0; p.temps += dt; p.peur = Math.max(0, p.peur - dt); p.attente = pres || parle || p.peur > 0 ? 0.8 : Math.max(0, p.attente - dt);
     if (p.marcheur && !p.attente) fait = this.promener(p, dt);
-    const marche = fait > 1e-5; p.allure += ((marche ? 1 : 0) - p.allure) * (1 - Math.exp(-9 * dt)); p.phi += fait / (FOULEE * p.taille);
+    const marche = fait > 1e-5; p.allure += ((marche ? 1 : 0) - p.allure) * (1 - Math.exp(-9 * dt));
+    // dans les escaliers et sur les ponts : les pieds suivent la pente, à plus petits pas
+    p.pente = (p.pente || 0) + ((marche ? p.montee || 0 : 0) - (p.pente || 0)) * (1 - Math.exp(-8 * dt)); p.phi += fait / (FOULEE * p.taille * raccourci(p.pente));
     // position : sur le chemin, un peu à droite pour se croiser
     const route = p.etat !== 'poste' && p.pos, droite = route && p.dir && p.i > 1 && p.i < p.route.length - 1, n = droite ? Math.hypot(...p.dir) || 1 : 1, k = 1 - Math.exp(-3 * dt);
     p.dec[0] += ((droite ? -p.dir[1] / n * 0.12 : 0) - p.dec[0]) * k; p.dec[1] += ((droite ? p.dir[0] / n * 0.12 : 0) - p.dec[1]) * k;
@@ -210,7 +221,7 @@ export class Habitants {
     p.cap = angle(p.cap + angle(but - p.cap) * (1 - Math.exp(-(marche ? 9 : 5) * dt)));
     let regard = null; if (d < (parle ? 8 : 4.5) && Math.abs(J.y - p.y) < 2) { const lacet = angle(Math.atan2(jx, jz) - p.cap); if (Math.abs(lacet) < 2) regard = [clamp(-Math.atan2(J.y + 1.6 - p.y - 1.62 * p.taille, d), -0.6, 0.5), clamp(lacet, -1.15, 1.15)]; }
     p.corps.o.position.set(p.x, p.y, p.z); p.corps.o.rotation.y = p.cap;
-    p.corps.animer(dt, { quoi: face || p.attente ? (p.role === 'garde' ? 'garde' : assis ? (p.coussin ? 'coussin' : 'assis') : p.v === 'fort' && this.confiance.fort < AMI ? 'bras-croises' : p.role === 'enfant' ? 'enfant' : 'repos') : this.pose(p), t: p.temps, phi: p.phi, allure: p.allure, regard, peur: p.peur });
+    p.corps.animer(dt, { quoi: face || p.attente ? (p.role === 'garde' ? 'garde' : assis ? (p.coussin ? 'coussin' : 'assis') : p.v === 'fort' && this.confiance.fort < AMI ? 'bras-croises' : p.role === 'enfant' ? 'enfant' : 'repos') : this.pose(p), t: p.temps, phi: p.phi, allure: p.allure, pente: p.pente, regard, peur: p.peur });
   }
 
   // ------------------------------------------------------------------ conversation

@@ -102,9 +102,11 @@ function jambe(P, i, z, y, hh) {
 /** Longueur d'un cycle de marche, corps à l'échelle 1 : le pied d'appui recule exactement aussi vite que le corps avance. */
 export const FOULEE = 1.05;
 const pas = p => { p -= Math.floor(p); if (p < 0.6) return [FOULEE * (0.3 - p), 0]; const q = (p - 0.6) / 0.4; return [lerp(-0.3, 0.3, doux(0, 1, q)) * FOULEE, Math.sin(PI * q) * 0.085]; };
-function marche(P, phi, bras) {
-  const G = pas(phi), D = pas(phi + 0.5); let hh = 0.915; for (const [z, h] of [G, D]) if (!h) hh = Math.min(hh, 0.09 + Math.sqrt(0.826 ** 2 - z * z));
-  P[HY] = hh + 0.02; P[HZ] = 0; jambe(P, LG, G[0], 0.09 + G[1], hh); jambe(P, LG + 3, D[0], 0.09 + D[1], hh);
+/** Les pas raccourcissent en pente (dénivelé par mètre) : la phase doit avancer d'autant plus vite pour que le pied d'appui ne glisse pas. */
+export const raccourci = pente => 1 / (1 + Math.abs(pente) * 0.6);
+function marche(P, phi, bras, pente) {
+  const G = pas(phi), D = pas(phi + 0.5); let hh = 0.915; for (const q of [G, D]) { q[0] *= raccourci(pente); if (!q[1]) hh = Math.min(hh, 0.09 + q[0] * pente + Math.sqrt(0.826 ** 2 - q[0] * q[0])); }
+  P[HY] = hh + 0.02; P[HZ] = 0; [G, D].forEach(([z, h], k) => { jambe(P, LG + k * 3, z, 0.09 + h + z * pente, hh); P[LG + k * 3 + 2] -= Math.atan(pente); });
   const s = Math.cos(phi * 2 * PI); P[TX] = 0.05; P[TY] = s * 0.07; P[AGX] = s * 0.38 * bras; P[ADX] = -s * 0.38 * bras; P[AGZ] = 0.07; P[ADZ] = -0.07; P[CGX] = -0.25 + s * 0.12; P[CDX] = -0.25 - s * 0.12;
 }
 /** Pose au repos selon l'activité ; t : temps propre du personnage. */
@@ -134,7 +136,7 @@ export class Corps {
     const P = this.P, Q = this.Q, neuf = !this.pose, k = neuf ? 1 : 1 - Math.exp(-7 * dt); if (neuf) this.pose = new Float32Array(N); const C = this.pose;
     repos(Q, e.quoi, e.t); if (e.regard) { Q[KX] = e.regard[0]; Q[KY] = e.regard[1]; } if (e.peur > 0) { const s = Math.sin(e.t * 17) * 0.1; Q[AGX] = Q[ADX] = -1.25 + s; Q[CGX] = Q[CDX] = -1.15; Q[AGZ] = 0.35; Q[ADZ] = -0.35; Q[TX] = -0.08; }
     for (let i = 0; i < N; i++) C[i] += (Q[i] - C[i]) * k; P.set(C);
-    if (e.allure > 0.01) { const R = this.R; R.set(C); marche(R, e.phi, this.outil === 'lance' || this.outil === 'panier' ? 0.55 : 1); if (this.outil === 'lance' || this.outil === 'baton') { R[ADX] = -0.22 + R[ADX] * 0.3; R[CDX] = -1.15; R[ADZ] = -0.16; } for (let i = 0; i < N; i++) if (i !== KX && i !== KY) P[i] += (R[i] - P[i]) * e.allure; }
+    if (e.allure > 0.01) { const R = this.R; R.set(C); marche(R, e.phi, this.outil === 'lance' || this.outil === 'panier' ? 0.55 : 1, e.pente || 0); if (this.outil === 'lance' || this.outil === 'baton') { R[ADX] = -0.22 + R[ADX] * 0.3; R[CDX] = -1.15; R[ADZ] = -0.16; } for (let i = 0; i < N; i++) if (i !== KX && i !== KY) P[i] += (R[i] - P[i]) * e.allure; }
     const o = this.os; o[BASSIN].position.set(0, P[HY], P[HZ]); o[BUSTE].rotation.set(P[TX], P[TY], 0); o[TETE].rotation.set(P[KX], P[KY], 0); o[BG].rotation.set(P[AGX], 0, P[AGZ]); o[AG].rotation.set(P[CGX], 0, 0); o[BD].rotation.set(P[ADX], 0, P[ADZ]); o[AD].rotation.set(P[CDX], 0, 0);
     for (let s = 0; s < 2; s++) for (let j = 0; j < 3; j++) o[(s ? CD : CG) + j].rotation.x = P[LG + s * 3 + j];
     if (this.outil) this.tenir(e);
