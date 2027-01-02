@@ -221,7 +221,7 @@ export class Construction {
     const gene = (x, y, z, r) => f.boites.some(c => !c.plat && c.y1 > y + 0.44 && c.y0 < y + 1.72 && dist(c, x, z) < r);
     if (gene(J.x, J.y, J.z, 0.29) || (q.sorte === 'escalier' && Math.abs(J.y - f.y) < 1.5 && dist(f.sol, J.x, J.z) < 0.2)) return 'Recule : tu es sur l’emplacement';
     if (J.horde?.L.some(m => m.etat !== 'mort' && gene(m.x, m.y, m.z, 0.33))) return 'Un mort est sur le passage';
-    { const P = J.pickup, s = Math.sin(P.cap), c = Math.cos(P.cap); if (Math.abs(P.y - f.y) < 2) for (let u = -1; u <= 1; u += 0.5) for (let v = -2.65; v <= 2.8; v += 0.45) if (dist(zone, P.x + u * c + v * s, P.z - u * s + v * c) === 0) return 'Le pick-up gêne'; }
+    for (const P of J.engins) { const s = Math.sin(P.cap), c = Math.cos(P.cap); if (Math.abs(P.y - f.y) < 2) for (let u = -1; u <= 1; u += 0.5) for (let v = -2.65; v <= 2.8; v += 0.45) if (dist(zone, P.x + u * c + v * s, P.z - u * s + v * c) === 0) return P === J.pickup ? 'Le pick-up gêne' : 'Le tracteur gêne'; }
     if (paroi(q.sorte)) {
       if (this.inv.objets.some(o => o.y - f.y > -0.5 && o.y - f.y < 2 && dist(b, o.x, o.z) < 0.06)) return 'Un objet est posé là';
       if (this.B.pieces.some(p => Math.abs(p.y - f.y) < 1 && croise(p.bloc, zone))) return 'Une barricade occupe la place';
@@ -368,7 +368,7 @@ export class Construction {
     const sur = (x, z, r) => dist(zone, x, z) < r || dist(rampe, x, z) < r;
     if (sur(J.x, J.z, 0.4)) return 'Recule : tu es sur l’emplacement';
     if (J.horde?.L.some(m => m.etat !== 'mort' && Math.abs(m.y - base) < 2 && sur(m.x, m.z, 0.45))) return 'Un mort est sur l’emplacement';
-    { const P = J.pickup, s = Math.sin(P.cap), c = Math.cos(P.cap); if (Math.abs(P.y - base) < 2.5) for (let u = -1; u <= 1; u += 0.5) for (let v = -2.65; v <= 2.8; v += 0.45) if (sur(P.x + u * c + v * s, P.z - u * s + v * c, 0.1)) return 'Le pick-up gêne'; }
+    for (const P of J.engins) { const s = Math.sin(P.cap), c = Math.cos(P.cap); if (Math.abs(P.y - base) < 2.5) for (let u = -1; u <= 1; u += 0.5) for (let v = -2.65; v <= 2.8; v += 0.45) if (sur(P.x + u * c + v * s, P.z - u * s + v * c, 0.1)) return P === J.pickup ? 'Le pick-up gêne' : 'Le tracteur gêne'; }
     if (this.inv.objets.some(o => o.y > T.bas - 0.8 && o.y < sommet && sur(o.x, o.z, 0.1))) return 'Un objet est posé là : ramasse-le d’abord';
     { const o = V(J.x, J.y + 1.4, J.z), d = V(clamp(J.x, zone.x0, zone.x1), base + 1.4, clamp(J.z, zone.z0, zone.z1)).sub(o), l = d.length(); if (l > 0.3 && this.monde.libre(o, d.divideScalar(l), l, 0.01) < l - 0.3) return 'Un mur te sépare de l’emplacement'; }
     const S = this.soutenues([...this.cases.values(), ...formes]); if (formes.some(f => !S.has(f))) return 'Ça ne tiendrait pas ici';
@@ -436,7 +436,7 @@ export class Construction {
     this.recup.maj(dt); const B = this.B; if (!B) return; const J = this.jeu, actif = B.actif && J.mode === 'pied';
     if (this.ens && (!B.actif || J.mode === 'volant')) this.lacher(); /* la pause ne fait rien lâcher */
     if (actif && !this.ouvert) this.inv.avis(AIDE); this.ouvert = actif;
-    const P = J.pickup, volant = J.mode === 'volant' && P.choc > 1.2;
+    const P = J.engin, volant = J.mode === 'volant' && P.choc > 1.2;
     for (const p of this.cases.values()) {
       if (p.secoue > 0) { p.secoue = Math.max(0, p.secoue - dt); this.sale = true; }
       if (p.action) { const a = p.action.pivot.rotation.y; if (a !== p.angle) { p.angle = a; this.sale = true; } const ouverte = !!p.battant.off; if (ouverte !== p.franchie) { p.franchie = ouverte; p.marge = ouverte ? 0.27 : 0; B.sale(); } }

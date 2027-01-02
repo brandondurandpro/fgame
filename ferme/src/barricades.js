@@ -104,7 +104,7 @@ export class Barricades {
     if (this.pieces.some(p => Math.abs(p.y - q.y) < 1 && croise(p.bloc, b))) return 'Il y a déjà une pièce ici';
     if (dist(b, J.x, J.z) < 0.28) return 'Recule : tu es sur l’emplacement';
     if (J.horde?.L.some(m => m.etat !== 'mort' && Math.abs(m.y - q.y) < 1.2 && dist(b, m.x, m.z) < R + 0.04)) return 'Un mort est sur le passage';
-    { const P = J.pickup, s = Math.sin(P.cap), c = Math.cos(P.cap), n = Math.ceil(q.l / 0.2); for (let i = 0; i <= n; i++) { const k = -q.l / 2 + q.l * i / n, dx = q.x + (X ? k : 0) - P.x, dz = q.z + (X ? 0 : k) - P.z, u = dx * c - dz * s, v = dx * s + dz * c; if (Math.abs(u) < 1.25 && v > -2.75 && v < 2.9 && Math.abs(P.y - q.y) < 2) return 'Le pick-up gêne'; } }
+    for (const P of J.engins) { const s = Math.sin(P.cap), c = Math.cos(P.cap), n = Math.ceil(q.l / 0.2); for (let i = 0; i <= n; i++) { const k = -q.l / 2 + q.l * i / n, dx = q.x + (X ? k : 0) - P.x, dz = q.z + (X ? 0 : k) - P.z, u = dx * c - dz * s, v = dx * s + dz * c; if (Math.abs(u) < 1.25 && v > -2.75 && v < 2.9 && Math.abs(P.y - q.y) < 2) return P === J.pickup ? 'Le pick-up gêne' : 'Le tracteur gêne'; } }
     if (this.inv.objets.some(o => Math.abs(o.y - q.y) < 1.4 && dist(b, o.x, o.z) < 0.08)) return 'Un objet est posé là';
     if (q.sorte === 'mur') { const c = { x0: b.x0 + (X ? 0.3 : 0.05), x1: b.x1 - (X ? 0.3 : 0.05), z0: b.z0 + (X ? 0.05 : 0.3), z1: b.z1 - (X ? 0.05 : 0.3) }; if (solides(this.monde, c, q.y + 0.4, q.y + 1.6, b => b.mur || b.porte || b.dur).length) return 'Un mur occupe la place'; }
     const o = V(J.x, q.y + 1.3, J.z); if (pts.every(([x, z]) => { const d = V(x, q.y + 1.3, z).sub(o), l = d.length(); return this.monde.libre(o, d.divideScalar(l), l, 0.01) < l - 0.25; })) return 'Un mur te sépare de l’emplacement';
@@ -159,7 +159,7 @@ export class Barricades {
   maj(dt) {
     const J = this.jeu; this.t += dt;
     for (let i = this.debris.length - 1; i >= 0; i--) { const q = this.debris[i], o = q.o; if ((q.t -= dt) < 0) { this.scene.remove(o); o.geometry.dispose(); this.debris.splice(i, 1); } else if (o.position.y > q.sol) { q.vy -= 9.81 * dt; o.position.x += q.vx * dt; o.position.z += q.vz * dt; o.position.y = Math.max(q.sol, o.position.y + q.vy * dt); o.rotation.x += q.r * dt; if (o.position.y === q.sol) o.rotation.set(Math.PI / 2, 0, q.r, 'YXZ'); } }
-    const P = J.pickup, volant = J.mode === 'volant' && P.choc > 1.2;
+    const P = J.engin, volant = J.mode === 'volant' && P.choc > 1.2;
     for (let i = this.pieces.length - 1; i >= 0; i--) { const p = this.pieces[i], b = p.bloc, w = p.action.w; w.set(clamp(J.x, b.x0, b.x1), p.y + 1, clamp(J.z, b.z0, b.z1)); if (p.secoue > 0) { p.secoue = Math.max(0, p.secoue - dt); const s = Math.sin(p.secoue * 70) * p.secoue * 0.12; p.g.position.set(p.x + (p.axe === 'x' ? 0 : s), p.y, p.z + (p.axe === 'x' ? s : 0)); } if (volant && [1.62, 0, -1.62].some(k => dist(b, P.x + Math.sin(P.cap) * k, P.z + Math.cos(P.cap) * k) < 1.15)) this.frapper(p, P.choc * 2); }
     if (!this.actif) return; if (J.mode !== 'pied' || J.transition || this.inv.ouvert) return this.fermer();
     if (J.construction?.choix) { this.fantome.visible = false; this.projet = null; return; } /* une pièce de maison est en main : construction.js s'en charge */

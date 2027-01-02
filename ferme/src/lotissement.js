@@ -12,7 +12,7 @@ const PI = Math.PI, SOL = 0.16, E = 0.22, D = 7, ETAGE = 2.9, PLAFOND = 2.7, PEN
 const croise = (a, b) => a.x0 < b.x1 && a.x1 > b.x0 && a.z0 < b.z1 && a.z1 > b.z0;
 
 /** Ce que le joueur a bâti dans une partie enregistrée : des rectangles au sol. */
-function batisAnciens(c) {
+export function batisAnciens(c) {
   const L = [];
   for (const [, i, j, , o] of c?.p || []) L.push(o === 'x' ? { x0: i * 3, x1: i * 3 + 3, z0: j * 3 - 0.1, z1: j * 3 + 0.1 } : o === 'z' ? { x0: i * 3 - 0.1, x1: i * 3 + 0.1, z0: j * 3, z1: j * 3 + 3 } : { x0: i * 3, x1: i * 3 + 3, z0: j * 3, z1: j * 3 + 3 });
   for (const [, x, , z, axe, l] of c?.b || []) { const X = axe === 'x', a = l / 2; L.push({ x0: x - (X ? a : 0.11), x1: x + (X ? a : 0.11), z0: z - (X ? 0.11 : a), z1: z + (X ? 0.11 : a) }); }

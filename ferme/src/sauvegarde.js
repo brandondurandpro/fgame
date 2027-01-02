@@ -25,7 +25,7 @@ export class Sauvegarde {
   }
   /** Où reposer le joueur : à pied, sa place ; au volant, à côté de la portière. */
   joueur() {
-    const J = this.jeu, P = J.pickup, balles = { vie: J.vie ?? 1, balles: J.arme.mags.pistolet, reserve: J.arme.res.munitions };
+    const J = this.jeu, P = J.engin, balles = { vie: J.vie ?? 1, balles: J.arme.mags.pistolet, reserve: J.arme.res.munitions };
     if (J.mode === 'pied' && !J.air) this.dernier = { x: J.x, y: J.y, z: J.z, cap: J.cap, ...balles };
     else if (J.mode === 'volant') this.dernier = { x: P.x + 1.6 * Math.cos(P.cap), y: P.y, z: P.z - 1.6 * Math.sin(P.cap), cap: P.cap, ...balles };
     return this.dernier;

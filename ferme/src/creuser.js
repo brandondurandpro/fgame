@@ -5,7 +5,7 @@
 import { village } from './relief.js';
 import * as THREE from 'three';
 import { clamp, lerp, hasard, bruit } from './calcul.js';
-import { EAU, BOUCLE, vers, versRoute, versMaison, enVille, lotissement } from './relief.js';
+import { EAU, BOUCLE, vers, versRoute, versMaison, enVille, lotissement, ranch, hameau } from './relief.js';
 import { ouvrirSol } from './terrain.js';
 import { OBJETS } from './inventaire.js';
 
@@ -43,7 +43,7 @@ export class Pelle {
     // herbes, feuilles et cailloux : semés comme sur le sol intact (même tirage), puis ôtés des trous et des tas
     for (const t of this.nature?.tapis || []) { const semer = t.semer; t.semer = (r, x, z) => { const q = intact(() => semer(r, x, z)); if (!q) return q; const d = creux.delta(q.x, q.z); if (d < -0.02 || this.caches.some(c => Math.hypot(c.x - q.x, c.z - q.z) < 0.55)) return null; q.y += d; return q; }; }
     // les roues descendent dans les trous (sans cela le pick-up s’arrête au niveau des flaques), et les pas n’y clapotent pas
-    const P = this.jeu.pickup; if (P?.h) { const h = P.h; P.h = (x, z) => { const d = creux.delta(x, z); return d ? intact(() => h.call(P, x, z)) + d : h.call(P, x, z); }; }
+    for (const P of this.jeu.engins || []) if (P.h) { const h = P.h; P.h = (x, z) => { const d = creux.delta(x, z); return d ? intact(() => h.call(P, x, z)) + d : h.call(P, x, z); }; }
     const pas = this.perso?.pas; if (pas) this.perso.pas = c => intact(() => pas(c));
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(32 * 3), 3));
     this.cercle = new THREE.LineLoop(g, new THREE.LineBasicMaterial({ color: 0xf2dfae, transparent: true, opacity: 0.7, depthWrite: false })); this.cercle.frustumCulled = false; this.cercle.visible = false; this.cercle.name = 'visee-pelle'; this.scene.add(this.cercle);
@@ -92,12 +92,13 @@ export class Pelle {
     if (village(x, z, R + 1)) return 'Pas dans un village : ce sol est à eux';
     if (enVille(x, z, R + 1)) return 'Pas en ville : trottoirs, chaussée et fondations';
     if (lotissement(x, z, R)) return 'Pas dans le lotissement : sous les pelouses, ce n’est que du remblai';
+    if (ranch(x, z, R)) return 'Pas dans la cour du ranch : la terre y est tassée comme de la pierre';
     const s = T.qui(x, z), dedans = s && [[-R, -R], [R, -R], [-R, R], [R, R]].every(([a, b]) => T.qui(x + a, z + b) === s) && (s === this.sol ? Math.max(Math.abs(x), Math.abs(z)) + R < 180 : s.name === 'passage' && x + R < 220 && z - R > -86 && z + R < 116);
     if (!dedans) return 'Le sol est trop dur ici';
     { const [u, v] = versMaison(x, z); if (u > -15.5 - R && u < 6 + R && v > -8 - R && v < 3.4 + R) return 'Pas si près de la maison : le bunker est dessous'; }
     if (Math.abs(J.y - T.hauteur(J.x, J.z)) > 0.5 || Math.abs(T.hauteur(x, z) - J.y) > 0.9) return 'Il faut avoir les deux pieds sur la terre';
     { const m = this.monde.surface, h = this.monde.sol(x, z, J.y + 0.3); this.monde.surface = m; if (h > T.hauteur(x, z) + 0.08) return 'Pas de terre à cet endroit'; }
-    { const P = J.pickup, s2 = Math.sin(P.cap), c = Math.cos(P.cap), dx = x - P.x, dz = z - P.z, u = dx * c - dz * s2, v = dx * s2 + dz * c; if (Math.hypot(Math.max(0, Math.abs(u) - 1.1), Math.max(0, -2.7 - v, v - 2.8)) < R) return 'Le pick-up gêne'; }
+    for (const P of J.engins) { const s2 = Math.sin(P.cap), c = Math.cos(P.cap), dx = x - P.x, dz = z - P.z, u = dx * c - dz * s2, v = dx * s2 + dz * c; if (Math.hypot(Math.max(0, Math.abs(u) - 1.1), Math.max(0, -2.7 - v, v - 2.8)) < R) return P === J.pickup ? 'Le pick-up gêne' : 'Le tracteur gêne'; }
     const boite = b => Math.hypot(Math.max(0, b.x0 - x, x - b.x1), Math.max(0, b.z0 - z, z - b.z1)) < R;
     if ((J.barricades?.pieces || []).some(p => boite(p.bloc)) || [this.monde.poses, this.monde.dalles].some(L => L?.some(boite))) return 'Pas sous une construction'; /* poses, dalles : ce qu’ajoute construction.js */
     if (this.monde.blocs.some(b => !b.off && boite(b))) return 'Un mur occupe la place';
@@ -183,7 +184,7 @@ export class Pelle {
   etat() { const m = v => Math.round(v * 1000) / 1000; return { t: trous.map(t => [m(t.x), m(t.z), m(t.d), t.b]), c: [...this.trouves] }; }
   restaurer(e) {
     this.trouves = new Set(e?.c || []); for (const c of [...this.caches]) if (this.trouves.has(c.id)) { this.caches.splice(this.caches.indexOf(c), 1); this.scene.remove(c.o); this.ressemer(c.x, c.z, 0.8); }
-    trous = (e?.t || []).filter(q => q.slice(0, 3).every(Number.isFinite) && !lotissement(q[0], q[1], 0.5)).map(([x, z, d, b]) => ({ x, z, d: Math.min(d, MAX), b })); cases.clear(); this.tailler(trous);
+    trous = (e?.t || []).filter(q => q.slice(0, 3).every(Number.isFinite) && !hameau(q[0], q[1], 0.5)).map(([x, z, d, b]) => ({ x, z, d: Math.min(d, MAX), b })); cases.clear(); this.tailler(trous);
     for (const o of this.jeu.inventaire?.objets || []) if (creux.delta(o.x, o.z) < -0.02 && Math.abs(o.y - this.terrain.brut(o.x, o.z)) < 0.15) o.y = o.o.position.y = this.terrain.hauteur(o.x, o.z);
   }
 }

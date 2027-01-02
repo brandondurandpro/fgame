@@ -76,11 +76,26 @@ export const lotissement = (x, z, m = 0) => x > 9 - m && x < 90 + m && z > -26 -
 export const dansMaison = (x, z, m = 0) => x > 28 && x < 82 && PARCELLES.some(p => { const b = p.zf - p.s * 7; return x > p.x - m && x < p.x + p.w + (p.cle === 'n3' ? 3.6 : 0) + m && z > Math.min(p.zf, b) - m && z < Math.max(p.zf, b) + m; });
 /** Sur la chaussée ou ses trottoirs. */
 export const surRue = (x, z, m = 3.5) => x > 9 && x < 90 && z > -15 && z < 3 && Math.abs(vers(RUE, x, z)[0]) < m;
-/** Le segment qui part de o (direction d, longueur l) survole-t-il le lotissement : pour les balles et la caméra tirées de loin. */
+/** Le segment qui part de o (direction d, longueur l) survole-t-il le lotissement ou la ferme : pour les balles et la caméra tirées de loin. */
 export function versLotissement(o, d, l) {
-  let a = 0, b = l; for (const [p, v, m, M] of [[o.x, d.x, 8, 90], [o.z, d.z, -28, 11]]) { if (Math.abs(v) < 1e-7) { if (p < m || p > M) return false; continue; } const u = (m - p) / v, w = (M - p) / v; a = Math.max(a, Math.min(u, w)); b = Math.min(b, Math.max(u, w)); }
-  return a <= b;
+  return [[8, 90, -28, 11], [RANCH.x0 - 1, RANCH.x1 + 1, RANCH.z0 - 1, RANCH.z1 + 1]].some(([x0, x1, z0, z1]) => {
+    let a = 0, b = l; for (const [p, v, m, M] of [[o.x, d.x, x0, x1], [o.z, d.z, z0, z1]]) { if (Math.abs(v) < 1e-7) { if (p < m || p > M) return false; continue; } const u = (m - p) / v, w = (M - p) / v; a = Math.max(a, Math.min(u, w)); b = Math.min(b, Math.max(u, w)); }
+    return a <= b;
+  });
 }
+
+/** Le Ranch Rouge, la ferme à l’est du lotissement, de l’autre côté de la piste : son enclos, et le chemin qui prolonge la rue des Pommiers. Le terrain y est plat. */
+export const RANCH = { x0: 95, x1: 143, z0: -25, z1: 24 };
+export const CHEMIN = [[88.4, -10], [95, -10], [99, -8.6], [103, -5], [108, -2.8], [118, -2.2], [123, -1], [130, 0]];
+/** La maison du ranch (coin sud-ouest de la façade, largeur vers l’est, profondeur vers le nord) et la grange. */
+export const LOGIS = { x: 108, z: -10, w: 18, d: 12 }, GRANGE = { x0: 129, x1: 140, z0: -7, z1: 7 };
+/** Le point est-il à la ferme (à m près) : dans l’enclos ou sur le chemin qui y mène. */
+export const ranch = (x, z, m = 0) => x > RANCH.x0 - m && x < RANCH.x1 + m && z > RANCH.z0 - m && z < RANCH.z1 + m || x > 88 - m && x < RANCH.x0 + 1 && Math.abs(z + 10) < 2.5 + m;
+/** Le lotissement ou la ferme : là où il y a des murs, et des morts qui restent chez eux. */
+export const hameau = (x, z, m = 0) => lotissement(x, z, m) || ranch(x, z, m);
+/** Bâti, terre battue ou labour de la ferme (à m près) : l’herbe haute n’y pousse pas. */
+const NUS = [[108, 126, -22, -7.2], [129, 140, -7, 7], [99, 129, -7.4, 5], [124, 141, 9.5, 22], [97, 106.5, -23, -12.5], [134.5, 139.5, -17, -11], [99, 104.5, -8, -2]];
+export const solNu = (x, z, m = 0) => x > 90 - m && (NUS.some(([x0, x1, z0, z1]) => x > x0 - m && x < x1 + m && z > z0 - m && z < z1 + m) || x < 131 + m && z > -13 && z < 3 && Math.abs(vers(CHEMIN, x, z)[0]) < 1.7 + m);
 
 // ---------------------------------------------------------------- la ville, à l'est : repère local (u vers l'est, v vers le sud), centre en VILLE
 export const VILLE = { x: 330, z: -40, u0: -100, u1: 175, v0: -40, v1: 150 }, TROTTOIR = 0.15;

@@ -178,7 +178,7 @@ export class Histoire {
   }
   /** Remonter dans le pick-up ramène à la sortie est de la ville. */
   repartir() {
-    const J = this.jeu; J.son.jouer('portiere'); J.fondu(() => { this.auRefuge = false; J.refuge = this.ancien || [VILLE.x - 22, VILLE.z - 9.4]; this.garerPickup(VILLE.x + 150, VILLE.z - 3, -PI / 2); const P = J.pickup, r = this.perso.racine; P.moteur = true; J.mode = 'volant'; P.o.add(r); r.position.set(0.40, 0.615, 0); r.rotation.set(0, 0, 0); this.monde.camionSolide = false; J.cc = P.cap; J.oy = 0; J.op = -0.16; J.dc = 5; J.torche = false; J.arme.vise = false; J.x = P.x; J.z = P.z; J.y = J.py = J.pivotY = P.y; J.S.reset = true; });
+    const J = this.jeu; J.son.jouer('portiere'); J.fondu(() => { this.auRefuge = false; J.refuge = this.ancien || [VILLE.x - 22, VILLE.z - 9.4]; this.garerPickup(VILLE.x + 150, VILLE.z - 3, -PI / 2); const P = J.pickup, r = this.perso.racine; P.moteur = true; J.conduit = P; J.mode = 'volant'; P.o.add(r); r.position.set(0.40, 0.615, 0); r.rotation.set(0, 0, 0); this.monde.camionSolide = false; J.cc = P.cap; J.oy = 0; J.op = -0.16; J.dc = 5; J.torche = false; J.arme.vise = false; J.x = P.x; J.z = P.z; J.y = J.py = J.pivotY = P.y; J.S.reset = true; });
   }
   retrouvailles() {
     const J = this.jeu, R = this.lieuRefuge, fx = REFUGE.x - 1.6, fz = REFUGE.z + 1.4; this.fin = true; J.mode = 'recit'; J.T.clear(); J.arme.vise = false; J.vx = J.vz = 0; J.cap = J.cy = Math.atan2(fx - J.x, fz - J.z); this.scenario = { t: 0, x: J.x, z: J.z }; document.body.classList.add('hist-recit'); this.dit.hidden = false; R.maj(0, J, true); J.sauvegarde?.ecrire();
