@@ -22,7 +22,7 @@ export function chantier(M, monde, C) {
     zinc: (hex, rouille = 0.35) => ({ c: teinte(hex), u: [rouille, 0.1, r(), 0], l: [0.35, 0.55, 0.5, 0] }),
     feu: (hex, k = 3, vacille = 1) => ({ c: teinte(hex), u: [k, vacille, r(), 0], l: L0 }),
     // ---------------------------------------------------------------- pièces
-    pave(lot, st, x0, x1, y0, y1, z0, z1, o = {}) { lot.style(st).boite(x1 - x0, y1 - y0, z1 - z0, { x: (x0 + x1) / 2, y: (y0 + y1) / 2, z: (z0 + z1) / 2, ch: Math.min(0.015, Math.min(x1 - x0, y1 - y0, z1 - z0) * 0.2), ...o }); },
+    pave(lot, st, x0, x1, y0, y1, z0, z1, o = {}) { lot.style(st).boite(x1 - x0, y1 - y0, z1 - z0, { x: (x0 + x1) / 2, y: (y0 + y1) / 2, z: (z0 + z1) / 2, ch: Math.min(0.015, Math.min(x1 - x0, y1 - y0, z1 - z0) * 0.2), arete: 0, ...o }); },
     barre(lot, st, a, b, h, e, o = {}) { const A = V(...a), B = V(...b), d = B.clone().sub(A).normalize(); lot.style(st).barre(A, B, h, e, { haut: Math.abs(d.y) > 0.9 ? V(1, 0, 0) : V(0, 1, 0), ...o }); },
     tronc(lot, st, a, b, r0, r1 = r0, seg = 8) { lot.style(st).cylindre(V(...a), V(...b), r0, r1, seg); },
     boule(lot, st, x, y, z, rx, ry = rx, rz = rx) { lot.style(st).dans([x, y, z, 0, 0, 0, [rx, ry, rz]], l => l.tour([[0, -1], [0.72, -0.7], [1, 0], [0.72, 0.7], [0, 1]], 9, { vif: false })); },
