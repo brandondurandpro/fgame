@@ -43,7 +43,12 @@ export function creerRendu(renderer, effets) {
     const k = effets?.surech ? THREE.MathUtils.clamp(Math.sqrt(effets.surech / (ecran.x * ecran.y)), 1, 2) : 1;
     return [Math.round(ecran.x * k), Math.round(ecran.y * k)];
   };
-  if (!effets) return { image: dessiner => dessiner(), taille: () => interne().join('x'), dispose() { } };
+  // amorcer : un dessin d'un seul pixel dans la cible de la scène, pour que le pilote graphique achève un nuanceur
+  // avant qu'on en ait besoin
+  if (!effets) return {
+    image: dessiner => dessiner(), taille: () => interne().join('x'), dispose() { },
+    amorcer(dessiner) { renderer.setScissorTest(true); renderer.setScissor(0, 0, 1, 1); dessiner(); renderer.setScissorTest(false); },
+  };
 
   const cibleSimple = (o = {}) => new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false, ...o });
   const scene = cibleSimple({ depthBuffer: true, samples: effets.msaa });
@@ -164,6 +169,12 @@ export function creerRendu(renderer, effets) {
       vers(null, fin);
     },
     taille: () => `${W}x${H}`,
+    amorcer(dessiner) {
+      ajuster();
+      scene.scissorTest = true; scene.scissor.set(0, 0, 1, 1);
+      renderer.setRenderTarget(scene); dessiner(); renderer.setRenderTarget(null);
+      scene.scissorTest = false;
+    },
     dispose() {
       for (const t of [scene, a, b, cibleAO]) t?.dispose();
       scene.depthTexture?.dispose(); halo?.dispose(); smaa?.dispose();

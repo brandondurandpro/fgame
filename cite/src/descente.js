@@ -1,7 +1,8 @@
 // La liaison entre la tour, les abysses et le hangar : le voile, le chargement à la première visite seulement, puis
 // l'échange de monde sous les pieds du personnage. Tout est bâti d'un coup (la carte des abysses, le vaisseau à l'air,
-// la flotte) et gardé : les visites suivantes sont immédiates et la mémoire ne grossit plus. Rien de tout cela n'est
-// téléchargé tant qu'on reste dans la tour.
+// les vaisseaux de la flotte) et gardé : les visites suivantes sont immédiates et la mémoire ne grossit plus. La carte
+// n'est pas téléchargée tant qu'on reste dans la tour ; le hangar vu de la ville, lui, s'habille après le démarrage
+// (hangar.habiller), et la première visite attend qu'il ait fini.
 import { OCCLUSION } from './rendu.js';
 
 const attendre = ms => new Promise(r => setTimeout(r, ms));
@@ -45,6 +46,7 @@ export function creerDescente({ renderer, q, aniso, joueur, relais, oeil, rendu,
     module ??= await import('./abysses/index.js');
     const { creerEnvol } = await import('./envol.js');
     await module.precharger();
+    await hangar.habiller({ renderer, q, aniso, camera: oeil, attendu: true, amorcer: d => rendu.amorcer(d) });
     await affichee();
     let n = 0;
     const souffler = () => { avancement(0.04 * ++n); return affichee(); };    // dix étapes, moins de la moitié de l'attente

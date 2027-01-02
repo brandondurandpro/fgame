@@ -95,7 +95,7 @@ export function batirCite(scene, q, aniso, vitraux) {
   const traits = { peinture: [], blanc: [] };
   const trait = (couleur, x, z, angle, long, large) => {
     const c = Math.cos(angle), s = Math.sin(angle), y = sol(x, z);
-    if (y < 0 || auJardin(x, z, 2) || [-1, 1].some(k => Math.abs(sol(x + c * long / 2 * k, z - s * long / 2 * k) - y) > 0.1)) return;
+    if (y < 0 || surLeHangar(x, z, long / 2) || auJardin(x, z, 2) || [-1, 1].some(k => Math.abs(sol(x + c * long / 2 * k, z - s * long / 2 * k) - y) > 0.1)) return;
     traits[couleur].push(new THREE.BoxGeometry(long, 0.5, large).rotateY(angle).translate(x, y + 0.3, z));
   };
   for (const l of LIENS) {

@@ -1,19 +1,18 @@
-// Le Cauri hors de l'eau : son double à l'air libre et la flotte du hangar (géométries partagées avec le modèle des
-// abysses), les collisions avec la ville, les manœuvres au hangar, l'atterrissage, le franchissement de la surface
+// Le Cauri hors de l'eau : son double à l'air libre (géométries partagées avec le modèle des abysses, ainsi que les
+// vaisseaux complets prêtés à la flotte du hangar, voir flotte.js), les collisions avec la ville, les manœuvres au hangar, l'atterrissage, le franchissement de la surface
 // et le rendu vu de la ville. Chargé avec les abysses, à la première visite. L'état du vaisseau reste celui du
 // sous-marin (repère des abysses) ; on passe dans la ville en ajoutant DECALAGE.
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { SURFACE } from './abysses/eau.js';
 import { SPHERES, sortir } from './abysses/sousmarin.js';
 import { DECALAGE, ZONE, PILOTIS, ASCENSEUR } from './raccord.js';
-import { RANGEES, SOL, ASSIETTE, DECLIVITE } from './hangar.js';
+import { SOL, ASSIETTE, DECLIVITE } from './hangar.js';
+import { matiereHangar } from './hangar-lumiere.js';
 import { dedans } from './plan.js';
 import { OCCLUSION } from './rendu.js';
 
 const D = new THREE.Vector3(DECALAGE.x, DECALAGE.y, DECALAGE.z);
 const ZX = ZONE.x + DECALAGE.x, ZZ = ZONE.z + DECALAGE.z;
-const PRES = 120;                          // au-delà de cette distance du hangar, des silhouettes remplacent la flotte
 const FLOTTE = 0.75;                       // hauteur (ville) du centre quand il flotte là où l'eau est trop peu profonde
 const doux = k => { k = THREE.MathUtils.clamp(k, 0, 1); return k * k * (3 - 2 * k); };
 const angle = a => Math.atan2(Math.sin(a), Math.cos(a));
@@ -27,8 +26,6 @@ export function creerEnvol({ renderer, rendu, carte, joueur, hangar, ville, hote
   const sous = carte.sousmarin, etat = sous.etat, { scene, camera } = ville;
   const poste = new THREE.Vector3(hangar.poste.x, hangar.poste.y, hangar.poste.z).sub(D);   // le poste du hangar, vu des abysses
   const groupe = new THREE.Group(); groupe.rotation.order = 'YXZ'; groupe.visible = false; scene.add(groupe);
-  const flotte = new THREE.Group(), silhouettes = new THREE.Group(); hangar.groupe.add(flotte, silhouettes);
-  let chauffe = false;
   let air = null, copie = null, message = '', finMessage = 0, t = 0;
 
   // ------------------------------------------------------------------ les volumes pleins de la ville
@@ -235,9 +232,7 @@ export function creerEnvol({ renderer, rendu, carte, joueur, hangar, ville, hote
   // ------------------------------------------------------------------ les copies du vaisseau
   function copier() {
     const n = sous.navire, mat = sous.matiere;
-    air = carte.matiere('air');
-    const u = air.userData.u;
-    hangar.lampes.pos.forEach((p, i) => u.uHgPos.value[i].copy(p)); hangar.lampes.col.forEach((k, i) => u.uHgCol.value[i].copy(k));
+    air = matiereHangar(carte.matiere('air'));
     const verre = new THREE.MeshStandardMaterial({ color: 0x0c2730, roughness: 0.08, metalness: 0.4, transparent: true, opacity: 0.22, depthWrite: false });
     const verreFerme = new THREE.MeshStandardMaterial({ color: 0x0a2029, roughness: 0.12, metalness: 0.7 });
     n.trappe.name = 'trappe'; n.nacelles.forEach((g, i) => { g.name = 'nacelle' + i; }); n.halosPhares.forEach((h, i) => { h.name = 'phare' + i; });
@@ -258,29 +253,13 @@ export function creerEnvol({ renderer, rendu, carte, joueur, hangar, ville, hote
     groupe.add(k);
     copie = { racine: k, trappe: k.getObjectByName('trappe'), nacelles: [0, 1].map(i => k.getObjectByName('nacelle' + i)), phares: [0, 1].map(i => k.getObjectByName('phare' + i)), prepasses };
 
-    // la flotte : portes closes, nacelles repliées, une instance par place ; une série par rangée (pour le tri à l'écran)
+    // les vaisseaux complets de la flotte : portes closes, nacelles repliées
     const ferme = cloner(); ferme.getObjectByName('trappe').rotation.set(0, 0, 0);
     for (const i of [0, 1]) { const g = ferme.getObjectByName('nacelle' + i); g.position.set(0, 0, 0); g.rotation.set(0, 0, 0); }
     ferme.updateMatrixWorld(true);
     const pieces = [];
-    ferme.traverse(o => { if (o.isMesh && (o.material === air || o.userData.vitre)) pieces.push(o); });
-    const m = new THREE.Matrix4(), rangees = [RANGEES.filter(p => p[0] < 0), RANGEES.filter(p => p[0] > 0)];
-    for (const places of rangees) for (const piece of pieces) {
-      const inst = new THREE.InstancedMesh(piece.geometry, piece.userData.vitre ? verreFerme : air, places.length);
-      places.forEach(([x, z], i) => inst.setMatrixAt(i, m.makeTranslation(x, SOL + ASSIETTE, z).multiply(piece.matrixWorld)));
-      inst.receiveShadow = true; inst.computeBoundingSphere(); inst.layers.set(5); flotte.add(inst);
-    }
-    // leurs ombres de contact, sur la dalle
-    const ombres = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), matOmbre, RANGEES.length + 1);
-    [...RANGEES, hangar.local(hangar.poste.x, hangar.poste.z)].forEach(([x, z], i) => ombres.setMatrixAt(i, m.makeScale(7.4, 1, 12.5).setPosition(x, SOL + 0.03, z)));
-    ombres.computeBoundingSphere(); flotte.add(ombres);
-    // de loin, une silhouette de quelques centaines de triangles : la flotte complète en compte 1,7 million
-    const coque = new THREE.CylinderGeometry(1.5, 1.6, 7.6, 12).rotateX(Math.PI / 2).scale(1.1, 0.88, 1);
-    const blocs = [-1, 1].map(s => new THREE.BoxGeometry(0.9, 1, 3.2).translate(s * 2.15, 0, 2.4));
-    const proxy = new THREE.InstancedMesh(mergeGeometries([coque, ...blocs]), new THREE.MeshStandardMaterial({ color: 0x4c4b40, roughness: 0.7, metalness: 0.3 }), RANGEES.length);
-    RANGEES.forEach(([x, z], i) => proxy.setMatrixAt(i, m.makeTranslation(x, SOL + ASSIETTE, z)));
-    proxy.computeBoundingSphere(); proxy.receiveShadow = true; proxy.layers.set(5); silhouettes.add(proxy);
-    silhouettes.visible = false;
+    ferme.traverse(o => { if (o.isMesh && (o.material === air || o.userData.vitre)) pieces.push({ geometry: o.geometry, material: o.userData.vitre ? verreFerme : air, matrix: o.matrixWorld.clone() }); });
+    hangar.flotte.completer(pieces); hangar.flotte.cederPoste();
     for (const l of scene.children) if (l.isLight) { l.layers.enable(4); l.layers.enable(5); }
   }
 
@@ -371,6 +350,7 @@ export function creerEnvol({ renderer, rendu, carte, joueur, hangar, ville, hote
     copie.nacelles.forEach((g, i) => { g.position.copy(n.nacelles[i].position); g.rotation.copy(n.nacelles[i].rotation); });
     copie.phares.forEach((h, i) => { h.visible = n.halosPhares[i].visible; });
     const u = air.userData.u;
+    hangar.auPoste(etat.lieuQuai === 'hangar' && etat.phase === 'quai');
     // la surface franchie
     if (yPrec !== null && (yPrec < 0) !== (y < 0) && Math.abs(y - yPrec) < 12) {
       const force = Math.min(60, etat.vitesse);
@@ -398,13 +378,6 @@ export function creerEnvol({ renderer, rendu, carte, joueur, hangar, ville, hote
       m.scale.setScalar(3 + a * 8); m.material.opacity = Math.max(0, 0.45 - a * 0.3); m.visible = m.material.opacity > 0;
     }
     perler(dt, aBord && etat.vue === 'cockpit' && y > 0.3);
-  }
-
-  /** Selon la distance de la caméra (en repère de la ville) : la flotte, ou ses silhouettes. */
-  function trier(p) {
-    if (chauffe) return;
-    const pres = Math.hypot(p.x - hangar.centre.x, p.y - SOL, p.z - hangar.centre.z) < PRES;
-    flotte.visible = pres; silhouettes.visible = !pres;
   }
 
   /** La caméra vient-elle de traverser la surface ? aAir : de quel côté elle est maintenant. */
@@ -437,7 +410,7 @@ export function creerEnvol({ renderer, rendu, carte, joueur, hangar, ville, hote
   /** Dessine une fois ce qui n'a encore jamais paru, pour que la première visite ne saccade pas. Deux temps
    *  (le vaisseau, puis la flotte instanciée : un nuanceur chacun), pour ne pas figer d'un seul bloc. */
   function chauffer(oeil, etape) {
-    chauffe = true; flotte.visible = etape > 0; silhouettes.visible = etape > 0;
+    hangar.flotte.chauffer(etape > 0);
     const vus = [groupe, ombre, gerbes.points, gouttes.points, bulles.points, ...anneaux], etats = vus.map(o => o.visible);
     vus.forEach(o => { o.visible = true; });
     const a = hangar.arrivee(), avantOeil = [oeil.position.clone(), oeil.quaternion.clone()];
@@ -446,7 +419,7 @@ export function creerEnvol({ renderer, rendu, carte, joueur, hangar, ville, hote
     dessiner(oeil);
     oeil.position.copy(avantOeil[0]); oeil.quaternion.copy(avantOeil[1]);
     vus.forEach((o, i) => { o.visible = etats[i]; });
-    chauffe = false; flotte.visible = true; silhouettes.visible = false;
+    hangar.flotte.chauffer(false);
   }
 
   /** Ce qu'affiche le pilote quand il est à l'air (ou au hangar) ; null sous l'eau. */
@@ -482,7 +455,7 @@ export function creerEnvol({ renderer, rendu, carte, joueur, hangar, ville, hote
   };
 
   return {
-    dehors, actualiser, dessiner, chauffer, traverser, trier, invite, poste, hauteur,
+    dehors, actualiser, dessiner, chauffer, traverser, invite, poste, hauteur,
     /** Bâtit les copies et recense la ville ; `souffler` est attendu entre les deux. */
     async preparer(souffler) {
       await carte.pret;
@@ -496,6 +469,7 @@ export function creerEnvol({ renderer, rendu, carte, joueur, hangar, ville, hote
     quitter() {
       for (const e of [gerbes, gouttes, bulles]) e.vider();
       anneaux.forEach(m => { m.visible = false; });
+      hangar.auPoste(etat.lieuQuai === 'hangar');
       ombre.visible = false; ruis = 0; yPrec = camPrec = null; perler(0, false);
       if (copie) {
         air.userData.u.uRuis.value = 0;

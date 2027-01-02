@@ -26,7 +26,7 @@ export function entre(a, b, w, d, c = 0.025, depasse = 0) {
 // ------------------------------------------------------------------ fusion : copier une pièce préparée à sa place
 // attributs tassés (44 octets par sommet au lieu de 88) : on en affiche des millions
 const VECTEURS = ['normal', 'aN0', 'aN1', 'aN2'];
-function fusionner(liste) {
+export function fusionner(liste) {
   let n = 0;
   for (const [g] of liste) n += g.attributes.position.count;
   const sortie = { position: new THREE.BufferAttribute(new Float32Array(n * 3), 3), zone: new THREE.BufferAttribute(new Uint8Array(n * 4), 4), aD: new THREE.Float16BufferAttribute(new Uint16Array(n * 4), 4), aC: new THREE.BufferAttribute(new Int8Array(n * 4), 4) };

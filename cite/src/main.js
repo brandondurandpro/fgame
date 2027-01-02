@@ -100,7 +100,7 @@ async function start() {
     const { vol } = etat, a = descente.lieu ? descente.carte : null, s = a?.pilotage ? a.sousmarin.etat : null;
     const abysses = a && { decouvertes: [...a.decouvertes], bord: s && { pos: s.pos.toArray(), yaw: s.yaw, pitch: s.pitch, vue: s.vue, projecteurs: s.projecteurs, phase: s.phase, quai: s.lieuQuai, pose: s.pose } };
     try {
-      sessionStorage.setItem(REPRISE, JSON.stringify({ mode: etat.mode, lieu: descente.lieu ?? voyage.lieu, abysses, p: joueur.pos.toArray(), cap: joueur.etat.cap, vue: joueur.etat.vue, yaw: etat.yaw, pitch: etat.pitch,
+      sessionStorage.setItem(REPRISE, JSON.stringify({ mode: etat.mode, lieu: descente.lieu ?? voyage.lieu, abysses, p: joueur.pos.toArray(), cap: joueur.etat.cap, vue: vueAvant ?? joueur.etat.vue, yaw: etat.yaw, pitch: etat.pitch,
         vol: { pos: vol.pos.toArray(), yaw: vol.yaw, pitch: vol.pitch, vitesse: vol.vitesse }, vu: etat.vu, retour: etat.retour, cabine: [monde.cab.y, monde.cab.niveau] }));
     } catch { /* stockage refusé : on repartira du hall */ }
     renderer.setAnimationLoop(null); rendu.dispose(); reflet?.dispose(); $('label').textContent = 'Changement de qualité…'; $('loading').hidden = false;
@@ -125,7 +125,7 @@ async function start() {
     surEchec: () => { avis = 'Trajet impossible : la base et le hangar n’ont pas pu être chargés.'; finAvis = performance.now() + 6000; },
   });
   /** Les vues et les mises en place sont celles de Néréide : on y revient d'abord. */
-  const rentrer = () => { descente.remonterImmediat(); if (voyage.planete) voyage.allerImmediat('nereide'); };
+  const rentrer = () => { descente.remonterImmediat(); cabine(); if (voyage.planete) voyage.allerImmediat('nereide'); };
   const regard = (de, vers) => { const d = new THREE.Vector3(...vers).sub(new THREE.Vector3(...de)).normalize(); return [Math.atan2(-d.x, -d.z), Math.asin(d.y)]; };
   const ouverture = fov => { oeil.fov = fov; oeil.updateProjectionMatrix(); };
   const ouvertureAPied = () => ouverture(joueur.etat.vue === 'subj' ? 72 : 62);
@@ -239,7 +239,7 @@ async function start() {
     if (e.code === 'KeyE' && etat.mode === 'pied' && ici) ascenseur();
     if (e.code === 'KeyH') $('hud').hidden = !$('hud').hidden;
   });
-  function changerVue() { joueur.etat.vue = joueur.etat.vue === 'subj' ? 'ext' : 'subj'; ouvertureAPied(); }
+  function changerVue() { if (vueAvant !== null) return; joueur.etat.vue = joueur.etat.vue === 'subj' ? 'ext' : 'subj'; ouvertureAPied(); }
   /** Aux commandes, la carte prend E, V et F. À pied aux abysses ou au hangar, F ne fait rien : pas de survol. */
   function touchesDessous(code) {
     if (code === 'KeyH') { $('hud').hidden = !$('hud').hidden; return; }
@@ -276,7 +276,18 @@ async function start() {
   const commandes = () => voyage.fige || descente.fige ? { av: 0, cote: 0, course: 0, saut: 0, haut: 0 }
     : { av: k('KeyW', 'ArrowUp') - k('KeyS', 'ArrowDown'), cote: k('KeyD', 'ArrowRight') - k('KeyA', 'ArrowLeft'), course: k('ShiftLeft', 'ShiftRight'), saut: k('Space'), haut: k('Space') - k('KeyC') };
 
-  function dehors(cam) { renderer.toneMappingExposure = 1; ciel.position.copy(cam.position); nuages.position.copy(cam.position); mer(t, cam.position.y); descente.envol?.trier(cam.position); renderer.render(scene, cam); }
+  function dehors(cam) { renderer.toneMappingExposure = 1; ciel.position.copy(cam.position); nuages.position.copy(cam.position); mer(t, cam.position.y); hangar.trier(cam.position, renderer); renderer.render(scene, cam); }
+  // à bord du vaisseau au mouillage, la caméra par-dessus l'épaule traverserait la coque : on passe d'office en vue
+  // subjective, et l'on retrouve la vue d'avant en sortant
+  let vueAvant = null;
+  function cabine() {
+    const a = descente.lieu ? descente.carte : null, p = joueur.pos;
+    if (a?.pilotage) return;                             // aux commandes, le vaisseau a ses propres vues
+    const dedans = !!a && (descente.lieu === 'hangar' ? hangar.dansCabine(p) : a.plan.dansCabine(p.x, p.z));
+    if (dedans === (vueAvant !== null)) return;
+    if (dedans) { vueAvant = joueur.etat.vue; joueur.etat.vue = 'subj'; } else { joueur.etat.vue = vueAvant; vueAvant = null; }
+    ouvertureAPied();
+  }
   // dedans, on garde une pénombre chaude
   function dedans() {
     renderer.toneMappingExposure = 0.8;
@@ -328,7 +339,7 @@ async function start() {
   function avancerDessous(dt) {
     const a = descente.carte, c = commandes();
     if (a.pilotage) { a.piloter(dt, c, etat); a.cadrer(oeil, etat, dt); }
-    else { joueur.avancer(dt, c, etat.yaw); joueur.cadrer(oeil, etat.yaw, etat.pitch); }
+    else { joueur.avancer(dt, c, etat.yaw); cabine(); joueur.cadrer(oeil, etat.yaw, etat.pitch); }
     a.actualiser(dt, joueur.pos, oeil);
     if (a.pilotage || descente.lieu === 'hangar') descente.envol.actualiser(dt);
   }
@@ -346,6 +357,7 @@ async function start() {
     if (descente.opaque) return;                          // derrière le voile, rien à dessiner
     t += dt; renderer.info.reset();
     if (descente.lieu) { avancerDessous(dt); dessinerDessous(); return; }     // ni la tour ni la ville ne sont calculées
+    cabine();
     if (etat.mode === 'vol') {
       const a = etat.vol, { av, cote } = commandes(), haut = k('Space') - k('KeyC');
       const v = a.vitesse * (k('ShiftLeft', 'ShiftRight') ? 4 : 1) * dt, cp = Math.cos(a.pitch), sy = Math.sin(a.yaw), cy = Math.cos(a.yaw);
@@ -413,5 +425,7 @@ async function start() {
   if (params.has('view')) view(params.get('view'));
   await reprendre();
   $('loading').hidden = true; $('hud').hidden = false; window.__ready = true;
+  // le jeu tourne : la flotte et l'intérieur du hangar se chargent derrière
+  setTimeout(() => hangar.habiller({ renderer, q, aniso, camera: oeil, amorcer: d => rendu.amorcer(d) }).catch(e => console.error(e)), 500);
 }
 start().catch(e => { console.error(e); $('label').textContent = 'Erreur : ' + e.message; window.__error = String(e.stack || e); });
