@@ -23,7 +23,7 @@ export function maisons(K) {
     K.lit(-7.35, -15.35, 'z', '#8a3a2a'); K.lit(-5.85, -15.35, 'z', '#3a5270'); K.lit(3.35, -15.35, 'z', '#6a5a2a'); K.coffre(0.4, 1.5, -16.35, -15.75); K.etagere(3.45, 3.85, -12.2, -10.6); K.tapis(-3.2, 0.4, -14.9, -12.2);
     // l'âtre, contre le pignon ouest
     for (const [x0, x1, z0, z1, y0, y1] of [[-7.9, -7.2, -12.0, -11.75, 0, 0.9], [-7.9, -7.2, -10.75, -10.5, 0, 0.9], [-7.95, -7.15, -12.05, -10.45, 0.9, 1.12], [-7.95, -7.6, -11.6, -10.9, 1.12, 3.9]]) K.pave(L.brique, K.uni('#ffffff'), x0, x1, y0, y1, z0, z1);
-    K.pave(I.lueur, K.feu('#ff6a14', 2.6), -7.8, -7.45, 0.05, 0.14, -11.55, -10.95); K.garde(-7.9, -7.15, -12.0, -10.5, -0.5, 1.2);
+    K.pave(I.lueur, K.feu('#ff4a08', 1.5), -7.82, -7.5, 0.04, 0.08, -11.48, -11.02); for (const [a, b] of [[-11.55, -11.05], [-10.95, -11.5]]) K.tronc(I.bois, K.bois(1, 0, 0.6), [-7.72, 0.11, a], [-7.5, 0.13, b], 0.05, 0.045, 7); K.garde(-7.9, -7.15, -12.0, -10.5, -0.5, 1.2);
     K.lanterne(-2, 2.45, -13.2, I); K.lanterne(-3.15, 2.05, -9.8);
   }
   // ---- chez Marthe : planches peintes ocre, toit de tôle rouillée, faîte nord-sud
@@ -40,11 +40,11 @@ export function maisons(K) {
     for (const a of [-demi, demi]) K.tronc(L.bois, K.bois(0.85, 0.25), P(a, -0.1), P(a, 2.45), 0.09); K.barre(L.bois, K.bois(0.85, 0.25), P(-demi, 2.4), P(demi, 2.4), 0.16, 0.2);
     for (let i = 0, n = 72; i < n; i++) { const a = i / n * 2 * PI, x = cx + Math.cos(a) * R, z = cz + Math.sin(a) * R; if (Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) < demi + 0.05) continue; K.bloc(x - 0.14, x + 0.14, z - 0.14, z + 0.14, -0.5, 2.6); }
     K.bloc(cx + R - 0.2, cx + R + 0.1, cz - 0.75, cz + 0.75, 2.3, 2.6);
-    K.tronc(L.bois, K.bois(0.45, 0.4, 0.2), [cx, -0.08, cz], [cx, 0.035, cz], R - 0.06, R - 0.06, 28); K.plancher(cx - 2.3, cx + 2.3, cz - 2.3, cz + 2.3, 0.04); K.plancher(cx + 2.2, cx + 3.6, cz - 0.7, cz + 0.7, 0.04);
+    for (let z = -R + 0.12; z < R - 0.12; z += 0.24) { const l = Math.sqrt((R - 0.04) ** 2 - z * z); K.barre(L.bois, K.bois(0.5 + r.pm(0.15), 0.35 + r() * 0.35, 0.15), [cx - l, 0.015, cz + z], [cx + l, 0.015, cz + z], 0.238, 0.05, { haut: V(0, 0, 1), courbe: 0, vrille: 0, bout: 0 }); } K.plancher(cx - 2.3, cx + 2.3, cz - 2.3, cz + 2.3, 0.04); K.plancher(cx + 2.2, cx + 3.6, cz - 0.7, cz + 0.7, 0.04);
     K.cone(cx, cz, R + 0.75, { h: 2.6, haut: 2.5 });
     K.lit(-18.75, -8, 'z', '#7a4a6a'); K.table(-17.1, -16.2, -10.5, -9.8, 0.04, 0.46); K.tabouret(-17.7, -10.1); K.tapis(-17.6, -15.6, -9, -7, '#6a3a1e'); K.etagere(-17.8, -16.2, -5.75, -5.35, 0.04, [0.5, 1.05]);
     // herbes mises à sécher sous le toit
-    for (let i = 0; i < 16; i++) { const a = r() * 2 * PI, d = 1.4 + r() * 1.4, x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d; K.tronc(I.mat, K.uni(['#5f7034', '#8a7a34', '#6a4a5a'][i % 3]), [x, 2.28 + r() * 0.15, z], [x, 2.62, z], 0.07, 0.012, 6); }
+    for (let i = 0; i < 16; i++) { const a = r() * 2 * PI, d = 1.4 + r() * 1.4, x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d; const y = 2.36 + r() * 0.12, st = K.uni(['#4e5a2a', '#6e6030', '#564238'][i % 3], 0.8 + r() * 0.4); K.tronc(I.mat, K.uni('#8a7448'), [x, y, z], [x, 2.75, z], 0.005, 0.005, 4); for (let q = 0; q < 7; q++) { const b = q * 0.9, e = 0.03 + r() * 0.07; K.tronc(I.mat, st, [x, y + 0.02, z], [x + Math.cos(b) * e, y - 0.2 - r() * 0.14, z + Math.sin(b) * e], 0.006, 0.017, 4); } }
     K.lanterne(-17, 2.3, -8, I);
   }
   // ---- la maison carrée : planches brutes, toit de chaume à quatre pans
@@ -80,7 +80,6 @@ export function maisons(K) {
     for (let y = 1.16; y < 2.65; y += 0.23) { K.barre(L.bois, K.bois(0.5 + r() * 0.3, 0.4), [11, y + 0.11, 13.5], [18, y + 0.11, 13.5], 0.215, 0.09); for (const u of [11.02, 17.98]) K.barre(L.bois, K.bois(0.5 + r() * 0.3, 0.4), [u, y + 0.11, 8], [u, y + 0.11, 13.5], 0.215, 0.09); }
     for (const u of [11.05, 17.95]) { K.poteau(u, 8.05, 2.95, 0.13); K.rond(u, 8.05, 0.13, 3); K.poteau(u, 13.45, 2.6, 0.13); } K.barre(L.bois, K.bois(0.8, 0.25), [10.8, 2.9, 8.05], [18.2, 2.9, 8.05], 0.2, 0.18);
     const n = 180; L.tole.style(K.zinc('#7a4434', 0.6)).nappe(Array.from({ length: n + 1 }, (_, i) => 10.6 + 7.8 * i / n), [0, 0.5, 1], (u, v) => V(u, 3.14 - 0.6 * v + 0.022 * Math.sin(u * 2 * PI / 0.19), 7.4 + 6.6 * v), { eps: 0.004 }); K.toit(11, 18, 8, 13.5, 2.65);
-    K.pave(L.mat, K.uni('#4a4038'), 11.1, 17.9, -0.08, 0.012, 8.1, 13.4, { ch: 0 });
     // le foyer, sa cheminée et l'enclume
     K.pave(L.brique, K.uni('#ffffff'), 16.3, 17.85, 0, 0.75, 11.7, 13.4); K.pave(L.brique, K.uni('#ffffff'), 16.75, 17.75, 1.65, 4.1, 12.4, 13.35); K.pave(L.mat, K.uni('#1a1612'), 16.6, 17.75, 0.75, 0.8, 11.9, 13.1); K.pave(L.lueur, K.feu('#ff5a0a', 4), 16.8, 17.55, 0.78, 0.84, 12.1, 12.9); for (const u of [16.8, 17.7]) K.pave(L.brique, K.uni('#ffffff'), u - 0.1, u + 0.1, 0.75, 1.65, 13.05, 13.35); K.garde(16.3, 17.9, 11.7, 13.4, -0.5, 1.4); K.halos.push(17.15, 1.0, 12.4);
     K.tronc(I.bois, K.bois(0.8, 0.3), [15.6, 0, 11.4], [15.6, 0.5, 11.4], 0.25, 0.22); K.pave(I.mat, K.uni('#3a3a3c'), 15.32, 15.88, 0.5, 0.62, 11.28, 11.52); K.pave(I.mat, K.uni('#4a4a4e'), 15.22, 16.0, 0.62, 0.74, 11.24, 11.56); K.tronc(I.mat, K.uni('#4a4a4e'), [16.0, 0.68, 11.4], [16.28, 0.69, 11.4], 0.06, 0.01, 8); K.garde(15.25, 16.1, 11.15, 11.65, -0.5, 1.0);
