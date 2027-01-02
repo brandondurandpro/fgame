@@ -1,8 +1,0 @@
-# À chaque push sur main, Netlify assemble dist/ (accueil et quatre jeux) et le publie.
-[build]
-  publish = "dist"
-  command = "bash tools/build_site.sh"
-
-# garde les ressources téléchargées d'un déploiement à l'autre
-[[plugins]]
-  package = "/tools/netlify-cache"

@@ -51,7 +51,7 @@ Une cité sur l'océan, entièrement générée par code. On commence à pied da
 
 ## Mettre en ligne
 
-`bash tools/build_site.sh` assemble le site dans `dist/`, prêt pour n'importe quel hébergeur statique. À chaque push sur `main`, GitHub Actions l'assemble et l'envoie sur le serveur (`.github/workflows/deploy.yml`) ; `netlify.toml` permet la même chose avec Netlify.
+`bash tools/build_site.sh` assemble le site dans `dist/`, prêt pour n'importe quel hébergeur statique. À chaque push sur `main`, GitHub Actions l'assemble et l'envoie sur le serveur (`.github/workflows/deploy.yml`).
 
 ## La cour
 
