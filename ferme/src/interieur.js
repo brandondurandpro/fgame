@@ -1,6 +1,7 @@
 // L'intérieur de la maison : séjour, cuisine, chambre et débarras où se cache la trappe. Repère de la maison.
 import * as THREE from 'three';
 import { V, Lot, teinte, suite, lerp, clamp, doux, bruit } from './outils.js';
+import { CACHETTES } from './registre.js';
 
 export const PLANCHER = 0.55, PLAFOND = 3.2, TRAPPE = { x0: 0.8, x1: 3.2, z0: -5.98, z1: -4.92 };
 const PI = Math.PI, F = PLANCHER, H = PLAFOND, BLANC = teinte('#cfc6ae'), PEINT = (c, u = 0.7) => ({ c, u: [u, 0.05, 0, 0.25] }), BRUT = (b = 0.8, s = 0.1) => ({ c: [1, 1, 1], u: [0, s, 0, b] });
@@ -51,7 +52,7 @@ export function creerInterieur(C, A) {
   // ---- tapis, literie, conduit du poêle, ampoules
   const T = C.lot('tissu'), tapis = (x, z, w, d, ry, cs) => { T.entrer(x, F + 0.006, z, ry); const n = 52, m = 34, col = (u, v) => { const b = Math.min(u, 1 - u, (v), 1 - v), k = Math.abs(((u * 9 + 40) % 1) - 0.5) + Math.abs(((v * 6 + 40) % 1) - 0.5); return b < 0.045 ? cs[1] : b < 0.10 ? cs[2] : b < 0.13 ? cs[1] : k < 0.28 ? cs[2] : k < 0.36 ? cs[1] : cs[0]; }; T.nappe(suite(0, 1, n), suite(0, 1, m), (u, v) => V((u - 0.5) * w, 0.004 + 0.020 * doux(0.62, 0.9, bruit(u * 5 + x, v * 4)) + 0.008 * bruit(u * 9, v * 9), (v - 0.5) * d), { envers: true, uv: (u, v) => [u * w, v * d], usure: (u, v) => [0, 0, null, col(u, v)] }).sortir(); };
   tapis(-2.55, -1.75, 2.5, 1.7, 0.05, [teinte('#6e2a22'), teinte('#2b2a33'), teinte('#a08a5c')]); tapis(-2.1, -4.7, 1.3, 0.8, -0.12, [teinte('#44506a'), teinte('#2a2620'), teinte('#98896a')]);
-  literie(T, -3.62, F, -4.98, 0, r);
+  literie(T, -3.62, F, -4.98, 0, r); CACHETTES.push({ type: 'lit', maison: true, x: -3.62, y: F, z: -4.98, ry: 0, w: 0.9, d: 1.9 });
   const t = C.lot('tole'); t.style({ c: [0.05, 0.045, 0.04], u: [0.30, 0.2, 0.2, 0], l: [0.3, 0.6, 0, 0] }).tube([V(3.72, F + 0.80, -2.75), V(3.72, 2.2, -2.75), V(3.72, 2.52, -2.72), V(3.80, 2.62, -2.55), V(4.0, 2.62, -2.30), V(4.25, 2.62, -2.2)], 0.062, { seg: 16 }).entrer(4.17, 2.62, -2.2, 0, 0, PI / 2).tour([[0.06, 0], [0.11, 0.0], [0.11, 0.012], [0.062, 0.02]], 24).sortir();
   const fil = (x, y, z) => { t.style({ c: [0.02, 0.018, 0.015], u: [-1, 0, 0, 0], l: [0, 0.6, 0, 0] }).tube([V(x, H, z), V(x + 0.01, (H + y) / 2, z), V(x, y + 0.10, z)], 0.0035, { seg: 6 }).cylindre(V(x, y + 0.035, z), V(x, y + 0.10, z), 0.017, 0.013, 12).style({ c: [0.25, 0.24, 0.22], u: [0.3, 0.2, 0, 0], l: [0.4, 0.5, 0, 0] }).entrer(x, y + 0.085, z).tour([[0.16, -0.055], [0.12, -0.02], [0.05, 0.02], [0.02, 0.03]], 24).sortir(); C.lampe([x, y, z], [5.4, 3.5, 1.9], 0.04, 0); };
   fil(2.65, 2.42, -1.80); fil(1.55, 2.62, -4.25); C.lampe([-2.75, F + 0.59 + 0.44, -1.72], [6.2, 3.7, 1.8], 0.035, 0); C.lampe([-2.80, F + 0.46 + 0.10, -5.62], [3.4, 1.95, 0.9], 0.03, 0);

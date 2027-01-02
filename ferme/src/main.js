@@ -33,6 +33,8 @@ import { Arme } from './arme.js';
 import { creerPasserelles } from './passerelles.js';
 import { Inventaire } from './inventaire.js';
 import { Barricades } from './barricades.js';
+import { Portes } from './portes.js';
+import { Cachettes } from './cachettes.js';
 import { creux, Pelle } from './creuser.js';
 import { Artisanat } from './artisanat.js';
 import { Outillage } from './outillage.js';
@@ -113,8 +115,9 @@ async function start() {
   { const o = { jeu, scene, M, monde, maison, nature, perso, sol, solV, terrain, renderer, camera, quartier }; jeu.quartier = quartier;
     jeu.artisanat = new Artisanat(o); jeu.outillage = new Outillage(o); jeu.pelle = new Pelle(o); jeu.construction = new Construction(o); jeu.histoire = new Histoire(o);
     jeu.villages = [await creerFort(o), await creerPerche(o)]; for (const v of jeu.villages) scene.add(v.groupe); jeu.habitants = new Habitants({ ...o, villages: jeu.villages });
-    jeu.modules = [jeu.histoire, jeu.habitants, { maj: dt => jeu.villages.forEach(v => v.maj?.(dt)) }, jeu.artisanat, jeu.outillage, jeu.pelle, jeu.construction];
-    jeu.sauvegarde = new Sauvegarde(jeu, { inventaire: jeu.inventaire, outillage: jeu.outillage, pelle: jeu.pelle, construction: jeu.construction, histoire: jeu.histoire, habitants: jeu.habitants }); }
+    jeu.cachettes = new Cachettes(o); if (AVEC_VILLE) jeu.portes = new Portes({ ...o, entrees: ville.entrees, emprises: ville.emprises });
+    jeu.modules = [jeu.cachettes, ...(jeu.portes ? [jeu.portes] : []), jeu.histoire, jeu.habitants, { maj: dt => jeu.villages.forEach(v => v.maj?.(dt)) }, jeu.artisanat, jeu.outillage, jeu.pelle, jeu.construction];
+    jeu.sauvegarde = new Sauvegarde(jeu, { inventaire: jeu.inventaire, outillage: jeu.outillage, pelle: jeu.pelle, construction: jeu.construction, histoire: jeu.histoire, habitants: jeu.habitants, ...(jeu.portes ? { portes: jeu.portes } : {}) }); }
   // au départ de la ferme : la route à prendre, dans le menu et la liste des choses à faire
   const versLaVille = AVEC_VILLE && !DEPART_VILLE; if (versLaVille) { jeu.taches.push(['ville', 'Rejoindre la ville par la route']); $('taches').insertAdjacentHTML('beforeend', '<li id="t-ville">Rejoindre la ville par la route</li>'); document.querySelector('#menu p').append(' Au bout de la piste, une route file vers l’est jusqu’à la ville.'); }
   const faisceau = tour5.kits[2]?.faisceau, p = V(), pl = V();

@@ -69,9 +69,8 @@ export function creerCommerces({ M, Murs, F, g, t, b, n, et, solide, pose, plaqu
       const piece = (lot, s, a0, a1, h0, h1, d0, d1) => { const [u0, w0] = P(a0, d0), [u1, w1] = P(a1, d1); bx(lot, s, Math.min(u0, u1), Math.max(u0, u1), h0, h1, Math.min(w0, w1), Math.max(w0, w1)); };
       for (const a of [p, q - 0.07]) piece(b, bois(cadre), a, a + 0.07, Math.max(SOL, y0), y1, -0.02, E + 0.03); piece(b, bois(cadre), p - 0.06, q + 0.06, y1 - 0.02, y1 + 0.1, -0.05, E + 0.03);
       if (genre === 'porte') {
-        const bat = Math.min(q - p - 0.16, 1.25), [hx, hz] = P(p + 0.09, E + 0.05), ry = { n: -1.75, s: 1.75, o: -0.18, e: PI + 0.18 }[face], [ex, ez] = P((p + q) / 2, E / 2);
-        b.style(bois(battant, 0.7)).dans([hx, SOL, hz, ry], l => { l.boite(bat, 2.34, 0.05, { x: bat / 2, y: 1.18, ch: 0.008 }); });
-        entrees.push({ x: ex + VILLE.x, y: SOL, z: ez + VILLE.z, nx: face === 'o' ? -1 : face === 'e' ? 1 : 0, nz: face === 'n' ? -1 : face === 's' ? 1 : 0, l: q - p }); continue;
+        const [ex, ez] = P((p + q) / 2, E / 2); /* le vantail est posé par portes.js */
+        entrees.push({ x: ex + VILLE.x, y: SOL, z: ez + VILLE.z, nx: face === 'o' ? -1 : face === 'e' ? 1 : 0, nz: face === 'n' ? -1 : face === 's' ? 1 : 0, l: q - p, c: battant, h: 2.5 }); continue;
       }
       piece(b, bois(cadre), p - 0.08, q + 0.08, y0 - 0.07, y0 + 0.02, -0.09, E + 0.05);
       const nb = Math.max(1, Math.round((q - p) / (genre === 'vitrine' ? 1.5 : 0.75))), w = (q - p) / nb;
