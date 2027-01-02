@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { equiper } from './matieres.js';
 import { V, Lot, hasard, bruit, clamp, suite, teinte } from './outils.js';
 import { VILLE, TROTTOIR, EAU, bordIlot } from './relief.js';
+import { EPAVES } from './registre.js';
 
 const PI = Math.PI, DEMI_PI = PI / 2;
 
@@ -198,7 +199,7 @@ export function creerRues({ M, g, solide, H, sol, entrees = [] }) {
     // collisions : le pourtour en cases de 70 cm
     const W = x1 - x0, D = z1 - z0, droit = Math.abs(Math.sin(2 * ry)) < 0.07, nx = droit ? 1 : Math.ceil(W / 0.7), nz = droit ? 1 : Math.ceil(D / 0.7), ac = Math.abs(c), as = Math.abs(s), hw = W / nx / 2, hd = D / nz / 2, sommet = y + haut;
     for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { if (i > 0 && i < nx - 1 && j > 0 && j < nz - 1) continue; const [px, pz] = monde(-W / 2 + (i + 0.5) * W / nx, -D / 2 + (j + 0.5) * D / nz), ex = hw * ac + hd * as - 0.04, ez = hw * as + hd * ac - 0.04; solide(px - ex, px + ex, pz - ez, pz + ez, sommet); }
-    ombres.push([u, v, ry, W / 2 + 0.5, D / 2 + 0.5]);
+    ombres.push([u, v, ry, W / 2 + 0.5, D / 2 + 0.5]); EPAVES.push([u + VILLE.x, v + VILLE.z, W / 2, D / 2, ry]);
     // éclats de verre, bouts de tôle et de plastique autour
     const R = Math.hypot(W, D) / 2;
     for (let i = 0; i < 26; i++) { const an = r() * PI * 2, d = R * r.entre(0.45, 1.15), px = u + Math.cos(an) * d, pz = v + Math.sin(an) * d * 0.8; if (Math.abs(pz) < 2.3 || Math.abs(pz) > 6.9 && position !== 'roues') continue; const q2 = r(); boite(q2 < 0.45 ? VERRE : q2 < 0.8 ? peint(o.c || '#3a2a20', 0.35) : net('#141312', 0.6), r.entre(0.03, q2 < 0.45 ? 0.08 : 0.28), 0.008 + (q2 > 0.9 ? 0.06 : 0), r.entre(0.02, q2 < 0.45 ? 0.07 : 0.16), px, Y(px, pz) + 0.006, pz, { ry: r() * 6, rz: r.pm(0.15) }); }

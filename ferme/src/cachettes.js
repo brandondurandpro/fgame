@@ -18,7 +18,7 @@ export class Cachettes {
   }
   /** Rayon de l'invite : rien à travers un mur ; une armoire ne s'ouvre que par devant, le lit du réveil laisse passer l'indice. */
   portee(c) {
-    const J = this.jeu, dx = c.x - J.x, dz = c.z - J.z, d = Math.hypot(dx, dz), r = c.maison ? 1.1 : 1.7; if (d > r || Math.abs(c.y - J.y) > 0.8) return -1;
+    const J = this.jeu, dx = c.x - J.x, dz = c.z - J.z, d = Math.hypot(dx, dz), r = c.maison ? 1.1 : 1.7; if (d > r || Math.abs(c.y - J.y) > 0.8 || J.histoire?.masque(c)) return -1;
     if (c.type === 'armoire' && (J.x - c.x) * Math.sin(c.ry) + (J.z - c.z) * Math.cos(c.ry) < c.d / 2) return -1;
     // on vise le bord du meuble, pas son milieu : le meuble lui-même arrêterait le regard
     const bord = c.type === 'armoire' ? c.d / 2 + 0.06 : c.w / 2 + 0.06, but = Math.max(0, d - bord); if (but < 0.15) return r;
