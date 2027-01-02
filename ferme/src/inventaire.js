@@ -19,7 +19,10 @@ export const OBJETS = {
   bois: { nom: 'Bûches', pile: 20, verbe: 'Examiner', texte: 'Du bois fraîchement coupé. C pour le débiter en planches.' },
   terre: { nom: 'Terre', pile: 50, verbe: 'Examiner', texte: 'Lourde et grasse, sortie à la pelle.' },
   pierre: { nom: 'Pierres', pile: 30, verbe: 'Examiner', texte: 'Des cailloux bien durs. Toujours utiles.' },
-  repas: { nom: 'Repas chaud', pile: 5, soin: 0.7, verbe: 'Manger', texte: 'Des haricots réchauffés sur un feu de bois. Ça remet debout.' }
+  repas: { nom: 'Repas chaud', pile: 5, soin: 0.7, verbe: 'Manger', texte: 'Des haricots réchauffés sur un feu de bois. Ça remet debout.' },
+  ferraille: { nom: 'Ferraille', pile: 50, verbe: 'Examiner', texte: 'Tôles, tubes et boulons. De quoi renforcer un bunker ou monter une arme.' },
+  chevrotine: { nom: 'Chevrotine', pile: 60, calibre: 'chevrotine', verbe: 'Garnir', texte: 'Des cartouches de chasse, pour le fusil à pompe.' },
+  balles: { nom: 'Balles de carabine', pile: 90, calibre: 'balles', verbe: 'Garnir', texte: 'Longues et lourdes, pour la carabine.' }
 };
 const cleDe = q => `${q.objet}|${q.x.toFixed(1)}|${q.z.toFixed(1)}|${q.y.toFixed(1)}`;
 /** Butin de la ferme, repère de la maison : [u, hauteur du dessus qui le porte, v, objet, quantité]. */
@@ -42,6 +45,9 @@ export const ICONES = {
   planches: '<path d="M3 5h18v4H3zM3 10h18v4H3zM3 15h18v4H3z" fill="#a47c4c"/><path d="M5 6h2v2H5zM17 11h2v2h-2zM5 16h2v2H5z" fill="#34302a"/>',
   bois: '<path d="M5 5h12v6H5zM7 13h12v6H7z" fill="#6b4a2c"/><ellipse cx="17" cy="8" rx="2.6" ry="3" fill="#d0a468"/><ellipse cx="19" cy="16" rx="2.6" ry="3" fill="#d0a468"/><circle cx="17" cy="8" r="1" fill="#8a6234"/><circle cx="19" cy="16" r="1" fill="#8a6234"/>',
   terre: '<path d="M2 20q4-13 10-13t10 13z" fill="#6a4527"/><path d="M8 14h2v2H8zM13 11h2v2h-2zM15 16h2v2h-2z" fill="#3d2716"/>',
+  ferraille: '<path d="M3 17l5-9 5 3-2 8zM13 6l8 2-2 11-6-3z" fill="#8e8d86"/><circle cx="9" cy="14" r="2" fill="#3a3a38"/><circle cx="17" cy="11" r="2" fill="#8a4a24"/>',
+  chevrotine: '<path d="M5 5h4v11H5zM10 5h4v11h-4zM15 5h4v11h-4z" fill="#a8301f"/><path d="M5 16h4v4H5zM10 16h4v4h-4zM15 16h4v4h-4z" fill="#c89a46"/>',
+  balles: '<path d="M6 8l2-6 2 6v13H6zM14 8l2-6 2 6v13h-4z" fill="#c89a46"/>',
   pierre: '<path d="M3 19l2-7 6-2 4 4 0 5z" fill="#8f8a80"/><path d="M12 11l4-5 5 3 1 8-6 1z" fill="#6d6961"/>',
   repas: '<path d="M4 11h16q-1 9-8 9t-8-9z" fill="#b9b6ad"/><ellipse cx="12" cy="11" rx="8" ry="2.4" fill="#b4542c"/><path d="M9 7q-2-2 0-4M14 7q-2-2 0-4" fill="none" stroke="#e9e4d6" stroke-width="1.4"/>',
   hache: '<path d="M6 21L15 8l2 1.4L8.4 22z" fill="#a47c4c"/><path d="M12 5l5-3q5 2 5 8l-4-1-2 2-5-3.6z" fill="#b9b6ad"/>',
@@ -55,6 +61,9 @@ function formes(M) {
   F.bandage = [[C(0.062, 0.062, 0.075, 0, 0.0375), blanc], [B(0.075, 0.006, 0.022, 0, 0.078), rouge], [B(0.022, 0.006, 0.075, 0, 0.078), rouge], [B(0.07, 0.008, 0.05, 0.07, 0.004, 0.02), blanc]];
   F.conserve = [[C(0.052, 0.052, 0.125, 0, 0.0625), metal], [C(0.054, 0.054, 0.075, 0, 0.062), rouge], [C(0.046, 0.046, 0.006, 0, 0.128), metal]];
   F.eau = [[new THREE.LatheGeometry([[0, 0], [0.046, 0], [0.048, 0.02], [0.048, 0.17], [0.018, 0.225], [0.017, 0.25], [0, 0.25]].map(p => new THREE.Vector2(...p)), 16), bleu], [C(0.050, 0.050, 0.06, 0, 0.10), blanc], [C(0.022, 0.022, 0.022, 0, 0.259), blanc]];
+  F.ferraille = [[B(0.2, 0.03, 0.14, 0, 0.015), metal], [B(0.12, 0.025, 0.18, 0.04, 0.045), noir], [C(0.018, 0.018, 0.22, -0.05, 0.075), metal]];
+  F.chevrotine = [[B(0.15, 0.07, 0.1, 0, 0.035), rouge], [B(0.152, 0.018, 0.102, 0, 0.05), laiton]];
+  F.balles = [[B(0.16, 0.09, 0.08, 0, 0.045), olive], [B(0.162, 0.018, 0.082, 0, 0.065), laiton]];
   F.munitions = [[B(0.17, 0.075, 0.105, 0, 0.0375), olive], [B(0.172, 0.016, 0.107, 0, 0.05), ocre], ...[-0.06, -0.03, 0, 0.03, 0.06].map(x => [C(0.004, 0.011, 0.045, x, 0.097, 0, 10), laiton])];
   F.essence = [[B(0.23, 0.27, 0.12, 0, 0.135), rouge], [B(0.13, 0.025, 0.03, -0.02, 0.31), rouge], [B(0.025, 0.04, 0.03, -0.075, 0.285), rouge], [B(0.025, 0.04, 0.03, 0.035, 0.285), rouge], [C(0.022, 0.022, 0.04, 0.085, 0.29), noir], [B(0.24, 0.014, 0.125, 0, 0.14), noir]];
   F.batterie = [[B(0.22, 0.14, 0.125, 0, 0.07), noir], [B(0.222, 0.035, 0.127, 0, 0.08), ocre], [C(0.015, 0.015, 0.03, -0.065, 0.155), metal], [C(0.015, 0.015, 0.03, 0.065, 0.155), rouge]];
@@ -130,7 +139,7 @@ export class Inventaire {
   utiliser(i) {
     const s = this.sac[i]; if (!s) return; const d = OBJETS[s.objet], j = this.jeu;
     if (d.soin) { if ((j.vie ?? 1) >= 0.995) return this.avis('Tu n’es pas blessé'); j.vie = Math.min(1, (j.vie ?? 1) + d.soin); s.n--; j.son.jouer('chargeur'); this.avis(`${d.nom} : santé à ${Math.round(j.vie * 100)} %`); }
-    else if (s.objet === 'munitions') { j.arme.reserve += s.n; this.avis(`+ ${s.n} cartouches dans la réserve (${j.arme.reserve})`); s.n = 0; j.son.jouer('munitions'); } else if (s.objet === 'planches' && j.barricades) { this.fermer(); j.barricades.ouvrir(); return; } else return this.avis(d.texte);
+    else if (s.objet === 'munitions') { j.arme.reserve += s.n; this.avis(`+ ${s.n} cartouches dans la réserve (${j.arme.reserve})`); s.n = 0; j.son.jouer('munitions'); } else if (d.calibre && j.arme.garnir) { j.arme.garnir(d.calibre, s.n); this.avis(`+ ${s.n} ${d.nom.toLowerCase()} dans la réserve`); s.n = 0; j.son.jouer('munitions'); } else if (s.objet === 'planches' && j.barricades) { this.fermer(); j.barricades.ouvrir(); return; } else return this.avis(d.texte);
     if (s.n <= 0) this.sac[i] = null; this.dessiner();
   }
   /** Repose une case entière aux pieds du personnage. */
